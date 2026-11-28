@@ -107,6 +107,42 @@
 }
 .rc-clear:hover { color: var(--accent); }
 
+/* "More filters" toggle + the panel it opens */
+.rc-more {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-family: inherit;
+  padding: 6px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rc-more:hover, .rc-more.active { color: var(--accent); border-color: var(--accent); }
+
+.rc-more-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.rc-more-panel .rc-chip { background: var(--surface); }
+.rc-more-panel .rc-chip.active { background: var(--accent); }
+
+/* An active "Leave out" pick — tap to remove it */
+.rc-chip.rc-chip-out {
+  color: #e8a0a0;
+  border-color: rgba(224, 112, 112, 0.5);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* ── Recipe list ── */
 .rc-list {
   flex: 1;
@@ -173,6 +209,18 @@
   color: var(--muted);
 }
 
+.rc-item-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.rc-badge {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.rc-badge-fav { color: var(--accent); }
+.rc-badge-kid { color: var(--accent3); }
+
 /* ── Detail ── */
 .rc-detail-title {
   white-space: normal;
@@ -205,6 +253,68 @@
   padding: 3px 10px;
   font-size: var(--fs-sm);
   color: var(--muted);
+}
+
+/* Status / kid-pick tags in the detail header */
+.rc-status-favorite { color: var(--accent); border-color: rgba(232, 184, 109, 0.5); }
+.rc-status-tested   { color: var(--accent6); border-color: rgba(136, 201, 168, 0.45); }
+.rc-kid             { color: var(--accent3); border-color: rgba(135, 206, 235, 0.45); }
+
+.rc-desc {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: var(--fs-md);
+  overflow-wrap: break-word;
+}
+
+/* Time / Serves / Method / Effort / Meal prep strip */
+.rc-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.rc-fact { display: flex; flex-direction: column; min-width: 0; }
+.rc-fact dt {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+.rc-fact dd {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: break-word;
+}
+
+/* "Main: Chicken · Pasta" / "Contains: Dairy · Gluten" rows */
+.rc-chipline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.rc-chipline-label {
+  font-size: var(--fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.rc-contains { color: #e8a0a0; border-color: rgba(224, 112, 112, 0.4); }
+.rc-chipline + .rc-section { margin-top: 14px; }
+
+.rc-para {
+  margin: 0 0 6px;
+  color: var(--text);
+  overflow-wrap: break-word;
 }
 
 .rc-section + .rc-section { margin-top: 14px; }
@@ -272,11 +382,23 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 22px 20px 18px;
-  width: min(480px, 92vw);
+  width: min(560px, 92vw);
   max-height: 90vh;
+  overflow-y: auto; /* the full form is taller than a phone screen */
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+/* Labelled form field: small label above its input */
+.rc-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
 }
 
 .rc-overlay-title {

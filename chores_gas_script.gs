@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════
-//  FAMILY HUB — SHARED (PARENTALS) GAS SCRIPT
+//  HOME BASE — SHARED (PARENTALS) GAS SCRIPT
 //
 //  SS_ID / CALENDAR_ID / ALLOWED_EMAILS are NOT hardcoded here on purpose —
 //  this file lives in a public GitHub repo, so real values live in this
@@ -23,7 +23,10 @@
 //    Reminders        A=Name  B=Date
 //    Movies           A=Title  B=Type(movie/show)  C=Status
 //    Books            A=Title  B=Author  C=Category
-//    MealIdeas        A=Name  B=Category  C=Main Ingredient  D=Link
+//    MealIdeas        header row: Name, Category, Main Ingredient, Description,
+//                     Time (min), Method, Effort, Meal Prep, Status, Servings,
+//                     Kid Pick, Contains, Recipe — matched by header text, any
+//                     order (see MEAL_FIELDS)
 //    Bulletin         A=Note  B=Who  C=Date  D=Color
 //    FamilyReminders  A=Name  B=Date  (home tab reminders)
 //    WhereAmI         A=Name  B=Location  C=Date(start)  D=Time(note)  E=EndDate  F=Phone
@@ -47,9 +50,12 @@
 //  need to re-login constantly. To force a device to log out, delete its
 //  row from the Sessions tab.
 //
-//  DAILY DIGEST EMAIL: sendDailyDigest() emails today's + tomorrow's
-//  calendar events (styled like the At A Glance Today tile) to
-//  DIGEST_RECIPIENTS. One-time setup:
+//  DAILY DIGEST EMAIL ("Here's the Plan"): sendDailyDigest() emails
+//  today's + tomorrow's calendar events and family reminders, plus a
+//  7-day look-ahead, today's weather and tonight's dinner, to
+//  DIGEST_RECIPIENTS. previewDailyDigest() logs the HTML without sending.
+//  Helper functions (mealColumns, getDigest…, build…) aren't meant to be
+//  run on their own from the Run button. One-time setup:
 //    1. Set the DIGEST_RECIPIENTS script property (comma-separated
 //       emails) — same mechanism as SS_ID/CALENDAR_ID/ALLOWED_EMAILS
 //       above. Deliberately separate from ALLOWED_EMAILS — who signs
@@ -60,6 +66,12 @@
 //       trigger. Re-running it is safe — it clears any existing
 //       sendDailyDigest trigger first, so it never double-installs.
 //    3. Authorize the Gmail/MailApp scope when prompted (first run only).
+//    4. Optional extras — each line is simply left out of the email if
+//       its property isn't set:
+//         WEATHER_LAT / WEATHER_LON  home coordinates for the weather line
+//                                    (same as VITE_WEATHER_LAT/LON in .env)
+//         MEAL_SCRIPT_URL            meal-planner web app URL for tonight's
+//                                    dinner (same as VITE_SCRIPT_MEAL in .env)
 // ═══════════════════════════════════════════════════════════════
 
 var SESSION_DAYS = 30;
@@ -82,14 +94,23 @@ var DIGEST_RECIPIENTS = (_props.getProperty('DIGEST_RECIPIENTS') || '')
 
 // Run this once from the editor (see header comment), then feel free to
 // blank out the values below again — they're only needed for that one run.
+// Blank values are skipped, so you can fill in just the ones you're adding
+// (e.g. only the weather pair) without wiping the others.
 function setupProperties() {
-  PropertiesService.getScriptProperties().setProperties({
+  var values = {
     SS_ID:             '',  // paste your Sheet ID here, run once, then clear
     CALENDAR_ID:       '',  // paste your family Calendar ID here, run once, then clear
     ALLOWED_EMAILS:    '',  // comma-separated emails, run once, then clear
-    DIGEST_RECIPIENTS: ''   // comma-separated emails for the daily digest, run once, then clear
-  });
-  Logger.log('Script properties saved. You can blank this function out again now.');
+    DIGEST_RECIPIENTS: '',  // comma-separated emails for the daily digest, run once, then clear
+    WEATHER_LAT:       '',  // optional — digest weather line (see header)
+    WEATHER_LON:       '',  // optional
+    MEAL_SCRIPT_URL:   ''   // optional — digest dinner line (see header)
+  };
+  var toSave = {};
+  Object.keys(values).forEach(function (k) { if (String(values[k]).trim()) toSave[k] = values[k]; });
+  PropertiesService.getScriptProperties().setProperties(toSave);
+  Logger.log('Saved script properties: ' + (Object.keys(toSave).join(', ') || '(none — all blank)') +
+    '. You can blank this function out again now.');
 }
 
 // ─────────────────────────────────────────────
@@ -97,6 +118,51 @@ function setupProperties() {
 // ─────────────────────────────────────────────
 function getSheet(name) {
   return SpreadsheetApp.openById(SS_ID).getSheetByName(name);
+}
+
+// ── MealIdeas columns are found by HEADER NAME, not position ──
+// So columns can be reordered or added in the sheet without breaking the
+// app. Key = name the app uses; value = header text(s) it may appear as
+// (case-insensitive; first match wins). "Link" is the old recipe column.
+var MEAL_FIELDS = {
+  name:        ['Name'],
+  category:    ['Category'],
+  ingredient:  ['Main Ingredient', 'Ingredient'],
+  description: ['Description'],
+  time:        ['Time (min)', 'Time'],
+  method:      ['Method'],
+  effort:      ['Effort'],
+  mealPrep:    ['Meal Prep'],
+  status:      ['Status'],
+  servings:    ['Servings'],
+  kidPick:     ['Kid Pick'],
+  contains:    ['Contains'],
+  recipe:      ['Recipe', 'Link']
+};
+
+// { key: zero-based column index } for each field whose header exists.
+// A helper for the MealIdeas handlers — running it by itself from the
+// editor's Run button (no header row passed) just returns {}.
+function mealColumns(headerRow) {
+  var norm = (headerRow || []).map(function (h) { return String(h || '').trim().toLowerCase(); });
+  var cols = {};
+  for (var key in MEAL_FIELDS) {
+    for (var i = 0; i < MEAL_FIELDS[key].length; i++) {
+      var idx = norm.indexOf(MEAL_FIELDS[key][i].toLowerCase());
+      if (idx !== -1) { cols[key] = idx; break; }
+    }
+  }
+  return cols;
+}
+
+// Copy the posted fields into a row array. Only fields actually sent are
+// written; an older app build posting `link` fills the Recipe column.
+function mealApplyParams(row, cols, p) {
+  p = p || {};
+  if (p.recipe === undefined && p.link !== undefined) p.recipe = p.link;
+  for (var key in MEAL_FIELDS) {
+    if (p[key] !== undefined && cols[key] != null) row[cols[key]] = p[key];
+  }
 }
 // ── Wishlists — one sheet tab per person, A=Item, no header row ──
 var WISHLIST_SHEETS = {
@@ -340,16 +406,17 @@ function doGet(e) {
   if (type === 'mealideas') {
     var sheet = getSheet('MealIdeas');
     var rows = sheet.getDataRange().getValues();
+    var cols = mealColumns(rows[0] || []);
     var result = [];
     for (var i = 1; i < rows.length; i++) {
-      if (!rows[i][0]) continue;
-      result.push({
-        id:         i + 1,
-        name:       rows[i][0] || '',
-        category:   rows[i][1] || '',
-        ingredient: rows[i][2] || '',
-        link:       rows[i][3] || ''
-      });
+      var r = rows[i];
+      if (cols.name == null || !r[cols.name]) continue;
+      var item = { id: i + 1 };
+      for (var key in MEAL_FIELDS) {
+        item[key] = cols[key] == null ? '' : (r[cols[key]] === null ? '' : r[cols[key]]);
+      }
+      item.link = item.recipe; // older app builds read `link`
+      result.push(item);
     }
     return json(result);
   }
@@ -740,14 +807,24 @@ function doPost(e) {
   // ── MEAL IDEAS ──
   if (type === 'mealideas') {
     var sheet = getSheet('MealIdeas');
+    var width = sheet.getLastColumn();
+    var cols = mealColumns(sheet.getRange(1, 1, 1, width).getValues()[0]);
     if (action === 'add') {
-      sheet.appendRow([p.name || '', p.category || '', p.ingredient || '', p.link || '']);
+      var newRow = [];
+      for (var c = 0; c < width; c++) newRow.push('');
+      mealApplyParams(newRow, cols, p);
+      sheet.appendRow(newRow);
       return json({ status: 'ok' });
     }
     if (action === 'update') {
       var row = parseInt(p.idx);
       if (row > 1) {
-        sheet.getRange(row, 1, 1, 4).setValues([[p.name || '', p.category || '', p.ingredient || '', p.link || '']]);
+        // Read-modify-write: only the fields the app sent change, so
+        // columns the app doesn't edit are never blanked.
+        var range = sheet.getRange(row, 1, 1, width);
+        var current = range.getValues()[0];
+        mealApplyParams(current, cols, p);
+        range.setValues([current]);
       }
       return json({ status: 'ok' });
     }
@@ -906,85 +983,123 @@ function digestEscapeHtml(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-// ── Chores + FamilyReminders for the digest ──────────────────────────
-// Chores due today (including anything overdue and still not done, so
-// nothing silently falls off the radar — per design call) or due
-// tomorrow; FamilyReminders on the same two-day window, same overdue
-// rule. Kept separate from the doGet 'chores' / 'family_reminders'
-// handlers above since those are shaped for the live app's full list +
-// CRUD, not a simple two-day digest slice. Personal per-kid Reminders
-// (Tori/Nova) are deliberately excluded — this is a family-wide digest,
-// not a place to surface a kid's personal reminder list in a parent's
-// inbox.
-function getDigestChores() {
-  var sheet = getSheet('Chores');
-  if (!sheet) return { today: [], tomorrow: [] };
-  var tz = Session.getScriptTimeZone();
-  var todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  var tomorrowD = new Date(); tomorrowD.setDate(tomorrowD.getDate() + 1);
-  var tomorrowStr = Utilities.formatDate(tomorrowD, tz, 'yyyy-MM-dd');
-
-  var rows = sheet.getDataRange().getValues();
-  var today = [];
-  var tomorrow = [];
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i];
-    if (!r[0]) continue;
-    var done = r[4] === true || r[4] === 'TRUE' || r[4] === 1;
-    if (done) continue;
-    var dueDateVal = r[3];
-    if (!dueDateVal) continue;
-    var dd = new Date(dueDateVal);
-    if (isNaN(dd.getTime())) continue;
-    var dueStr = Utilities.formatDate(dd, tz, 'yyyy-MM-dd');
-    var item = { name: r[0] || '', who: r[1] || '' };
-    if (dueStr <= todayStr) today.push(item);            // overdue folds into today
-    else if (dueStr === tomorrowStr) tomorrow.push(item);
-  }
-  return { today: today, tomorrow: tomorrow };
-}
-
-function getDigestFamilyReminders() {
+// ── Reminders for the digest ─────────────────────────────────────────
+// FamilyReminders falling on any of `dates` (yyyy-MM-dd, today first).
+// Anything dated before today that's still on the list folds into today,
+// so nothing silently falls off the radar. Personal per-kid reminders are
+// deliberately excluded — this is a family-wide email.
+// Returns { 'yyyy-MM-dd': ['text', …], … } with a key for every date.
+function getDigestReminders(dates) {
+  var out = {};
+  for (var i = 0; i < dates.length; i++) out[dates[i]] = [];
   var sheet = getSheet('FamilyReminders');
-  if (!sheet) return { today: [], tomorrow: [] };
+  if (!sheet) return out;
   var tz = Session.getScriptTimeZone();
-  var todayStr = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  var tomorrowD = new Date(); tomorrowD.setDate(tomorrowD.getDate() + 1);
-  var tomorrowStr = Utilities.formatDate(tomorrowD, tz, 'yyyy-MM-dd');
-
   var rows = sheet.getDataRange().getValues();
-  var today = [];
-  var tomorrow = [];
-  for (var i = 0; i < rows.length; i++) {
-    var r = rows[i];
-    if (!r[0]) continue;
-    var dateVal = r[1];
-    if (!dateVal) continue;
+  for (var r = 0; r < rows.length; r++) {
+    var text = String(rows[r][0] || '').trim();
+    var dateVal = rows[r][1];
+    if (!text || !dateVal) continue;
     var d = new Date(dateVal);
     if (isNaN(d.getTime())) continue;
-    var dStr = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
-    var item = { text: r[0] || '' };
-    if (dStr <= todayStr) today.push(item);
-    else if (dStr === tomorrowStr) tomorrow.push(item);
+    var ds = Utilities.formatDate(d, tz, 'yyyy-MM-dd');
+    if (ds < dates[0]) out[dates[0]].push(text);
+    else if (out[ds]) out[ds].push(text);
   }
-  return { today: today, tomorrow: tomorrow };
+  return out;
 }
 
-// One <tr> per event — time, kid badge, sport medal (with the same
-// green accent-edge treatment the 7-day strip and Further Out rows use
-// for sports), title, location. The last row in a section drops its
-// bottom border, matching .glance-today-row:last-child in the app.
+// ── Today's weather (same National Weather Service forecast the app's
+//    top bar uses — see src/hooks/useWeather.js) ──────────────────────
+// Needs the WEATHER_LAT / WEATHER_LON script properties (the same values
+// as VITE_WEATHER_LAT / VITE_WEATHER_LON in the app's .env). Returns
+// { high, low, condition, icon } or null if unset or NWS is unreachable,
+// in which case the email simply leaves the weather line out.
+var DIGEST_NWS_HEADERS = { 'User-Agent': 'HomeBaseApp (home-base)' };
+
+function digestWeatherIcon(shortForecast) {
+  var f = String(shortForecast || '').toLowerCase();
+  if (/thunder/.test(f))                   return '⛈️';
+  if (/snow|blizzard/.test(f))             return '🌨️';
+  if (/rain|showers|sleet|freezing/.test(f)) return '🌧️';
+  if (/drizzle/.test(f))                   return '🌦️';
+  if (/fog|haze|smoke/.test(f))            return '🌫️';
+  if (/windy|breezy/.test(f))              return '💨';
+  if (/mostly cloudy|partly cloudy/.test(f)) return '⛅';
+  if (/overcast|cloudy/.test(f))           return '☁️';
+  if (/mostly sunny|partly sunny/.test(f)) return '🌤️';
+  if (/sunny|clear/.test(f))               return '☀️';
+  return '🌡️';
+}
+
+function getDigestWeather(dateStr) {
+  var lat = _props.getProperty('WEATHER_LAT');
+  var lon = _props.getProperty('WEATHER_LON');
+  if (!lat || !lon) return null;
+  try {
+    var opts = { headers: DIGEST_NWS_HEADERS, muteHttpExceptions: true };
+    var points = JSON.parse(UrlFetchApp.fetch('https://api.weather.gov/points/' + lat + ',' + lon, opts).getContentText());
+    var url = points.properties && points.properties.forecast;
+    if (!url) return null;
+    var fx = JSON.parse(UrlFetchApp.fetch(url, opts).getContentText());
+    var periods = (fx.properties && fx.properties.periods) || [];
+    var w = {};
+    // NWS splits each day into a daytime (high) and night (low) period
+    for (var i = 0; i < periods.length; i++) {
+      var p = periods[i];
+      if (String(p.startTime).slice(0, 10) !== dateStr) continue;
+      if (p.isDaytime) { w.high = p.temperature; w.condition = p.shortForecast; }
+      else { w.low = p.temperature; if (!w.condition) w.condition = p.shortForecast; }
+    }
+    if (w.high == null && w.low == null) return null;
+    w.icon = digestWeatherIcon(w.condition);
+    return w;
+  } catch (e) {
+    Logger.log('getDigestWeather: ' + e);
+    return null;
+  }
+}
+
+// ── Tonight's dinner (the Bulletin board's "Tonight's Dinner" line) ──
+// That comes from the separate meal-planner script, so this needs its web
+// app URL in the MEAL_SCRIPT_URL script property (the same value as
+// VITE_SCRIPT_MEAL in the app's .env). It answers { Monday: 'Tacos', … }.
+// Returns the meal for dateStr's weekday, or null (line left out).
+function getDigestDinner(dateStr) {
+  var url = _props.getProperty('MEAL_SCRIPT_URL');
+  if (!url) return null;
+  try {
+    var data = JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText());
+    var dayName = Utilities.formatDate(new Date(dateStr + 'T00:00:00'), Session.getScriptTimeZone(), 'EEEE');
+    var meal = data && typeof data === 'object' ? String(data[dayName] || '').trim() : '';
+    return meal || null;
+  } catch (e) {
+    Logger.log('getDigestDinner: ' + e);
+    return null;
+  }
+}
+
+// ── Shared bits of markup ────────────────────────────────────────────
+function digestPersonBadgeHtml(person, size) {
+  if (!person) return '';
+  return '<span style="display:inline-block;font-size:' + (size || 11) + 'px;font-weight:700;' +
+    'text-transform:uppercase;letter-spacing:0.04em;color:' + (DIGEST_PERSON_COLOR[person] || DIGEST_COLORS.muted) +
+    ';margin-right:6px;">' + digestEscapeHtml(person) + '</span>';
+}
+
+function digestTableHtml(rows) {
+  return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" ' +
+    'style="width:100%;border-collapse:collapse;">' + rows + '</table>';
+}
+
+// One <tr> per event — time, person badge, sport medal (with the same
+// green accent-edge treatment the 7-day strip uses for sports), title,
+// location. The last row in a list drops its bottom border.
 function digestEventRowHtml(ev, i, arr) {
   var c = DIGEST_COLORS;
   var cls = digestClassifyEvent(ev.summary);
   var when = ev.isAllDay ? 'All day' : (ev.startTime || '');
-  var isLast = i === arr.length - 1;
-  var rowBorder = isLast ? '' : ('border-bottom:1px solid ' + c.border + ';');
-  var badge = cls.person
-    ? '<span style="display:inline-block;font-size:11px;font-weight:700;' +
-      'text-transform:uppercase;letter-spacing:0.04em;color:' + DIGEST_PERSON_COLOR[cls.person] +
-      ';margin-right:6px;">' + digestEscapeHtml(cls.person) + '</span>'
-    : '';
+  var rowBorder = i === arr.length - 1 ? '' : ('border-bottom:1px solid ' + c.border + ';');
   var medal = cls.isSports ? '🏅 ' : '';
   var location = ev.location
     ? '<div style="font-size:12px;color:' + c.muted + ';margin-top:2px;">' + digestEscapeHtml(ev.location) + '</div>'
@@ -1000,148 +1115,141 @@ function digestEventRowHtml(ev, i, arr) {
       '</td>' +
       '<td style="padding:10px 0 10px 12px;' + rowBorder + sportAccent +
         'font-size:14px;color:' + c.text + ';">' +
-        badge + medal + digestEscapeHtml(cls.title) + location +
+        digestPersonBadgeHtml(cls.person) + medal + digestEscapeHtml(cls.title) + location +
       '</td>' +
     '</tr>';
 }
 
-// One section of the calendar tile ("Today" / "Tomorrow") — small
-// uppercase label (same treatment as .glance-card-label), date, then
-// the event rows or an empty-state line matching the app's own
-// "Nothing on the calendar" wording.
-function digestDaySectionHtml(label, day) {
+// A day's reminders, under their own small "Reminders" label so they
+// never read as calendar events.
+function digestRemindersHtml(reminders) {
+  var c = DIGEST_COLORS;
+  if (!reminders || !reminders.length) return '';
+  var rows = reminders.map(function (text, i) {
+    var rowBorder = i === reminders.length - 1 ? '' : ('border-bottom:1px solid ' + c.border + ';');
+    return '<tr>' +
+      '<td style="padding:8px 0;' + rowBorder + 'width:22px;font-size:13px;vertical-align:top;">📌</td>' +
+      '<td style="padding:8px 0 8px 4px;' + rowBorder + 'font-size:14px;color:' + c.text + ';">' +
+        digestEscapeHtml(text) + '</td>' +
+    '</tr>';
+  }).join('');
+  return '' +
+    '<div style="margin-top:10px;padding-top:8px;border-top:1px dashed ' + c.border + ';' +
+      'font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:' + c.accent + ';">' +
+      'Reminders</div>' +
+    digestTableHtml(rows);
+}
+
+// One section of the main tile ("Today" / "Tomorrow"): label, date,
+// events (or "Nothing on the calendar"), then that day's reminders.
+function digestDaySectionHtml(label, day, reminders) {
   var c = DIGEST_COLORS;
   var tz = Session.getScriptTimeZone();
   var dateLabel = Utilities.formatDate(new Date(day.date + 'T00:00:00'), tz, 'EEEE, MMMM d');
-  var rows;
-  if (!day.events || day.events.length === 0) {
-    rows = '<tr><td style="padding:10px 0;color:' + c.muted + ';font-style:italic;font-size:13px;">' +
-      'Nothing on the calendar</td></tr>';
-  } else {
-    rows = day.events.map(digestEventRowHtml).join('');
-  }
+  var events = (day.events && day.events.length)
+    ? digestTableHtml(day.events.map(digestEventRowHtml).join(''))
+    : '<div style="padding:8px 0;color:' + c.muted + ';font-style:italic;font-size:13px;">Nothing on the calendar</div>';
   return '' +
     '<div style="padding:16px 18px;">' +
       '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;' +
         'color:' + c.muted + ';margin-bottom:2px;">' + label + '</div>' +
       '<div style="font-size:13px;color:' + c.muted + ';margin-bottom:6px;">' + dateLabel + '</div>' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">' +
-        rows +
-      '</table>' +
+      events +
+      digestRemindersHtml(reminders) +
     '</div>';
 }
 
-// One row in the chores/reminders tile — checkbox glyph for a chore
-// (with its kid badge, reusing the same DIGEST_PERSON_COLOR map as
-// events),
-// pushpin glyph for a family reminder. Combined into one flat list per
-// day (rather than two separately-bordered mini-lists) so the last-row
-// border logic reads as one clean list, not two stacked with an odd gap
-// between them.
-function digestTaskRowHtml(item, i, arr) {
+// The "This Week" look-ahead: one compact row per day that has anything on it —
+// events as "NOVA Piano recital · 4:00 PM", reminders pinned. Smaller and
+// dimmer than the main tile on purpose; it's a heads-up, not the focus.
+function digestWeekAheadHtml(days, remindersByDate) {
   var c = DIGEST_COLORS;
-  var isLast = i === arr.length - 1;
-  var rowBorder = isLast ? '' : ('border-bottom:1px solid ' + c.border + ';');
-  if (item.kind === 'reminder') {
-    return '' +
-      '<tr>' +
-        '<td style="padding:9px 0;' + rowBorder + 'width:22px;font-size:13px;vertical-align:top;">📌</td>' +
-        '<td style="padding:9px 0 9px 6px;' + rowBorder + 'font-size:14px;color:' + c.text + ';">' +
-          digestEscapeHtml(item.text) +
-        '</td>' +
-      '</tr>';
+  var tz = Session.getScriptTimeZone();
+  var busy = [];
+  days.forEach(function (day) {
+    var lines = [];
+    (day.events || []).forEach(function (ev) {
+      var cls = digestClassifyEvent(ev.summary);
+      var time = ev.isAllDay ? '' : ' <span style="color:' + c.muted + ';">· ' + digestEscapeHtml(ev.startTime || '') + '</span>';
+      lines.push(digestPersonBadgeHtml(cls.person, 10) + (cls.isSports ? '🏅 ' : '') + digestEscapeHtml(cls.title) + time);
+    });
+    (remindersByDate[day.date] || []).forEach(function (text) {
+      lines.push('📌 ' + digestEscapeHtml(text));
+    });
+    if (lines.length) busy.push({ date: day.date, lines: lines });
+  });
+  if (!busy.length) {
+    return '<div style="padding:6px 0;color:' + c.muted + ';font-style:italic;font-size:13px;">Nothing else on the calendar this week.</div>';
   }
-  var whoColor = DIGEST_PERSON_COLOR[item.who] || c.muted;
-  var badge = item.who
-    ? '<span style="display:inline-block;font-size:11px;font-weight:700;' +
-      'text-transform:uppercase;letter-spacing:0.04em;color:' + whoColor +
-      ';margin-right:6px;">' + digestEscapeHtml(item.who) + '</span>'
-    : '';
-  return '' +
-    '<tr>' +
-      '<td style="padding:9px 0;' + rowBorder + 'width:22px;font-size:13px;color:' + c.muted + ';vertical-align:top;">☐</td>' +
-      '<td style="padding:9px 0 9px 6px;' + rowBorder + 'font-size:14px;color:' + c.text + ';">' +
-        badge + digestEscapeHtml(item.name) +
+  return digestTableHtml(busy.map(function (b, i) {
+    var rowBorder = i === busy.length - 1 ? '' : ('border-bottom:1px solid ' + c.border + ';');
+    return '<tr>' +
+      '<td style="padding:7px 0;' + rowBorder + 'width:62px;vertical-align:top;' +
+        'font-size:12px;font-weight:700;color:' + c.muted + ';white-space:nowrap;">' +
+        Utilities.formatDate(new Date(b.date + 'T00:00:00'), tz, 'EEE d') +
+      '</td>' +
+      '<td style="padding:7px 0 7px 8px;' + rowBorder + 'font-size:13px;color:' + c.text + ';line-height:1.5;">' +
+        b.lines.join('<br>') +
       '</td>' +
     '</tr>';
+  }).join(''));
 }
 
-// One section of the chores/reminders tile ("Today" / "Tomorrow") —
-// chores and reminders merged into one list, sorted chores-first then
-// reminders. Empty state reuses ChoresList's own "All done!" wording
-// rather than the calendar tile's "Nothing on the calendar", so it
-// reads as the same app, not a copy-pasted string.
-function digestTasksSectionHtml(label, chores, reminders) {
+// Full email: a header (Home Base label, title, date + weather, tonight's
+// dinner), the main Today/Tomorrow tile styled like the app's own panels,
+// then a quieter "This Week" tile. Colors come from DIGEST_COLORS so
+// it reads as a snip of the actual app, not a generic email template.
+function buildDigestHtml(d) {
   var c = DIGEST_COLORS;
-  var items = [];
-  chores.forEach(function(ch) {
-    items.push({ kind: 'chore', name: ch.name, who: ch.who });
-  });
-  reminders.forEach(function(r) {
-    items.push({ kind: 'reminder', text: r.text });
-  });
-
-  var rows;
-  if (items.length === 0) {
-    rows = '<tr><td style="padding:10px 0;color:' + c.muted + ';font-style:italic;font-size:13px;">All done!</td></tr>';
-  } else {
-    rows = items.map(digestTaskRowHtml).join('');
-  }
-  return '' +
-    '<div style="padding:16px 18px;">' +
-      '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;' +
-        'color:' + c.muted + ';margin-bottom:8px;">' + label + '</div>' +
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">' +
-        rows +
-      '</table>' +
-    '</div>';
-}
-
-// Full email — a small header mirroring the app's branding, then two
-// "tile" cards styled like the app's own panels: a calendar tile (Today
-// above a divider above Tomorrow, the same stacked shape the real Today
-// tile switches to under 640px — see Glance.css's MOBILE block), and a
-// chores/reminders tile below it in the same visual language but kept
-// as its own separate card — the app itself never mixes chores into the
-// calendar tile (At A Glance is deliberately calendar-only, guest-
-// visible), so the digest doesn't either. Colors come straight from
-// DIGEST_COLORS above so this reads as a snip of the actual app, not a
-// generic email template.
-function buildDigestHtml(days, tasks) {
-  var c = DIGEST_COLORS;
-  var dividerRow = '<tr><td style="padding:0 18px;"><div style="height:1px;line-height:1px;font-size:0;' +
+  var tz = Session.getScriptTimeZone();
+  var todayLabel = Utilities.formatDate(new Date(d.days[0].date + 'T00:00:00'), tz, 'EEEE, MMMM d');
+  var weather = d.weather
+    ? ' &nbsp;·&nbsp; ' + d.weather.icon + ' ' + digestEscapeHtml(d.weather.condition || '') +
+      (d.weather.high != null ? ', ' + d.weather.high + '°' : '') +
+      (d.weather.low != null ? ' / ' + d.weather.low + '°' : '')
+    : '';
+  var dinner = d.dinner
+    ? '<div style="margin-top:8px;font-size:14px;color:' + c.text + ';">🍽️ <span style="color:' + c.muted + ';">Tonight&#39;s dinner:</span> ' +
+      digestEscapeHtml(d.dinner) + '</div>'
+    : '';
+  var divider = '<tr><td style="padding:0 18px;"><div style="height:1px;line-height:1px;font-size:0;' +
     'background:' + c.border + ';">&nbsp;</div></td></tr>';
-  var cardOpen = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;' +
+  var mainCard = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;' +
     'background:' + c.surface + ';border:1px solid ' + c.border + ';border-top:3px solid ' + c.accent + ';' +
     'border-radius:12px;font-family:' + DIGEST_FONT + ';">';
+  var fyiCard = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;' +
+    'background:' + c.surface + ';border:1px solid ' + c.border + ';border-radius:12px;font-family:' + DIGEST_FONT + ';">';
+  var sectionLabel = function (text, color) {
+    return '<tr><td style="padding-bottom:8px;font-family:' + DIGEST_FONT + ';font-size:11px;font-weight:700;' +
+      'text-transform:uppercase;letter-spacing:0.1em;color:' + color + ';">' + text + '</td></tr>';
+  };
   return '' +
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + c.bg + ';">' +
       '<tr><td align="center" style="padding:28px 16px;">' +
-        '<table role="presentation" width="420" cellpadding="0" cellspacing="0" style="width:420px;max-width:100%;">' +
+        '<table role="presentation" width="440" cellpadding="0" cellspacing="0" style="width:440px;max-width:100%;">' +
           '<tr><td style="padding-bottom:18px;font-family:' + DIGEST_FONT + ';">' +
             '<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;' +
-              'color:' + c.accent + ';margin-bottom:6px;">🏠 Family Hub</div>' +
-            '<div style="font-size:22px;font-weight:700;color:' + c.text + ';">🌄 Quick Look: Today &amp; Tomorrow</div>' +
+              'color:' + c.accent + ';margin-bottom:6px;">🏠 Home Base</div>' +
+            '<div style="font-size:22px;font-weight:700;color:' + c.text + ';">Here&#39;s the Plan</div>' +
+            '<div style="margin-top:4px;font-size:13px;color:' + c.muted + ';">' + todayLabel + weather + '</div>' +
+            dinner +
           '</td></tr>' +
           '<tr><td>' +
-            cardOpen +
-              '<tr><td>' + digestDaySectionHtml('Today', days[0]) + '</td></tr>' +
-              dividerRow +
-              '<tr><td>' + digestDaySectionHtml('Tomorrow', days[1]) + '</td></tr>' +
+            mainCard +
+              '<tr><td>' + digestDaySectionHtml('Today', d.days[0], d.reminders[d.days[0].date]) + '</td></tr>' +
+              divider +
+              '<tr><td>' + digestDaySectionHtml('Tomorrow', d.days[1], d.reminders[d.days[1].date]) + '</td></tr>' +
             '</table>' +
           '</td></tr>' +
-          '<tr><td style="height:14px;line-height:14px;font-size:0;">&nbsp;</td></tr>' +
-          '<tr><td style="padding-bottom:8px;font-family:' + DIGEST_FONT + ';font-size:11px;font-weight:700;' +
-            'text-transform:uppercase;letter-spacing:0.1em;color:' + c.accent + ';">✅ Chores &amp; Reminders</td></tr>' +
+          '<tr><td style="height:18px;line-height:18px;font-size:0;">&nbsp;</td></tr>' +
+          sectionLabel('This Week', c.muted) +
           '<tr><td>' +
-            cardOpen +
-              '<tr><td>' + digestTasksSectionHtml('Today', tasks.chores.today, tasks.reminders.today) + '</td></tr>' +
-              dividerRow +
-              '<tr><td>' + digestTasksSectionHtml('Tomorrow', tasks.chores.tomorrow, tasks.reminders.tomorrow) + '</td></tr>' +
+            fyiCard +
+              '<tr><td style="padding:8px 16px;">' + digestWeekAheadHtml(d.days.slice(2), d.reminders) + '</td></tr>' +
             '</table>' +
           '</td></tr>' +
           '<tr><td style="padding-top:14px;font-family:' + DIGEST_FONT + ';font-size:11px;color:' + c.muted + ';">' +
-            'Sent automatically each morning.' +
+            'Sent automatically each morning by Home Base.' +
           '</td></tr>' +
         '</table>' +
       '</td></tr>' +
@@ -1149,41 +1257,60 @@ function buildDigestHtml(days, tasks) {
 }
 
 // Plain-text fallback for clients that don't render HTML.
-function buildDigestPlainText(days, tasks) {
+function buildDigestPlainText(d) {
   var tz = Session.getScriptTimeZone();
-  var labels = ['Today', 'Tomorrow'];
-  var out = 'FAMILY HUB — DAILY DIGEST\n';
-  for (var i = 0; i < days.length; i++) {
-    var day = days[i];
-    var dateLabel = Utilities.formatDate(new Date(day.date + 'T00:00:00'), tz, 'EEEE, MMMM d');
-    out += '\n' + labels[i].toUpperCase() + ' — ' + dateLabel + '\n';
-    if (!day.events || day.events.length === 0) {
-      out += '  Nothing on the calendar\n';
-    } else {
-      day.events.forEach(function(ev) {
-        var c = digestClassifyEvent(ev.summary);
-        var when = ev.isAllDay ? 'All day' : (ev.startTime || '');
-        var who = c.person ? c.person + ' - ' : '';
-        out += '  ' + when + '  ' + who + c.title + (ev.location ? ' (' + ev.location + ')' : '') + '\n';
-      });
-    }
+  var fmt = function (ds, pattern) { return Utilities.formatDate(new Date(ds + 'T00:00:00'), tz, pattern); };
+  var eventLine = function (ev) {
+    var cls = digestClassifyEvent(ev.summary);
+    var when = ev.isAllDay ? 'All day' : (ev.startTime || '');
+    return when + '  ' + (cls.person ? cls.person + ' - ' : '') + cls.title + (ev.location ? ' (' + ev.location + ')' : '');
+  };
+  var out = "HERE'S THE PLAN — HOME BASE\n" + fmt(d.days[0].date, 'EEEE, MMMM d');
+  if (d.weather) {
+    out += ' · ' + (d.weather.condition || '') +
+      (d.weather.high != null ? ', ' + d.weather.high + '°' : '') +
+      (d.weather.low != null ? ' / ' + d.weather.low + '°' : '');
   }
+  out += '\n';
+  if (d.dinner) out += "Tonight's dinner: " + d.dinner + '\n';
 
-  out += '\nCHORES & REMINDERS\n';
-  var choreDays    = [tasks.chores.today,    tasks.chores.tomorrow];
-  var reminderDays = [tasks.reminders.today, tasks.reminders.tomorrow];
-  for (var j = 0; j < 2; j++) {
-    out += '\n' + labels[j].toUpperCase() + '\n';
-    var lines = [];
-    choreDays[j].forEach(function(ch) {
-      lines.push('  [ ] ' + (ch.who ? ch.who + ' - ' : '') + ch.name);
-    });
-    reminderDays[j].forEach(function(r) {
-      lines.push('  * ' + r.text);
-    });
-    out += lines.length ? (lines.join('\n') + '\n') : '  All done!\n';
-  }
+  ['TODAY', 'TOMORROW'].forEach(function (label, i) {
+    var day = d.days[i];
+    out += '\n' + label + ' — ' + fmt(day.date, 'EEEE, MMMM d') + '\n';
+    if (!day.events.length) out += '  Nothing on the calendar\n';
+    day.events.forEach(function (ev) { out += '  ' + eventLine(ev) + '\n'; });
+    var rem = d.reminders[day.date] || [];
+    if (rem.length) {
+      out += '  Reminders:\n';
+      rem.forEach(function (t) { out += '    * ' + t + '\n'; });
+    }
+  });
+
+  out += '\nTHIS WEEK\n';
+  var any = false;
+  d.days.slice(2).forEach(function (day) {
+    var lines = day.events.map(eventLine).concat((d.reminders[day.date] || []).map(function (t) { return 'Reminder: ' + t; }));
+    if (!lines.length) return;
+    any = true;
+    out += '  ' + fmt(day.date, 'EEE d') + '\n';
+    lines.forEach(function (l) { out += '    ' + l + '\n'; });
+  });
+  if (!any) out += '  Nothing else on the calendar this week.\n';
   return out;
+}
+
+// Everything the email needs, gathered once: 7 days of calendar (today,
+// tomorrow, then 5 more for the This Week tile), reminders for those days,
+// today's weather and tonight's dinner (each null if unavailable).
+function getDigestData() {
+  var days = getUpcomingDays(7);
+  var dates = days.map(function (day) { return day.date; });
+  return {
+    days:      days,
+    reminders: getDigestReminders(dates),
+    weather:   getDigestWeather(dates[0]),
+    dinner:    getDigestDinner(dates[0])
+  };
 }
 
 // The function the daily trigger calls. Safe to run manually too (from
@@ -1194,20 +1321,22 @@ function sendDailyDigest() {
       'Set the DIGEST_RECIPIENTS script property (see header comment) first.');
     return;
   }
-  var days = getUpcomingDays(2); // [today, tomorrow]
-  var tasks = {
-    chores:    getDigestChores(),
-    reminders: getDigestFamilyReminders()
-  };
+  var data = getDigestData();
   var tz = Session.getScriptTimeZone();
-  var subject = 'Family Hub Daily Digest — ' + Utilities.formatDate(new Date(), tz, 'EEEE, MMM d');
+  var subject = "Here's the Plan — " + Utilities.formatDate(new Date(), tz, 'EEEE, MMM d');
   MailApp.sendEmail({
     to:       DIGEST_RECIPIENTS.join(','),
     subject:  subject,
-    body:     buildDigestPlainText(days, tasks),
-    htmlBody: buildDigestHtml(days, tasks),
-    name:     'Family Hub'
+    body:     buildDigestPlainText(data),
+    htmlBody: buildDigestHtml(data),
+    name:     'Home Base'
   });
+}
+
+// Preview without sending: run from the editor, then View → Logs (or
+// Executions) and paste the logged HTML into any .html file to look at it.
+function previewDailyDigest() {
+  Logger.log(buildDigestHtml(getDigestData()));
 }
 
 // Run once from the editor (see header comment) to install the daily
