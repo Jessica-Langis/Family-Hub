@@ -122,25 +122,23 @@
 }
 .rc-more:hover, .rc-more.active { color: var(--accent); border-color: var(--accent); }
 
-.rc-more-panel {
+/* Active "More filters" picks, shown above the list — tap one to remove it */
+.rc-active {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  flex-wrap: wrap;
+  gap: 5px;
 }
-.rc-more-panel .rc-chip { background: var(--surface); }
-.rc-more-panel .rc-chip.active { background: var(--accent); }
-
-/* An active "Leave out" pick — tap to remove it */
-.rc-chip.rc-chip-out {
-  color: #e8a0a0;
-  border-color: rgba(224, 112, 112, 0.5);
+.rc-chip.rc-chip-on {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  color: var(--accent);
+  border-color: rgba(232, 184, 109, 0.5);
+}
+/* A "Leave out" pick reads red, like the Contains tags */
+.rc-chip.rc-chip-out {
+  color: #e8a0a0;
+  border-color: rgba(224, 112, 112, 0.5);
 }
 
 /* ── Recipe list ── */
@@ -460,4 +458,16 @@
   .recipes-content.has-selection .rc-detail { display: flex; }
   .rc-back { display: inline-block; }
   .rc-overlay-row { flex-direction: column; }
+  /* Categories: one swipeable row instead of four wrapped rows, so the
+     recipe list keeps most of the screen. The fade hints there's more. */
+  .rc-filters > .rc-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-right: -14px;
+    padding-right: 14px;
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+  .rc-filters > .rc-chips::-webkit-scrollbar { display: none; }
+  .rc-filters > .rc-chips .rc-chip { flex-shrink: 0; white-space: nowrap; }
 }

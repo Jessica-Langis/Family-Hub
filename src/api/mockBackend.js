@@ -191,6 +191,18 @@ STEPS
 STEPS
 1. Bloom the garlic: Melt the butter and cook the garlic 1-2 minutes.
 2. Whisk in the flavors: Whisk in the lemon, Dijon and paprika.` },
+  // Old Effort name — the app shows it as "Worth the Effort"
+  { id: 11, name: 'Chicken Parma Rosa', category: 'Main Dish', ingredient: 'Chicken, Pasta, Cheese',
+    description: 'Crispy panko chicken over creamy pink cavatappi, broiled with melted mozzarella.',
+    time: 60, method: 'Stovetop', effort: 'Extravagant', mealPrep: 'No', status: 'Tested',
+    servings: 4, kidPick: 'Yes', contains: 'Tomatoes, Chicken, Dairy, Eggs, Gluten',
+    recipe: `INGREDIENTS
+• 4 breaded chicken cutlets
+• 12 oz cavatappi pasta
+
+STEPS
+1. Fry the chicken: Fry the cutlets 2-3 minutes per side until golden.
+2. Assemble and broil: Top with sauce and mozzarella and broil 3-5 minutes.` },
   { id: 9, name: 'Apple Crisp (old format)', category: 'Dessert', ingredient: 'Apples',
     recipe: `Ingredients:
 6 apples, sliced
