@@ -4,7 +4,22 @@ import { SCRIPTS, apiFetch } from '../../../api/scripts'
 import Icon from '../../../components/Icon/Icon'
 import FitList from '../../../components/FitList/FitList'
 import { personKey } from '../../../components/PersonTag/PersonTag'
-import { DAY_NAMES } from '../../../utils/calendar'
+import { DAY_NAMES, dateParts } from '../../../utils/calendar'
+
+// Tonight's dinner: the DinnerPlan tab (set from Recipe Roulette) first,
+// then the older meal-planner script's entry for today's weekday.
+async function loadTonightsDinner() {
+  try {
+    const plan = await (await apiFetch(SCRIPTS.CHORES + '?type=dinner&date=' + dateParts(new Date()))).json()
+    if (plan && plan.name) return plan.name
+  } catch { /* fall through to the meal planner */ }
+  try {
+    const meals = await (await apiFetch(SCRIPTS.MEAL)).json()
+    return meals[DAY_NAMES[new Date().getDay()]] || null
+  } catch {
+    return null
+  }
+}
 
 // Color a note's author in their person color — only for family members
 // it knows, so anyone else keeps the default bulletin color
@@ -157,18 +172,23 @@ export default function BulletinPanel({ style }) {
 
   async function load() {
     try {
-      const [bRes, mRes] = await Promise.all([
+      const [bRes, planned] = await Promise.all([
         apiFetch(SCRIPTS.CHORES + '?type=bulletin'),
-        apiFetch(SCRIPTS.MEAL),
+        loadTonightsDinner(),
       ])
       const items = await bRes.json()
-      const meals = await mRes.json()
       setBulletins(Array.isArray(items) ? items : [])
-      setDinner(meals[DAY_NAMES[new Date().getDay()]] || null)
+      setDinner(planned)
     } catch { /* silent */ }
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    // Recipe Roulette announces a newly set dinner — refresh the line
+    const onDinner = () => { loadTonightsDinner().then(setDinner).catch(() => {}) }
+    window.addEventListener('fh-dinner-changed', onDinner)
+    return () => window.removeEventListener('fh-dinner-changed', onDinner)
+  }, [])
 
   async function deleteNote(id) {
     try {

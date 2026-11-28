@@ -450,6 +450,150 @@
   color: #0f1117;
 }
 
+/* ── Ingredient search + checkbox list (IngredientPicker.jsx) ── */
+.ip-wrap { position: relative; flex: 1; min-width: 0; }
+.ip-wrap > .icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.ip-wrap > .ip-input { width: 100%; padding-left: 2.1em; }
+
+/* Rendered in a portal (outside any tile), so it uses fixed positioning
+   set inline from the search box's position */
+.ip-list {
+  position: fixed;
+  z-index: 300;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  padding: 4px;
+  font-size: var(--fs-md);
+}
+.ip-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 4px 10px;
+  border-radius: 7px;
+  color: var(--text);
+  cursor: pointer;
+}
+.ip-option:hover { background: var(--surface2); }
+.ip-option.on { color: var(--accent); }
+.ip-option input {
+  width: 1.15em;
+  height: 1.15em;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  margin: 0;
+}
+.ip-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.ip-count {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.ip-empty { padding: 10px; color: var(--muted); font-style: italic; font-size: var(--fs-sm); }
+.ip-clear {
+  width: 100%;
+  margin-top: 4px;
+  min-height: var(--tap);
+  background: none;
+  border: none;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.ip-clear:hover { color: var(--accent); }
+
+/* ── Recipe Roulette (RecipeRoulette.jsx) ── */
+.add-btn.rc-spin { color: var(--accent); border-color: rgba(232, 184, 109, 0.5); }
+.add-btn.rc-spin:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.rr-box { gap: 12px; }
+.rr-pool { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: break-word; }
+.rr-pool strong { color: var(--text); font-weight: 600; }
+
+/* Three-row window over a tall strip of names; the strip slides up and
+   eases to a stop with the winner in the middle row. Rows are a fixed
+   height so the slide lines up — reel names cap at two lines; the
+   winner's full name is always shown in full below the reel. */
+.rr-window {
+  --rr-row: 3.2em;
+  position: relative;
+  height: calc(var(--rr-row) * 3);
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  font-size: var(--fs-md);
+  /* fade the top and bottom rows so the middle one reads as "the pick" */
+  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
+}
+.rr-strip { will-change: transform; }
+.rr-row {
+  height: var(--rr-row);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  color: var(--text);
+}
+.rr-icon { flex-shrink: 0; font-size: var(--fs-lg); }
+.rr-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+/* Highlight band behind the middle row */
+.rr-marker {
+  position: absolute;
+  left: 6px; right: 6px;
+  top: var(--rr-row);
+  height: var(--rr-row);
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  pointer-events: none;
+  transition: box-shadow 0.3s, background 0.3s;
+}
+.rr-window.landed .rr-marker {
+  background: rgba(232, 184, 109, 0.12);
+  box-shadow: 0 0 18px rgba(232, 184, 109, 0.35);
+}
+
+.rr-result { text-align: center; min-height: 3.2em; }
+.rr-winner {
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  color: var(--accent);
+  overflow-wrap: break-word;
+}
+.rr-sub { font-size: var(--fs-sm); color: var(--muted); }
+
+.rr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.rr-actions .rc-btn { display: inline-flex; align-items: center; gap: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-marker { transition: none; }
+}
+
 /* ── Phone: one column, list ⇄ recipe ── */
 @media (max-width: 640px) {
   .recipes-content { grid-template-columns: 1fr; grid-template-rows: minmax(420px, 1fr); }

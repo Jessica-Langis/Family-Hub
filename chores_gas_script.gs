@@ -27,6 +27,8 @@
 //                     Time (min), Method, Effort, Meal Prep, Status, Servings,
 //                     Kid Pick, Contains, Recipe — matched by header text, any
 //                     order (see MEAL_FIELDS)
+//    DinnerPlan       A=Date(yyyy-MM-dd text)  B=Recipe  C=Recipe Row  D=Set At
+//                     (created automatically the first time a dinner is set)
 //    Bulletin         A=Note  B=Who  C=Date  D=Color
 //    FamilyReminders  A=Name  B=Date  (home tab reminders)
 //    WhereAmI         A=Name  B=Location  C=Date(start)  D=Time(note)  E=EndDate  F=Phone
@@ -70,8 +72,10 @@
 //       its property isn't set:
 //         WEATHER_LAT / WEATHER_LON  home coordinates for the weather line
 //                                    (same as VITE_WEATHER_LAT/LON in .env)
-//         MEAL_SCRIPT_URL            meal-planner web app URL for tonight's
-//                                    dinner (same as VITE_SCRIPT_MEAL in .env)
+//         MEAL_SCRIPT_URL            meal-planner web app URL — fallback for
+//                                    tonight's dinner when the DinnerPlan tab
+//                                    has nothing for today (same as
+//                                    VITE_SCRIPT_MEAL in .env)
 // ═══════════════════════════════════════════════════════════════
 
 var SESSION_DAYS = 30;
@@ -164,6 +168,63 @@ function mealApplyParams(row, cols, p) {
     if (p[key] !== undefined && cols[key] != null) row[cols[key]] = p[key];
   }
 }
+
+// ── DinnerPlan — "tonight's dinner", set from the app's Recipe Roulette ──
+// A=Date (yyyy-MM-dd, stored as plain text)  B=Recipe name  C=Recipe row in
+// MealIdeas (so the app can open it)  D=Set at. One row per date; setting a
+// date again replaces it. The tab is created on first use. Read by the
+// Bulletin's "Tonight's Dinner" line and the morning email.
+function dinnerSheet(create) {
+  var ss = SpreadsheetApp.openById(SS_ID);
+  var sheet = ss.getSheetByName('DinnerPlan');
+  if (!sheet && create) {
+    sheet = ss.insertSheet('DinnerPlan');
+    sheet.getRange(1, 1, 1, 4).setValues([['Date', 'Recipe', 'Recipe Row', 'Set At']]);
+    sheet.getRange('A:A').setNumberFormat('@'); // keep dates as text, no timezone shifts
+  }
+  return sheet;
+}
+
+function dinnerDateKey(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(v || '').trim();
+}
+
+// { date, name, recipeId } for dateStr, or null if nothing's planned
+function getDinnerPlan(dateStr) {
+  var sheet = dinnerSheet(false);
+  if (!sheet) return null;
+  var rows = sheet.getDataRange().getValues();
+  for (var i = 1; i < rows.length; i++) {
+    if (dinnerDateKey(rows[i][0]) === dateStr && String(rows[i][1] || '').trim()) {
+      return { date: dateStr, name: String(rows[i][1]).trim(), recipeId: rows[i][2] || '' };
+    }
+  }
+  return null;
+}
+
+function setDinnerPlan(dateStr, name, recipeId) {
+  var sheet = dinnerSheet(true);
+  var rows = sheet.getDataRange().getValues();
+  var values = [[dateStr, name, recipeId || '', new Date()]];
+  for (var i = 1; i < rows.length; i++) {
+    if (dinnerDateKey(rows[i][0]) === dateStr) {
+      sheet.getRange(i + 1, 1, 1, 4).setValues(values);
+      return;
+    }
+  }
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, 4).setValues(values);
+}
+
+function clearDinnerPlan(dateStr) {
+  var sheet = dinnerSheet(false);
+  if (!sheet) return;
+  var rows = sheet.getDataRange().getValues();
+  for (var i = rows.length - 1; i >= 1; i--) {
+    if (dinnerDateKey(rows[i][0]) === dateStr) sheet.deleteRow(i + 1);
+  }
+}
+
 // ── Wishlists — one sheet tab per person, A=Item, no header row ──
 var WISHLIST_SHEETS = {
   tori_wishlist: 'ToriWishlist',
@@ -419,6 +480,13 @@ function doGet(e) {
       result.push(item);
     }
     return json(result);
+  }
+
+  // ── TONIGHT'S DINNER (DinnerPlan tab) ──
+  // ?type=dinner[&date=yyyy-MM-dd] → { date, name, recipeId } or { date }
+  if (type === 'dinner') {
+    var dDate = e.parameter.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    return json(getDinnerPlan(dDate) || { date: dDate });
   }
 
   // ── BULLETIN ──
@@ -873,6 +941,22 @@ function doPost(e) {
     }
   }
 
+  // ── TONIGHT'S DINNER (DinnerPlan tab) ──
+  // action=set: date, name, recipeId   action=clear: date
+  if (type === 'dinner') {
+    var dDate = String(p.date || '').trim() ||
+      Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dDate)) return json({ error: 'bad date' });
+    if (action === 'set' && String(p.name || '').trim()) {
+      setDinnerPlan(dDate, String(p.name).trim(), p.recipeId || '');
+      return json({ status: 'ok' });
+    }
+    if (action === 'clear') {
+      clearDinnerPlan(dDate);
+      return json({ status: 'ok' });
+    }
+  }
+
   // ── BULLETIN ──
   if (type === 'bulletin') {
     var sheet = getSheet('Bulletin');
@@ -1061,11 +1145,18 @@ function getDigestWeather(dateStr) {
 }
 
 // ── Tonight's dinner (the Bulletin board's "Tonight's Dinner" line) ──
-// That comes from the separate meal-planner script, so this needs its web
-// app URL in the MEAL_SCRIPT_URL script property (the same value as
-// VITE_SCRIPT_MEAL in the app's .env). It answers { Monday: 'Tacos', … }.
-// Returns the meal for dateStr's weekday, or null (line left out).
+// First choice is the DinnerPlan tab (set from the app's Recipe Roulette).
+// Otherwise falls back to the older separate meal-planner script, via its
+// web app URL in the MEAL_SCRIPT_URL script property (the same value as
+// VITE_SCRIPT_MEAL in the app's .env), which answers { Monday: 'Tacos', … }.
+// Returns the meal name, or null (line left out).
 function getDigestDinner(dateStr) {
+  try {
+    var planned = getDinnerPlan(dateStr);
+    if (planned) return planned.name;
+  } catch (e) {
+    Logger.log('getDigestDinner (DinnerPlan): ' + e);
+  }
   var url = _props.getProperty('MEAL_SCRIPT_URL');
   if (!url) return null;
   try {

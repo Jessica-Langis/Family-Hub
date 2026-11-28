@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Hot sauce bottle, drawn for Home Base's Sauces category in the soft
+       3D style of the Fluent Emoji icons used for the other categories
+       (no sauce-bottle emoji exists in Unicode, so none in that set). -->
+  <defs>
+    <linearGradient id="body" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#ff8a5c"/>
+      <stop offset="0.3" stop-color="#f0453a"/>
+      <stop offset="0.72" stop-color="#c8202f"/>
+      <stop offset="1" stop-color="#8c1024"/>
+    </linearGradient>
+    <linearGradient id="bodyShade" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0.55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#5a0618" stop-opacity="0.35"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#6b7290"/>
+      <stop offset="0.45" stop-color="#3b4157"/>
+      <stop offset="1" stop-color="#1f2333"/>
+    </linearGradient>
+    <linearGradient id="label" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#fff6e6"/>
+      <stop offset="1" stop-color="#f0d2a8"/>
+    </linearGradient>
+    <linearGradient id="chili" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#ff6a4d"/>
+      <stop offset="1" stop-color="#c41b2e"/>
+    </linearGradient>
+  </defs>
+
+  <!-- bottle: neck flaring into a rounded body -->
+  <path d="M114 52 H142 V90 C142 110 176 118 176 148 V212 Q176 238 150 238 H106 Q80 238 80 212 V148 C80 118 114 110 114 90 Z"
+        fill="url(#body)"/>
+  <path d="M114 52 H142 V90 C142 110 176 118 176 148 V212 Q176 238 150 238 H106 Q80 238 80 212 V148 C80 118 114 110 114 90 Z"
+        fill="url(#bodyShade)"/>
+
+  <!-- cap with a ridged ring -->
+  <rect x="108" y="14" width="40" height="42" rx="9" fill="url(#cap)"/>
+  <rect x="106" y="46" width="44" height="12" rx="5" fill="#2a2f42"/>
+  <rect x="115" y="19" width="6" height="26" rx="3" fill="#fff" opacity="0.28"/>
+
+  <!-- glossy highlights -->
+  <rect x="120" y="62" width="6" height="30" rx="3" fill="#fff" opacity="0.45"/>
+  <path d="M92 150 C92 134 100 124 110 118" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity="0.4"/>
+  <rect x="88" y="168" width="7" height="48" rx="3.5" fill="#fff" opacity="0.25"/>
+
+  <!-- label with a chili pepper -->
+  <rect x="96" y="152" width="64" height="62" rx="12" fill="url(#label)"/>
+  <path d="M108 200 C114 184 132 176 144 179 C138 182 127 192 119 203 C115 208 106 206 108 200 Z" fill="url(#chili)"/>
+  <path d="M143 179 C145 174 149 171 154 171" stroke="#4caf50" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+  <ellipse cx="143.5" cy="179.5" rx="5" ry="3.5" fill="#5dbb63" transform="rotate(-25 143.5 179.5)"/>
+  <path d="M113 196 C117 189 124 184 131 182" stroke="#fff" stroke-width="2.5" stroke-linecap="round" fill="none" opacity="0.55"/>
+</svg>
