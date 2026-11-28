@@ -3,10 +3,12 @@ import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import { SCRIPTS, apiFetch } from '../../api/scripts'
 import breakfastIcon from '../../assets/recipe-icons/breakfast.png'
 import dinnerIcon    from '../../assets/recipe-icons/dinner.png'
+import soupIcon      from '../../assets/recipe-icons/soup.png'
 import sideIcon      from '../../assets/recipe-icons/side.png'
 import snackIcon     from '../../assets/recipe-icons/snack.png'
 import dessertIcon   from '../../assets/recipe-icons/dessert.png'
 import drinksIcon    from '../../assets/recipe-icons/drinks.png'
+import saucesIcon    from '../../assets/recipe-icons/sauces.png'
 import './Recipes.css'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
@@ -32,13 +34,13 @@ const outlineIcon = <Icon name="utensils" className="rc-icon" />
 // file under the category automatically.
 const TYPES = [
   { value: 'Main Dish',           icon: img(dinnerIcon),    aliases: ['dinner', 'lunch', 'main', 'entree', 'entrée'] },
-  { value: 'Soup',                icon: outlineIcon,        aliases: ['soups', 'stew', 'stews', 'chili'] },
+  { value: 'Soup',                icon: img(soupIcon),      aliases: ['soups', 'stew', 'stews', 'chili'] },
   { value: 'Side Dish',           icon: img(sideIcon),      aliases: ['side', 'sides'] },
   { value: 'Breakfast',           icon: img(breakfastIcon), aliases: ['brunch'] },
   { value: 'Snacks & Appetizers', icon: img(snackIcon),     aliases: ['snack', 'snacks', 'appetizer', 'appetizers'] },
   { value: 'Baking & Desserts',   icon: img(dessertIcon),   aliases: ['baking', 'bread', 'breads', 'bakery', 'dessert', 'desserts'] },
   { value: 'Drinks',              icon: img(drinksIcon),    aliases: ['drink', 'beverage', 'beverages'] },
-  { value: 'Sauces',              icon: outlineIcon,        aliases: ['sauce', 'dressing', 'dressings', 'condiment', 'condiments'] },
+  { value: 'Sauces',              icon: img(saucesIcon),    aliases: ['sauce', 'dressing', 'dressings', 'condiment', 'condiments'] },
 ]
 
 // Canonical category name for whatever is in the sheet cell; an unknown
@@ -55,7 +57,9 @@ const typeIcon = (category) =>
 
 // Known values for the fixed-vocabulary columns, in a sensible order.
 // Anything else found in the sheet is offered too (see optionsFrom).
-const EFFORTS  = ['Quick Fix', 'Dump-and-go', 'Weeknight', 'Weekend Project', 'Extravagant']
+const EFFORTS  = ['Quick Fix', 'Dump-and-go', 'Weeknight', 'Weekend Project', 'Worth the Effort']
+// Older Effort names still in the sheet → the name the app shows now
+const EFFORT_ALIASES = { extravagant: 'Worth the Effort' }
 const METHODS  = ['Stovetop', 'Oven', 'Crockpot', 'Pressure Cooker', 'Bread Machine', 'No-Cook']
 const STATUSES = ['Untested', 'Tested', 'Favorite']
 
@@ -64,6 +68,7 @@ const splitList = (v) => str(v).split(',').map(s => s.trim()).filter(Boolean)
 const isYes = (v) => v === true || /^(yes|y|true|x|✓)$/i.test(str(v))
 const isFavorite = (r) => str(r.status).toLowerCase() === 'favorite'
 const recipeText = (r) => str(r.recipe ?? r.link)
+const effortOf = (v) => EFFORT_ALIASES[str(v).toLowerCase()] || str(v)
 
 // 15 → "15 min", 60 → "1 hr", 450 → "7 hr 30 min"; blank/0 → ''
 function formatTime(v) {
@@ -175,7 +180,7 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
     time:        str(recipe?.time),
     servings:    str(recipe?.servings),
     method:      str(recipe?.method),
-    effort:      str(recipe?.effort),
+    effort:      effortOf(recipe?.effort),
     status:      str(recipe?.status) || 'Untested',
     mealPrep:    isYes(recipe?.mealPrep) ? 'Yes' : 'No',
     kidPick:     isYes(recipe?.kidPick) ? 'Yes' : '',
@@ -201,6 +206,7 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
       // Unchanged category: write back exactly what the sheet had ("Baking"
       // stays "Baking"), so a sheet dropdown never rejects the save.
       if (editing && categoryOf(recipe.category) === values.category) out.category = str(recipe.category)
+      if (editing && effortOf(recipe.effort) === values.effort) out.effort = str(recipe.effort)
       const fd = new FormData()
       fd.append('action', editing ? 'update' : 'add'); fd.append('type', 'mealideas')
       if (editing) fd.append('idx', String(recipe.id))
@@ -305,7 +311,7 @@ function RecipeDetail({ recipe: r }) {
     ['Time', formatTime(r.time)],
     ['Serves', str(r.servings)],
     ['Method', str(r.method)],
-    ['Effort', str(r.effort)],
+    ['Effort', effortOf(r.effort)],
     ['Meal prep', isYes(r.mealPrep) ? 'Yes' : ''],
   ].filter(([, v]) => v)
   const ingredients = splitList(r.ingredient)
@@ -341,8 +347,70 @@ function RecipeDetail({ recipe: r }) {
   )
 }
 
+// ── "More filters" pop-up ─────────────────────────────────────
+// A pop-up rather than an inline panel: pages never scroll, so an inline
+// panel pushed the recipe list right off the screen. Filters apply live;
+// the button shows how many recipes match, and closing reveals them.
+function MoreFiltersModal({ f, setFilter, options, matchCount, onReset, onClose }) {
+  const toggle = (key, label) => (
+    <button className={`rc-chip${f[key] ? ' active' : ''}`} aria-pressed={f[key]} onClick={() => setFilter(key, !f[key])}>
+      {label}
+    </button>
+  )
+  return (
+    <div className="rc-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="rc-overlay-box" role="dialog" aria-label="More filters">
+        <div className="rc-overlay-title">More filters</div>
+        <div className="rc-chips">
+          {toggle('favorites', 'Favorites')}
+          {toggle('mealPrep', 'Meal prep')}
+        </div>
+        <div className="rc-overlay-row">
+          <label className="rc-field">Effort
+            <select className="rc-input" value={f.effort} onChange={e => setFilter('effort', e.target.value)}>
+              <option value="">Any effort</option>
+              {options.efforts.map(v => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </label>
+          <label className="rc-field">Method
+            <select className="rc-input" value={f.method} onChange={e => setFilter('method', e.target.value)}>
+              <option value="">Any method</option>
+              {options.methods.map(v => <option key={v} value={v}>{v}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="rc-field">Leave out recipes with…
+          <select
+            className="rc-input" value=""
+            onChange={e => e.target.value && setFilter('leaveOut', [...f.leaveOut, e.target.value])}
+          >
+            <option value="">Pick an ingredient or allergen</option>
+            {options.contains.filter(c => !f.leaveOut.includes(c)).map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
+        {f.leaveOut.length > 0 && (
+          <div className="rc-chips">
+            {f.leaveOut.map(c => (
+              <button key={c} className="rc-chip rc-chip-on rc-chip-out" title={`Show recipes with ${c} again`}
+                onClick={() => setFilter('leaveOut', f.leaveOut.filter(x => x !== c))}>
+                No {c} <Icon name="x" size="0.9em" />
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="rc-overlay-actions">
+          <button className="rc-btn cancel" onClick={onReset}>Reset</button>
+          <button className="rc-btn submit" onClick={onClose}>
+            {matchCount === 1 ? 'Show 1 recipe' : `Show ${matchCount} recipes`}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // ── Main page ─────────────────────────────────────────────────
-const NO_FILTERS = { query: '', type: '', ingredient: '', effort: '', method: '', kidPick: false, favorites: false, mealPrep: false, leaveOut: [] }
+const NO_FILTERS = { query: '', type: '', ingredient: '', effort: '', method: '', favorites: false, mealPrep: false, leaveOut: [] }
 
 export default function Recipes() {
   const [recipes, setRecipes]       = useState([])
@@ -374,7 +442,7 @@ export default function Recipes() {
   // list ("Chicken, Pasta") — each one counts on its own.
   const options = useMemo(() => ({
     ingredients: optionsFrom(recipes, 'ingredient', [], true),
-    efforts:     optionsFrom(recipes, 'effort', EFFORTS),
+    efforts:     optionsFrom(recipes.map(r => ({ effort: effortOf(r.effort) })), 'effort', EFFORTS),
     methods:     optionsFrom(recipes, 'method', METHODS),
     contains:    optionsFrom(recipes, 'contains', [], true),
   }), [recipes])
@@ -386,9 +454,8 @@ export default function Recipes() {
       .filter(r => !q || [r.name, r.description, r.ingredient].some(v => lc(v).includes(q)))
       .filter(r => !f.type || categoryOf(r.category) === f.type)
       .filter(r => !f.ingredient || hasValue(splitList(r.ingredient), f.ingredient))
-      .filter(r => !f.effort || lc(r.effort) === f.effort.toLowerCase())
+      .filter(r => !f.effort || lc(effortOf(r.effort)) === f.effort.toLowerCase())
       .filter(r => !f.method || lc(r.method) === f.method.toLowerCase())
-      .filter(r => !f.kidPick || isYes(r.kidPick))
       .filter(r => !f.favorites || isFavorite(r))
       .filter(r => !f.mealPrep || isYes(r.mealPrep))
       .filter(r => !f.leaveOut.length || !splitList(r.contains).some(c => hasValue(f.leaveOut, c)))
@@ -396,7 +463,7 @@ export default function Recipes() {
   }, [recipes, f])
 
   const selected = recipes.find(r => r.id === selectedId) || null
-  const moreCount = [f.effort, f.method, f.kidPick, f.favorites, f.mealPrep].filter(Boolean).length + f.leaveOut.length
+  const moreCount = [f.effort, f.method, f.favorites, f.mealPrep].filter(Boolean).length + f.leaveOut.length
   const hasFilters = f.query || f.type || f.ingredient || moreCount > 0
 
   async function handleDelete(recipe) {
@@ -410,9 +477,9 @@ export default function Recipes() {
     } catch { /* silent, matches other lists */ }
   }
 
-  const toggleChip = (key, label) => (
-    <button className={`rc-chip${f[key] ? ' active' : ''}`} aria-pressed={f[key]} onClick={() => setFilter(key, !f[key])}>
-      {label}
+  const activeChip = (label, onRemove, out = false) => (
+    <button key={label} className={`rc-chip rc-chip-on${out ? ' rc-chip-out' : ''}`} title={`Remove "${label}"`} onClick={onRemove}>
+      {label} <Icon name="x" size="0.9em" />
     </button>
   )
 
@@ -454,49 +521,22 @@ export default function Recipes() {
                 <option value="">Any main ingredient</option>
                 {options.ingredients.map(i => <option key={i} value={i}>{i}</option>)}
               </select>
-              <button className={`rc-more${showMore || moreCount ? ' active' : ''}`} aria-expanded={showMore} onClick={() => setShowMore(s => !s)}>
+              <button className={`rc-more${moreCount ? ' active' : ''}`} aria-haspopup="dialog" onClick={() => setShowMore(true)}>
                 More filters{moreCount ? ` (${moreCount})` : ''}
               </button>
               {hasFilters && (
                 <button className="rc-clear" onClick={() => setF(NO_FILTERS)}>Clear</button>
               )}
             </div>
-            {showMore && (
-              <div className="rc-more-panel">
-                <div className="rc-chips">
-                  {toggleChip('favorites', 'Favorites')}
-                  {toggleChip('kidPick', 'Kid picks')}
-                  {toggleChip('mealPrep', 'Meal prep')}
-                </div>
-                <div className="rc-filter-row">
-                  <select className="rc-input" aria-label="Effort" value={f.effort} onChange={e => setFilter('effort', e.target.value)}>
-                    <option value="">Any effort</option>
-                    {options.efforts.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                  <select className="rc-input" aria-label="Method" value={f.method} onChange={e => setFilter('method', e.target.value)}>
-                    <option value="">Any method</option>
-                    {options.methods.map(v => <option key={v} value={v}>{v}</option>)}
-                  </select>
-                </div>
-                <div className="rc-filter-row">
-                  <select
-                    className="rc-input" aria-label="Leave out recipes containing" value=""
-                    onChange={e => e.target.value && setFilter('leaveOut', [...f.leaveOut, e.target.value])}
-                  >
-                    <option value="">Leave out recipes with…</option>
-                    {options.contains.filter(c => !f.leaveOut.includes(c)).map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-                {f.leaveOut.length > 0 && (
-                  <div className="rc-chips">
-                    {f.leaveOut.map(c => (
-                      <button key={c} className="rc-chip rc-chip-out" title={`Show recipes with ${c} again`}
-                        onClick={() => setFilter('leaveOut', f.leaveOut.filter(x => x !== c))}>
-                        No {c} <Icon name="x" size="0.9em" />
-                      </button>
-                    ))}
-                  </div>
-                )}
+            {/* What's on from More filters — compact, each tap removes one,
+                so the list below always stays in view */}
+            {moreCount > 0 && (
+              <div className="rc-active">
+                {f.favorites && activeChip('Favorites', () => setFilter('favorites', false))}
+                {f.mealPrep  && activeChip('Meal prep', () => setFilter('mealPrep', false))}
+                {f.effort    && activeChip(f.effort, () => setFilter('effort', ''))}
+                {f.method    && activeChip(f.method, () => setFilter('method', ''))}
+                {f.leaveOut.map(c => activeChip(`No ${c}`, () => setFilter('leaveOut', f.leaveOut.filter(x => x !== c)), true))}
               </div>
             )}
           </div>
@@ -519,7 +559,7 @@ export default function Recipes() {
                 <span className="rc-item-body">
                   <span className="rc-item-title">{r.name}</span>
                   <span className="rc-item-sub">
-                    {[categoryOf(r.category), formatTime(r.time), str(r.effort)].filter(Boolean).join(' · ')}
+                    {[categoryOf(r.category), formatTime(r.time), effortOf(r.effort)].filter(Boolean).join(' · ')}
                   </span>
                   {(isFavorite(r) || isYes(r.kidPick)) && (
                     <span className="rc-item-badges">
@@ -559,6 +599,13 @@ export default function Recipes() {
         </Panel>
       </div>
 
+      {showMore && (
+        <MoreFiltersModal
+          f={f} setFilter={setFilter} options={options} matchCount={filtered.length}
+          onReset={() => setF(prev => ({ ...NO_FILTERS, query: prev.query, type: prev.type, ingredient: prev.ingredient }))}
+          onClose={() => setShowMore(false)}
+        />
+      )}
       {adding  && <RecipeModal options={options} onClose={() => setAdding(false)} onSaved={load} />}
       {editing && <RecipeModal recipe={editing} options={options} onClose={() => setEditing(null)} onSaved={load} />}
     </div>
