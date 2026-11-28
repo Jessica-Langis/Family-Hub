@@ -8,11 +8,14 @@ import sideIcon      from '../../assets/recipe-icons/side.png'
 import snackIcon     from '../../assets/recipe-icons/snack.png'
 import dessertIcon   from '../../assets/recipe-icons/dessert.png'
 import drinksIcon    from '../../assets/recipe-icons/drinks.png'
-import saucesIcon    from '../../assets/recipe-icons/sauces.png'
+import saucesIcon    from '../../assets/recipe-icons/sauces.svg'
 import './Recipes.css'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
 import EmptyState from '../../components/EmptyState/EmptyState'
+import RecipeRoulette from './RecipeRoulette'
+import IngredientPicker from './IngredientPicker'
+import { recipeIngredients } from './ingredientIndex'
 
 // Backed by the MealIdeas sheet tab. The GAS script finds its columns by
 // header name (see MEAL_FIELDS there) and returns each row as:
@@ -51,6 +54,9 @@ function categoryOf(raw) {
   const t = TYPES.find(t => t.value.toLowerCase() === lc || t.aliases.includes(lc))
   return t ? t.value : v
 }
+
+// What Recipe Roulette spins from when no category is picked
+const DINNER_TYPES = ['Main Dish', 'Soup']
 
 const typeIcon = (category) =>
   TYPES.find(t => t.value === categoryOf(category))?.icon || outlineIcon
@@ -410,13 +416,14 @@ function MoreFiltersModal({ f, setFilter, options, matchCount, onReset, onClose 
 }
 
 // ── Main page ─────────────────────────────────────────────────
-const NO_FILTERS = { query: '', type: '', ingredient: '', effort: '', method: '', favorites: false, mealPrep: false, leaveOut: [] }
+const NO_FILTERS = { query: '', type: '', ingredients: [], effort: '', method: '', favorites: false, mealPrep: false, leaveOut: [] }
 
 export default function Recipes() {
   const [recipes, setRecipes]       = useState([])
   const [status, setStatus]         = useState('loading')
   const [f, setF]                   = useState(NO_FILTERS)
   const [showMore, setShowMore]     = useState(false)
+  const [rouletteOpen, setRouletteOpen] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [adding, setAdding]         = useState(false)
   const [editing, setEditing]       = useState(null)
@@ -437,15 +444,26 @@ export default function Recipes() {
 
   useEffect(() => { load() }, [load])
 
+  // Every recipe's ingredients — Main Ingredient column plus its full
+  // INGREDIENTS list (see ingredientIndex.js) — so "Butter" finds every
+  // recipe that uses butter, not just ones with butter as the main.
+  const ingredientIndex = useMemo(
+    () => new Map(recipes.map(r => [r.id, recipeIngredients(r, recipeText(r))])),
+    [recipes]
+  )
+
   // Dropdowns are built from what's actually in the sheet, so they never
-  // offer a choice that matches nothing. Main ingredients are a comma
-  // list ("Chicken, Pasta") — each one counts on its own.
-  const options = useMemo(() => ({
-    ingredients: optionsFrom(recipes, 'ingredient', [], true),
-    efforts:     optionsFrom(recipes.map(r => ({ effort: effortOf(r.effort) })), 'effort', EFFORTS),
-    methods:     optionsFrom(recipes, 'method', METHODS),
-    contains:    optionsFrom(recipes, 'contains', [], true),
-  }), [recipes])
+  // offer a choice that matches nothing.
+  const options = useMemo(() => {
+    const counts = new Map()
+    ingredientIndex.forEach(set => set.forEach(n => counts.set(n, (counts.get(n) || 0) + 1)))
+    return {
+      ingredients: [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name)),
+      efforts:     optionsFrom(recipes.map(r => ({ effort: effortOf(r.effort) })), 'effort', EFFORTS),
+      methods:     optionsFrom(recipes, 'method', METHODS),
+      contains:    optionsFrom(recipes, 'contains', [], true),
+    }
+  }, [recipes, ingredientIndex])
 
   const filtered = useMemo(() => {
     const q = f.query.trim().toLowerCase()
@@ -453,18 +471,30 @@ export default function Recipes() {
     return recipes
       .filter(r => !q || [r.name, r.description, r.ingredient].some(v => lc(v).includes(q)))
       .filter(r => !f.type || categoryOf(r.category) === f.type)
-      .filter(r => !f.ingredient || hasValue(splitList(r.ingredient), f.ingredient))
+      // Several ingredients ticked = recipes that use ALL of them
+      .filter(r => !f.ingredients.length || f.ingredients.every(n => ingredientIndex.get(r.id)?.has(n)))
       .filter(r => !f.effort || lc(effortOf(r.effort)) === f.effort.toLowerCase())
       .filter(r => !f.method || lc(r.method) === f.method.toLowerCase())
       .filter(r => !f.favorites || isFavorite(r))
       .filter(r => !f.mealPrep || isYes(r.mealPrep))
       .filter(r => !f.leaveOut.length || !splitList(r.contains).some(c => hasValue(f.leaveOut, c)))
       .sort((a, b) => str(a.name).localeCompare(str(b.name)))
-  }, [recipes, f])
+  }, [recipes, f, ingredientIndex])
 
   const selected = recipes.find(r => r.id === selectedId) || null
+
+  // Roulette pool: whatever the filters show, limited to dinner-type
+  // categories unless a category is picked (pick Dessert → spin desserts).
+  // If the filters leave no dinner-type recipes, spin what's showing.
+  const roulette = useMemo(() => {
+    if (f.type) return { pool: filtered, label: f.type }
+    const dinners = filtered.filter(r => DINNER_TYPES.includes(categoryOf(r.category)))
+    return dinners.length
+      ? { pool: dinners, label: dinners.length === 1 ? 'dinner' : 'dinners' }
+      : { pool: filtered, label: filtered.length === 1 ? 'recipe' : 'recipes' }
+  }, [filtered, f.type])
   const moreCount = [f.effort, f.method, f.favorites, f.mealPrep].filter(Boolean).length + f.leaveOut.length
-  const hasFilters = f.query || f.type || f.ingredient || moreCount > 0
+  const hasFilters = f.query || f.type || f.ingredients.length > 0 || moreCount > 0
 
   async function handleDelete(recipe) {
     if (!window.confirm(`Remove "${recipe.name}" from recipes?`)) return
@@ -490,7 +520,15 @@ export default function Recipes() {
           <PanelHeader
             title="Find a Recipe"
             badge={status === 'ok' ? `${filtered.length} of ${recipes.length}` : null}
-            actions={<button className="add-btn" aria-label="Add a recipe" onClick={() => setAdding(true)}><Icon name="plus" size="1em" /> Add</button>}
+            actions={
+              <>
+                <button className="add-btn rc-spin" title="Recipe Roulette — pick something at random"
+                  onClick={() => setRouletteOpen(true)} disabled={status !== 'ok' || !roulette.pool.length}>
+                  <Icon name="dice" size="1em" /> Spin
+                </button>
+                <button className="add-btn" aria-label="Add a recipe" onClick={() => setAdding(true)}><Icon name="plus" size="1em" /> Add</button>
+              </>
+            }
           />
 
           <div className="rc-filters">
@@ -517,10 +555,11 @@ export default function Recipes() {
               ))}
             </div>
             <div className="rc-filter-row">
-              <select className="rc-input" aria-label="Main ingredient" value={f.ingredient} onChange={e => setFilter('ingredient', e.target.value)}>
-                <option value="">Any main ingredient</option>
-                {options.ingredients.map(i => <option key={i} value={i}>{i}</option>)}
-              </select>
+              <IngredientPicker
+                options={options.ingredients}
+                selected={f.ingredients}
+                onChange={names => setFilter('ingredients', names)}
+              />
               <button className={`rc-more${moreCount ? ' active' : ''}`} aria-haspopup="dialog" onClick={() => setShowMore(true)}>
                 More filters{moreCount ? ` (${moreCount})` : ''}
               </button>
@@ -528,10 +567,11 @@ export default function Recipes() {
                 <button className="rc-clear" onClick={() => setF(NO_FILTERS)}>Clear</button>
               )}
             </div>
-            {/* What's on from More filters — compact, each tap removes one,
-                so the list below always stays in view */}
-            {moreCount > 0 && (
+            {/* What's on (ingredients + More filters) — compact, each tap
+                removes one, so the list below always stays in view */}
+            {(moreCount > 0 || f.ingredients.length > 0) && (
               <div className="rc-active">
+                {f.ingredients.map(n => activeChip(n, () => setFilter('ingredients', f.ingredients.filter(x => x !== n))))}
                 {f.favorites && activeChip('Favorites', () => setFilter('favorites', false))}
                 {f.mealPrep  && activeChip('Meal prep', () => setFilter('mealPrep', false))}
                 {f.effort    && activeChip(f.effort, () => setFilter('effort', ''))}
@@ -599,10 +639,20 @@ export default function Recipes() {
         </Panel>
       </div>
 
+      {rouletteOpen && (
+        <RecipeRoulette
+          pool={roulette.pool}
+          poolLabel={roulette.label}
+          iconFor={r => typeIcon(r.category)}
+          subFor={r => [categoryOf(r.category), formatTime(r.time), effortOf(r.effort)].filter(Boolean).join(' · ')}
+          onOpen={r => { setSelectedId(r.id); setRouletteOpen(false) }}
+          onClose={() => setRouletteOpen(false)}
+        />
+      )}
       {showMore && (
         <MoreFiltersModal
           f={f} setFilter={setFilter} options={options} matchCount={filtered.length}
-          onReset={() => setF(prev => ({ ...NO_FILTERS, query: prev.query, type: prev.type, ingredient: prev.ingredient }))}
+          onReset={() => setF(prev => ({ ...NO_FILTERS, query: prev.query, type: prev.type, ingredients: prev.ingredients }))}
           onClose={() => setShowMore(false)}
         />
       )}

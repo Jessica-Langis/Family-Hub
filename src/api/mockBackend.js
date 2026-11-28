@@ -218,6 +218,10 @@ Steps:
 const MEAL_KEYS = ['name', 'category', 'ingredient', 'description', 'time', 'method', 'effort',
   'mealPrep', 'status', 'servings', 'kidPick', 'contains', 'recipe']
 
+// DinnerPlan tab: { 'yyyy-MM-dd': { name, recipeId } } — starts empty so
+// the Bulletin falls back to the meal planner until a dinner is set
+let dinnerPlanStore = {}
+
 let groceryStore = ['Milk', 'Eggs', 'Bread', 'Bananas', 'Chicken breast', 'Coffee', 'Paper towels']
 
 // Calendar events, expressed as an offset in days from today so the whole
@@ -265,6 +269,10 @@ function handleGet(base, params) {
     if (type === 'books')         return [...booksStore]
     if (wishlistStores[type]) return [...wishlistStores[type]]
     if (type === 'mealideas')     return [...mealIdeasStore]
+    if (type === 'dinner') {
+      const date = params.get('date') || daysFromToday(0)
+      return dinnerPlanStore[date] ? { date, ...dinnerPlanStore[date] } : { date }
+    }
     if (type === 'upcoming')      return buildUpcoming(parseInt(params.get('days') || '31', 10))
     return { error: 'unknown mock type: ' + type }
   }
@@ -349,6 +357,18 @@ function handlePost(base, fields) {
       }
       if (action === 'delete') {
         booksStore = booksStore.filter(b => b.id !== Number(fields.idx))
+        return { status: 'ok' }
+      }
+    }
+
+    if (type === 'dinner') {
+      const date = fields.date || daysFromToday(0)
+      if (action === 'set' && fields.name) {
+        dinnerPlanStore[date] = { name: fields.name, recipeId: fields.recipeId || '' }
+        return { status: 'ok' }
+      }
+      if (action === 'clear') {
+        delete dinnerPlanStore[date]
         return { status: 'ok' }
       }
     }
