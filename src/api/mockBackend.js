@@ -94,49 +94,117 @@ const mealStore = {
 }
 
 // Ids start at 2 to match the real sheet, where row 1 is the header row.
+// Same fields as the MealIdeas columns (see MEAL_FIELDS in the GAS script).
+// Category values are the sheet's own ("Appetizer", "Baking", "Drink"…) so
+// the app's category aliases get exercised; the last two rows are the old
+// 4-column shape (plain recipe text / a URL) to keep those paths tested.
 let mealIdeasStore = [
-  { id: 2, name: 'Simple Sandwich Bread', category: 'Baking', ingredient: 'Bread',
-    link: `Ingredients:
-3 cups flour
-1 packet yeast
-1 cup warm water
-2 tbsp sugar
-2 tbsp butter, melted
-1 tsp salt
+  { id: 2, name: 'Cacio e Pepe Udon', category: 'Main Dish', ingredient: 'Noodles, Cheese',
+    description: 'Chewy udon in a peppery butter and parmesan sauce, ready in 10 minutes.',
+    time: 15, method: 'Stovetop', effort: 'Quick Fix', mealPrep: 'No', status: 'Untested',
+    servings: 4, kidPick: '', contains: 'Dairy, Gluten, Soy',
+    recipe: `INGREDIENTS
+• 4 portions frozen udon noodles
+• 8 tablespoons (1 stick) unsalted butter, cubed
+• 1 tablespoon freshly ground black pepper
+• 1⅓ cups shredded parmesan
 
-Steps:
-1. Dissolve yeast and sugar in warm water, let sit 5 min.
-2. Mix in butter, salt, and flour; knead 8 min.
-3. Rise 1 hr, shape into loaf pan, rise 30 min more.
-4. Bake at 375°F for 30 min.` },
-  { id: 3, name: 'Apple Crisp', category: 'Dessert', ingredient: 'Apples',
-    link: `Ingredients:
+STEPS
+1. Cook udon and save the water: Cook the udon 1 minute. Reserve 1½ cups of the cooking water.
+2. Toast the pepper in butter: Melt 2 tablespoons of butter and toast the pepper 30-60 seconds.
+3. Toss noodles in sauce: Add the noodles, remaining butter and ½ cup water; toss 2 minutes.
+4. Add parmesan off heat and serve: Add the parmesan a handful at a time, tossing until creamy.
+
+NOTES
+The pasta water is what makes the sauce creamy instead of greasy. Not yet tested.` },
+  { id: 3, name: 'Hearty Crockpot Chicken Tortilla Soup', category: 'Soup', ingredient: 'Chicken, Beans, Corn',
+    description: 'Thick, creamy, mild tortilla soup with cream cheese, topped with chips and cheese.',
+    time: 420, method: 'Crockpot', effort: 'Dump-and-go', mealPrep: 'Yes', status: 'Favorite',
+    servings: 4, kidPick: 'Yes', contains: 'Tomatoes, Black beans, Beans, Cilantro, Chicken, Dairy',
+    recipe: `INGREDIENTS
+• 1 pound boneless skinless chicken breasts
+• ½ yellow onion, finely diced
+• 15 oz can black beans, drained and rinsed
+• 4 oz cream cheese, softened and cubed
+
+STEPS
+1. Load the crockpot: Add everything but the beans, corn and cream cheese. Cook on LOW 5-7 hours.
+2. Shred the chicken: Shred with two forks and return it to the pot.
+3. Add beans, corn, and cream cheese: Cook on HIGH 30 minutes until thick and creamy.
+
+NOTES
+TESTED and family approved.` },
+  { id: 4, name: 'Brown Butter Parmesan Spaghetti Squash', category: 'Side Dish', ingredient: 'Squash, Cheese',
+    description: 'Roasted spaghetti squash tossed in nutty brown butter, garlic, and parmesan.',
+    time: 60, method: 'Oven', effort: 'Weeknight', mealPrep: 'Yes', status: 'Tested',
+    servings: 4, kidPick: '', contains: 'Dairy',
+    recipe: `INGREDIENTS
+• 1 medium spaghetti squash, halved and seeded
+• 3 tablespoons unsalted butter
+• ⅓ cup shredded parmesan
+
+STEPS
+1. Roast the squash: Roast cut side down at 400°F for 35-45 minutes.
+2. Brown the butter: Melt the butter until it smells nutty and turns golden.
+3. Toss and finish: Toss the strands with the brown butter and parmesan.` },
+  { id: 5, name: 'Full-Bodied Bruschetta', category: 'Appetizer', ingredient: 'Tomatoes, Bread',
+    description: 'Chunky tomato bruschetta with an olive, caper, and sun-dried tomato tapenade base.',
+    time: 35, method: 'No-Cook', effort: 'Weeknight', mealPrep: 'No', status: 'Tested',
+    servings: 4, kidPick: '', contains: 'Tomatoes, Capers, Olives, Spicy, Soy, Gluten',
+    recipe: `INGREDIENTS
+• 4 Roma tomatoes, hand-diced and briefly drained
+• 3 tablespoons sun-dried tomatoes
+
+STEPS
+1. Pulse the savory base: Pulse 4-7 times into a coarse mince.
+2. Fold in the tomatoes and season: Gently fold in the tomatoes.` },
+  { id: 6, name: 'Banana Bread', category: 'Baking', ingredient: 'Bananas, Flour',
+    description: 'Moist brown sugar banana bread, two loaves.',
+    time: 75, method: 'Oven', effort: 'Weekend Project', mealPrep: 'Yes', status: 'Tested',
+    servings: 8, kidPick: 'Yes', contains: 'Dairy, Eggs, Gluten',
+    recipe: `INGREDIENTS
+• 3 large very ripe bananas, mashed
+• 1½ cups all-purpose flour
+
+STEPS
+1. Mash the bananas: Mash thoroughly in a large bowl.
+2. Bake: Bake at 350°F for 50-60 minutes.` },
+  { id: 7, name: 'Blue Raspberry Italian Soda', category: 'Drink', ingredient: 'Soda',
+    description: 'Blue raspberry syrup and club soda with a creamy half and half float.',
+    time: 5, method: 'No-Cook', effort: 'Quick Fix', mealPrep: 'No', status: 'Tested',
+    servings: 4, kidPick: 'Yes', contains: 'Dairy',
+    recipe: `INGREDIENTS
+• 48 fluid ounces club soda
+• 16 pumps blue raspberry syrup
+
+STEPS
+1. Ice first: Fill 4 tall cups with ice.
+2. Add syrup and soda: 4 pumps of syrup and 12 oz club soda per cup.` },
+  { id: 8, name: 'Homemade Cowboy Butter', category: 'Sauce', ingredient: 'Butter',
+    description: 'Garlicky lemon-Dijon herb butter sauce for steak, shrimp, potatoes, and bread.',
+    time: 15, method: 'Stovetop', effort: 'Quick Fix', mealPrep: 'Yes', status: 'Untested',
+    servings: 4, kidPick: '', contains: 'Dairy, Spicy',
+    recipe: `INGREDIENTS
+• 6 tablespoons unsalted butter
+• 2 garlic cloves, finely minced
+
+STEPS
+1. Bloom the garlic: Melt the butter and cook the garlic 1-2 minutes.
+2. Whisk in the flavors: Whisk in the lemon, Dijon and paprika.` },
+  { id: 9, name: 'Apple Crisp (old format)', category: 'Dessert', ingredient: 'Apples',
+    recipe: `Ingredients:
 6 apples, sliced
 1 cup oats
-3/4 cup brown sugar
-1/2 cup flour
-1/2 cup butter
-1 tsp cinnamon
 
 Steps:
 1. Spread apples in a baking dish.
-2. Mix oats, sugar, flour, cinnamon; cut in butter until crumbly.
-3. Sprinkle over apples and bake at 350°F for 45 min.` },
-  { id: 4, name: 'Tomato Bruschetta', category: 'Snack', ingredient: 'Tomatoes',
-    link: `Ingredients:
-4 roma tomatoes, diced
-2 cloves garlic, minced
-Fresh basil
-1 baguette
-Olive oil, salt
-
-Steps:
-1. Toss tomatoes, garlic, basil, oil, and salt.
-2. Slice and toast the baguette.
-3. Spoon tomato mix on top and serve.` },
-  { id: 5, name: 'Sheet Pan Chicken Fajitas', category: 'Dinner', ingredient: 'Chicken',
-    link: 'https://example.com/sheet-pan-fajitas' },
+2. Sprinkle the topping over and bake at 350°F for 45 min.` },
+  { id: 10, name: 'Sheet Pan Chicken Fajitas', category: 'Dinner', ingredient: 'Chicken',
+    recipe: 'https://example.com/sheet-pan-fajitas' },
 ]
+// Every field the sheet has (see MEAL_FIELDS in chores_gas_script.gs)
+const MEAL_KEYS = ['name', 'category', 'ingredient', 'description', 'time', 'method', 'effort',
+  'mealPrep', 'status', 'servings', 'kidPick', 'contains', 'recipe']
 
 let groceryStore = ['Milk', 'Eggs', 'Bread', 'Bananas', 'Chicken breast', 'Coffee', 'Paper towels']
 
@@ -274,22 +342,16 @@ function handlePost(base, fields) {
     }
 
     if (type === 'mealideas') {
+      // Mirrors the GAS script: only fields actually sent are written
       if (action === 'add') {
-        mealIdeasStore.push({
-          id: Math.max(nextIdFor(mealIdeasStore), 2),
-          name: fields.name || '', category: fields.category || '',
-          ingredient: fields.ingredient || '', link: fields.link || '',
-        })
+        const r = { id: Math.max(nextIdFor(mealIdeasStore), 2) }
+        MEAL_KEYS.forEach(k => { r[k] = fields[k] ?? '' })
+        mealIdeasStore.push(r)
         return { status: 'ok' }
       }
       if (action === 'update') {
         const r = mealIdeasStore.find(r => r.id === Number(fields.idx))
-        if (r) {
-          r.name       = fields.name ?? r.name
-          r.category   = fields.category ?? r.category
-          r.ingredient = fields.ingredient ?? r.ingredient
-          r.link       = fields.link ?? r.link
-        }
+        if (r) MEAL_KEYS.forEach(k => { if (fields[k] !== undefined) r[k] = fields[k] })
         return { status: 'ok' }
       }
       if (action === 'delete') {

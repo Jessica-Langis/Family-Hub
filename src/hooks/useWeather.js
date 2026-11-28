@@ -3,7 +3,7 @@ import { WEATHER_CONFIG } from '../api/scripts'
 import { cacheGet, cacheSet } from '../utils/cache'
 import { dateParts, DAY_ABBR } from '../utils/calendar'
 
-const NWS_HEADERS = { 'User-Agent': 'FamilyHubApp (family-hub)' }
+const NWS_HEADERS = { 'User-Agent': 'HomeBaseApp (home-base)' }
 
 // The NWS "points" lookup just resolves lat/lon → forecast office grid —
 // for a fixed home location that answer never changes, so there's no
