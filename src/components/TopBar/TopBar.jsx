@@ -1,5 +1,5 @@
 import { useClock }   from '../../hooks/useClock'
-import { useWeather } from '../../hooks/useWeather'
+import { useWeather, shortCondition } from '../../hooks/useWeather'
 import WeatherIcon    from '../WeatherIcon/WeatherIcon'
 import './TopBar.css'
 
@@ -40,7 +40,7 @@ export default function TopBar({ tab, compact = false }) {
               <WeatherIcon emoji={d.icon} className="weather-icon" />
               <div className="weather-text">
                 <div className="temp">{d.temp}</div>
-                <div className="condition">{d.condition}</div>
+                <div className="condition">{shortCondition(d.condition)}</div>
               </div>
             </div>
           ))

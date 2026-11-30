@@ -10,11 +10,11 @@ import outingsIcon from './assets/nav-icons/outings.png'
 
 export const TABS = [
   { id: 'glance',  label: 'At A Glance', icon: glanceIcon,  color: 'var(--accent6)' },
-  { id: 'wrestling', label: 'Wrestling', icon: wrestlingIcon, color: 'var(--accent2)' },
+  { id: 'recipes', label: 'Recipes',     icon: recipesIcon, color: 'var(--accent)'  },
   { id: 'unwind',  label: 'And Stuff',   icon: unwindIcon,  color: 'var(--accent5)' },
   { id: 'outings', label: 'Outings',     icon: outingsIcon, color: 'var(--accent6)' },
-  { id: 'recipes', label: 'Recipes',     icon: recipesIcon, color: 'var(--accent)'  },
   { id: 'wishlists', label: 'Wishlists', icon: wishlistIcon, color: 'var(--accent4)' },
+  { id: 'wrestling', label: 'Wrestling', icon: wrestlingIcon, color: 'var(--accent2)' },
 ]
 
 export const tabById = (id) => TABS.find(t => t.id === id)

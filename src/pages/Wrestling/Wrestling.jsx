@@ -79,9 +79,10 @@ function SeasonList({ tournaments, detailRows, selectedKey, onSelect, loaded, fa
 }
 
 // ── One wrestler's packing checklist ──────────────────────────────────
-function PackingList({ kid, items, packed, onToggle, onEditList, onAddStarter }) {
+// Titled "What to Pack"; when both kids go, each list names its wrestler.
+function PackingList({ kid, showKid, items, packed, onToggle, onEditList, onAddStarter }) {
   const done = items.filter(i => packed.includes(i)).length
-  const title = `${kid}'s bag`
+  const title = showKid ? `What to Pack · ${kid}` : 'What to Pack'
   return (
     <div className="wr-pack" data-person={kid.toLowerCase()}>
       <div className="wr-pack-head">
@@ -188,6 +189,7 @@ function TournamentDetail({ t, d, packingRows, saveError, onSave, onEdit, onEdit
             <PackingList
               key={kid}
               kid={kid}
+              showKid={kids.length > 1}
               items={packingRows.filter(r => r.kid === kid).map(r => r.item)}
               packed={packedFor(d, kid)}
               onToggle={item => toggle(kid, item)}
