@@ -5,11 +5,15 @@ import Unwind    from './pages/Unwind/Unwind'
 import Wishlists from './pages/Wishlists/Wishlists'
 import Glance    from './pages/Glance/Glance'
 import Recipes   from './pages/Recipes/Recipes'
+import Wrestling from './pages/Wrestling/Wrestling'
+import Outings   from './pages/Outings/Outings'
 import { tabById } from './tabs'
 
 const PAGES = {
   glance: Glance,
+  wrestling: Wrestling,
   unwind: Unwind,
+  outings: Outings,
   recipes: Recipes,
   wishlists: Wishlists,
 }

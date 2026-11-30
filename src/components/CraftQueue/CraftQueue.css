@@ -1,0 +1,72 @@
+/* ── Craft requests ── */
+.craft-panel { border-top: 3px solid var(--accent5); }
+.craft-panel .section-title { color: var(--accent5); }
+
+.craft-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 14px 10px;
+  min-height: 0;
+}
+.craft-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--border);
+}
+.craft-row:last-child { border-bottom: none; }
+.craft-body {
+  flex: 1 1 8em;
+  min-width: 0;
+  min-height: var(--tap);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.craft-item { font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
+.craft-meta { font-size: var(--fs-xs); color: var(--muted); }
+.craft-due.is-soon { color: var(--accent); font-weight: 700; }
+.craft-row[data-status="declined"] .craft-item { color: var(--muted); text-decoration: line-through; }
+
+.craft-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
+.craft-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.craft-btn.is-yes  { color: #7ec8a0; border-color: rgba(126, 200, 160, 0.5); }
+.craft-btn.is-yes:hover { background: rgba(126, 200, 160, 0.15); }
+.craft-btn.is-no   { color: #e07070; border-color: rgba(224, 112, 112, 0.45); }
+.craft-btn.is-no:hover { background: rgba(224, 112, 112, 0.12); }
+.craft-btn.is-done { color: var(--accent5); border-color: color-mix(in srgb, var(--accent5) 50%, transparent); }
+.craft-btn.is-done:hover { background: color-mix(in srgb, var(--accent5) 14%, transparent); }
+.craft-pill {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 2px 10px;
+  white-space: nowrap;
+}
+.craft-row[data-status="done"] .craft-pill { color: #7ec8a0; border-color: rgba(126, 200, 160, 0.45); }

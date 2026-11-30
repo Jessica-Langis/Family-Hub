@@ -1,0 +1,129 @@
+/* ── Outings: Sundays (left) + Adventures (right) ──
+   Same no-scroll rules as the other pages: each tile gets a fixed share
+   and useAutoFit scales its text to fit. */
+.out-content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.out-col { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.out-col > .panel { flex: 1; }
+
+/* ── Sundays ── */
+.sun-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  min-height: 0;
+}
+.sun-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border-left: 4px solid var(--sun);
+  background: color-mix(in srgb, var(--sun) 7%, transparent);
+  font-size: var(--fs-md);
+}
+.sun-row.is-open    { --sun: var(--accent6); }
+.sun-row.is-planned { --sun: var(--accent); }
+.sun-row.is-taken   { --sun: var(--border); color: var(--muted); }
+
+.sun-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 4.2em;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+.sun-num { font-weight: 700; color: var(--sun); }
+.sun-row.is-taken .sun-num { color: var(--muted); }
+.sun-countdown { font-size: var(--fs-xs); color: var(--muted); letter-spacing: 0.06em; white-space: nowrap; }
+
+.sun-body { flex: 1 1 10em; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sun-status { overflow-wrap: break-word; }
+.sun-row.is-planned .sun-status { font-weight: 700; color: var(--accent); }
+.sun-meta { font-size: var(--fs-xs); color: var(--muted); }
+.sun-also { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: break-word; }
+
+.sun-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: auto; }
+.sun-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+}
+.sun-btn:hover { border-color: var(--accent6); color: var(--text); }
+.sun-btn.is-primary {
+  background: color-mix(in srgb, var(--accent6) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent6) 55%, transparent);
+  color: var(--accent6);
+  font-weight: 700;
+}
+
+/* ── Adventures ── */
+.adv-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 14px 10px;
+  min-height: 0;
+}
+.adv-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  padding: 2px 0;
+}
+.adv-row:last-child { border-bottom: none; }
+.adv-row.is-off-season .adv-name { color: var(--muted); }
+.adv-body {
+  flex: 1 1 8em;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-height: var(--tap);
+  justify-content: center;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.adv-name { font-size: var(--fs-md); font-weight: 600; overflow-wrap: anywhere; }
+.adv-meta { font-size: var(--fs-xs); color: var(--muted); }
+.adv-notes { font-size: var(--fs-xs); color: var(--text); opacity: 0.8; overflow-wrap: anywhere; }
+.adv-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding-bottom: 14px; }
+.adv-empty .empty-state { flex: 0 0 auto; }
+
+/* ── Narrow / portrait: stacked ── */
+@media (max-width: 1000px) and (orientation: portrait), (max-width: 640px) {
+  .out-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .out-content { grid-template-rows: none; height: auto; overflow: visible; }
+}

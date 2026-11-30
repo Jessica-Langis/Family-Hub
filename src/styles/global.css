@@ -591,6 +591,69 @@ button {
 .fun-overlay-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ══════════════════════════════════════════
+   FORM POP-UPS (components/Modal) AND CHIPS (components/Chips) — used by
+   Wrestling, Outings and Craft Requests
+══════════════════════════════════════════ */
+.hub-overlay {
+  /* Clear of the bottom nav, which sits above every pop-up */
+  padding: 12px 0 calc(var(--nav-h) + 12px);
+  box-sizing: border-box;
+}
+.overlay-box.hub-modal {
+  width: min(460px, 92vw);
+  max-height: 100%;
+  box-sizing: border-box;
+}
+/* A long form scrolls inside the pop-up; the buttons stay put */
+.hub-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hub-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.hub-field-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.hub-field-hint { font-size: var(--fs-xs); color: var(--muted); }
+.hub-field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hub-textarea { resize: vertical; line-height: 1.4; }
+.hub-muted { color: var(--muted); font-size: var(--fs-sm); }
+.hub-edit-list { display: flex; flex-direction: column; }
+.hub-edit-list[data-person] .reminder-dot { background: var(--person); }
+.hub-add-row { display: flex; gap: 8px; }
+.hub-add-row .overlay-input { flex: 1; min-width: 0; }
+.hub-save-error { color: #e07070; text-transform: none; letter-spacing: 0; }
+
+.hub-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.hub-chip {
+  --chip: var(--accent2);
+  padding: 4px 12px;
+  min-height: 30px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.hub-chip[data-person] { --chip: var(--person); }
+.hub-chip:hover { border-color: var(--chip); color: var(--text); }
+.hub-chip[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--chip) 20%, transparent);
+  border-color: color-mix(in srgb, var(--chip) 60%, transparent);
+  color: var(--chip);
+  font-weight: 700;
+}
+
+/* ══════════════════════════════════════════
    URGENCY TINTS — And Stuff's Upcoming Events list.
    today = warm amber · tomorrow = blue · 2+ days = muted
    ══════════════════════════════════════════ */
@@ -685,14 +748,16 @@ button.add-btn,
 button.rc-chip,
 button.rc-clear,
 button.clear-btn,
-button.fun-toggle-btn {
+button.fun-toggle-btn,
+button.hub-chip {
   position: relative;
 }
 button.add-btn::after,
 button.rc-chip::after,
 button.rc-clear::after,
 button.clear-btn::after,
-button.fun-toggle-btn::after {
+button.fun-toggle-btn::after,
+button.hub-chip::after {
   content: '';
   position: absolute;
   top:    min(0px, calc(50% - var(--tap) / 2));

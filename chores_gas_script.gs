@@ -41,6 +41,18 @@
 //    Sessions         A=Token  B=Email  C=IssuedAt  D=ExpiresAt  (create this
 //                      tab manually — auth sessions live here, see below)
 //
+//  Hub tables (see HUB_TABLES) — created automatically on first save, with
+//  a header row; columns are matched by header text, any order:
+//    Wrestling        hub details per calendar tournament: Event Key, Date,
+//                     Title, Kids, Weigh-in, Leave By, Drive (min), Driver,
+//                     Snacks, Notes, Packed Tori, Packed Nova
+//    WrestlingPacking Kid, Item  (each kid's packing list)
+//    Adventures       Name, Type, Drive (min), Best Season, Been There,
+//                     Notes, Added By, Map Search
+//    SundayPlans      Date, Plan, Note
+//    CraftRequests    Item, Who, Machine, Details, Needed By, Status,
+//                     Requested
+//
 //  Calendar events (upcoming/weekend) are read via the Calendar advanced
 //  service with singleEvents:true, so recurring events are expanded by
 //  Google before they reach this script. No RRULE parsing required.
@@ -253,6 +265,173 @@ function json(data) {
 }
 function jsonOut(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// ─────────────────────────────────────────────
+//  HUB TABLES — one sheet tab per table, header row on top. Columns are
+//  found by header text (any order, case-insensitive), and a missing one
+//  is added on the next save, so adding a field later needs no sheet
+//  setup. Tabs are created on first save; reading a missing tab is just
+//  an empty list. Everything is stored as plain text (dates as
+//  yyyy-MM-dd, times as HH:mm) so Sheets can't turn it into numbers.
+//
+//  key:  a field that names a row (upsert finds the row by it)
+// ─────────────────────────────────────────────
+var HUB_TABLES = {
+  wrestling: { sheet: 'Wrestling', key: 'key', fields: {
+    key: 'Event Key', date: 'Date', title: 'Title', kids: 'Kids',
+    weighIn: 'Weigh-in', depart: 'Leave By', drive: 'Drive (min)',
+    driver: 'Driver', snacks: 'Snacks', notes: 'Notes',
+    packedTori: 'Packed Tori', packedNova: 'Packed Nova'
+  } },
+  wrestling_packing: { sheet: 'WrestlingPacking', fields: {
+    kid: 'Kid', item: 'Item'
+  } },
+  adventures: { sheet: 'Adventures', fields: {
+    name: 'Name', kind: 'Type', drive: 'Drive (min)', seasons: 'Best Season',
+    been: 'Been There', notes: 'Notes', addedBy: 'Added By', place: 'Map Search'
+  } },
+  sunday_plans: { sheet: 'SundayPlans', key: 'date', fields: {
+    date: 'Date', plan: 'Plan', note: 'Note'
+  } },
+  crafts: { sheet: 'CraftRequests', fields: {
+    item: 'Item', who: 'Who', machine: 'Machine', details: 'Details',
+    neededBy: 'Needed By', status: 'Status', requested: 'Requested'
+  } }
+};
+
+function hubSheet(cfg, create) {
+  var ss = SpreadsheetApp.openById(SS_ID);
+  var sheet = ss.getSheetByName(cfg.sheet);
+  if (sheet || !create) return sheet;
+  // Two devices saving at once: the second insertSheet throws because
+  // the tab now exists — use the one that was just made
+  try { return ss.insertSheet(cfg.sheet); }
+  catch (err) {
+    sheet = ss.getSheetByName(cfg.sheet);
+    if (sheet) return sheet;
+    throw err;
+  }
+}
+
+// field → 1-based column number. With `grow`, missing headers are added.
+function hubColumns(sheet, cfg, grow) {
+  var lastCol = sheet.getLastColumn();
+  var header = lastCol ? sheet.getRange(1, 1, 1, lastCol).getValues()[0] : [];
+  var norm = header.map(function (h) { return String(h).trim().toLowerCase(); });
+  var cols = {};
+  Object.keys(cfg.fields).forEach(function (f) {
+    var name = cfg.fields[f];
+    var i = norm.indexOf(name.toLowerCase());
+    if (i === -1 && grow) {
+      norm.push(name.toLowerCase());
+      i = norm.length - 1;
+      sheet.getRange(1, i + 1).setValue(name).setFontWeight('bold');
+    }
+    if (i !== -1) cols[f] = i + 1;
+  });
+  return cols;
+}
+
+// A cell as text. Values typed into the sheet by hand can still be real
+// dates/times — format those the way the app writes them.
+function hubCellText(v, tz) {
+  if (v instanceof Date) {
+    return Utilities.formatDate(v, tz, v.getFullYear() < 1900 ? 'HH:mm' : 'yyyy-MM-dd');
+  }
+  if (v === true) return 'Yes';
+  if (v === false || v === null || v === undefined) return '';
+  return String(v).trim();
+}
+
+function hubRows(sheet, cfg, cols) {
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  var tz = Session.getScriptTimeZone();
+  var values = sheet.getRange(2, 1, last - 1, sheet.getLastColumn()).getValues();
+  var out = [];
+  values.forEach(function (r, i) {
+    var o = { id: i + 2 }, any = false;
+    Object.keys(cfg.fields).forEach(function (f) {
+      o[f] = cols[f] ? hubCellText(r[cols[f] - 1], tz) : '';
+      if (o[f]) any = true;
+    });
+    if (any) out.push(o);
+  });
+  return out;
+}
+
+function hubRead(type) {
+  var cfg = HUB_TABLES[type];
+  var sheet = hubSheet(cfg, false);
+  if (!sheet) return [];
+  return hubRows(sheet, cfg, hubColumns(sheet, cfg, false));
+}
+
+// Writes the fields present in `src` to one row, as text. A leading
+// = + - @ would make Sheets read the text as a formula, so it's escaped.
+function hubSetFields(sheet, cols, cfg, row, src) {
+  Object.keys(cfg.fields).forEach(function (f) {
+    if (src[f] === undefined || !cols[f]) return;
+    var v = String(src[f]);
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    sheet.getRange(row, cols[f]).setNumberFormat('@').setValue(v);
+  });
+}
+
+// The row to update/delete. The app sends the row number it last saw plus
+// `expect` — the row's identifying fields — so if rows have shifted since
+// (someone else deleted one), the right row is found by those instead of
+// the wrong row being changed. Returns 0 if it's gone.
+function hubFindRow(sheet, cfg, cols, idx, expect) {
+  var rows = hubRows(sheet, cfg, cols);
+  var matches = function (r) {
+    return Object.keys(expect).every(function (f) { return r[f] === String(expect[f]); });
+  };
+  for (var i = 0; i < rows.length; i++) if (rows[i].id === idx && matches(rows[i])) return idx;
+  if (!Object.keys(expect).length) return 0;
+  for (var j = 0; j < rows.length; j++) if (matches(rows[j])) return rows[j].id;
+  return 0;
+}
+
+function hubWrite(type, action, p) {
+  var cfg = HUB_TABLES[type];
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var sheet = hubSheet(cfg, action === 'add' || action === 'add_many' || action === 'upsert');
+    if (!sheet) return { error: cfg.sheet + ' tab not found' };
+    var cols = hubColumns(sheet, cfg, action !== 'delete');
+    var expect = {};
+    try { expect = p.expect ? JSON.parse(p.expect) : {}; } catch (e) { expect = {}; }
+
+    if (action === 'add') {
+      hubSetFields(sheet, cols, cfg, sheet.getLastRow() + 1, p);
+      return { status: 'ok' };
+    }
+    if (action === 'add_many') {
+      var list = JSON.parse(p.rows || '[]');
+      list.forEach(function (r) { hubSetFields(sheet, cols, cfg, sheet.getLastRow() + 1, r); });
+      return { status: 'ok', added: list.length };
+    }
+    if (action === 'upsert') {
+      var keyVal = String(p[cfg.key] || '');
+      if (!cfg.key || !keyVal) return { error: 'upsert needs ' + cfg.key };
+      var found = hubRows(sheet, cfg, cols).filter(function (r) { return r[cfg.key] === keyVal; })[0];
+      hubSetFields(sheet, cols, cfg, found ? found.id : sheet.getLastRow() + 1, p);
+      return { status: 'ok' };
+    }
+    if (action === 'update' || action === 'delete') {
+      var row = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect);
+      if (!row) return { error: 'row not found — it may have been changed on another device' };
+      if (action === 'update') hubSetFields(sheet, cols, cfg, row, p);
+      else sheet.deleteRow(row);
+      return { status: 'ok' };
+    }
+    return { error: 'unknown action: ' + action };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -618,6 +797,12 @@ function doGet(e) {
     }
   }
 
+  // ── HUB TABLES (wrestling, packing, adventures, Sunday plans, crafts) ──
+  if (HUB_TABLES.hasOwnProperty(type)) {
+    try { return json(hubRead(type)); }
+    catch (err) { return json({ error: type + ' read error: ' + err.toString() }); }
+  }
+
   // ── UPCOMING (N-day window via Calendar API) ──
   if (type === 'upcoming') {
     try {
@@ -677,6 +862,9 @@ function getUpcomingDays(numDays) {
       if (ds >= todayStr && ds < endStr) {
         if (!byDate[ds]) byDate[ds] = [];
         byDate[ds].push({
+          // Stable per event (and per occurrence of a recurring one) —
+          // the Wrestling board keys its hub details to it
+          id:        ev.id || '',
           summary:   ev.summary || '',
           location:  ev.location || '',
           startTime: startTime,
@@ -955,6 +1143,12 @@ function doPost(e) {
       clearDinnerPlan(dDate);
       return json({ status: 'ok' });
     }
+  }
+
+  // ── HUB TABLES ──
+  if (HUB_TABLES.hasOwnProperty(type)) {
+    try { return json(hubWrite(type, action, p)); }
+    catch (err) { return json({ error: type + ' write error: ' + err.toString() }); }
   }
 
   // ── BULLETIN ──
