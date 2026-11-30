@@ -9,6 +9,8 @@
 // the only caller; nothing else should import this directly.
 
 import { dateParts } from '../utils/calendar'
+import { PACKING_STARTER, KIDS } from '../utils/wrestling'
+import { ADVENTURE_STARTERS } from '../utils/adventures'
 
 function daysFromToday(offset) {
   const d = new Date()
@@ -224,6 +226,9 @@ let dinnerPlanStore = {}
 
 let groceryStore = ['Milk', 'Eggs', 'Bread', 'Bananas', 'Chicken breast', 'Coffee', 'Paper towels']
 
+// Days from today to the next Saturday (0 when today is Saturday)
+const SAT = (6 - new Date().getDay() + 7) % 7
+
 // Calendar events, expressed as an offset in days from today so the whole
 // window always looks freshly populated no matter when this runs.
 const CAL_TEMPLATES = [
@@ -241,12 +246,81 @@ const CAL_TEMPLATES = [
   { offset: 21, summary: 'Nova - Basketball Tournament',       isAllDay: false, startTime: '10:00 AM', endTime: '4:00 PM',  location: 'Rec Center' },
   { offset: 35, summary: 'Family Trip to the Lake',            isAllDay: true  },
   { offset: 50, summary: 'Tori - Districts',                   isAllDay: false, startTime: '5:30 PM',  endTime: '8:00 PM',  location: 'Central High School' },
+  // Wrestling season — Saturday tournaments (one spills into Sunday), a
+  // weeknight dual, and a practice that shouldn't count as a tournament
+  { offset: SAT,      summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '4:00 PM',  location: 'Wenatchee High School' },
+  { offset: SAT + 3,  summary: 'Tori - Wrestling Dual',         isAllDay: false, startTime: '6:00 PM',  endTime: '8:00 PM',  location: 'Cashmere High School' },
+  { offset: SAT + 5,  summary: 'Wrestling Practice',            isAllDay: false, startTime: '3:30 PM',  endTime: '5:30 PM',  location: 'Central High School' },
+  { offset: SAT + 7,  summary: 'Nova - Wrestling Tournament',   isAllDay: false, startTime: '8:30 AM',  endTime: '3:00 PM',  location: 'Cascade High School, Leavenworth' },
+  { offset: SAT + 8,  summary: 'Tori - Wrestling Invitational', isAllDay: true,  location: 'Moses Lake High School' },
+  { offset: SAT + 14, summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '5:00 PM',  location: 'Chelan High School' },
+  { offset: SAT + 28, summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '5:00 PM',  location: 'Ephrata High School' },
 ]
+
+const calId = t => `ev-${t.offset}-${t.summary.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
+// ── Hub tables (see HUB_TABLES in the GAS script) ──
+// Row ids start at 2, like sheet rows under a header
+const satTournament = CAL_TEMPLATES.find(t => t.offset === SAT && /tournament/i.test(t.summary))
+const hubStores = {
+  wrestling: [
+    { id: 2, key: calId(satTournament), date: daysFromToday(SAT), title: satTournament.summary,
+      kids: KIDS.join(','), weighIn: '07:30', depart: '', drive: '35', driver: 'Dad', snacks: 'Mom',
+      notes: 'Stadium seats are in the garage', packedTori: 'Singlet|Headgear', packedNova: '' },
+  ],
+  wrestling_packing: KIDS.flatMap(kid => PACKING_STARTER.map(item => ({ kid, item })))
+    .map((r, i) => ({ id: i + 2, ...r })),
+  adventures: ADVENTURE_STARTERS.slice(0, 9).map((a, i) => ({
+    id: i + 2, been: i === 1 ? 'Yes' : '', notes: '', addedBy: i === 3 ? 'Nova' : '',
+    drive: ['30', '20', '45', '', '50', '25', '15', '40', '35'][i], ...a,
+  })),
+  sunday_plans: [],
+  crafts: [
+    { id: 2, item: 'Team name decal for my water bottle', who: 'Tori', machine: 'Vinyl cutter', details: 'Black, block letters', neededBy: daysFromToday(SAT), status: 'Requested', requested: daysFromToday(-2) },
+    { id: 3, item: 'Patch for my wrestling bag', who: 'Nova', machine: 'Embroidery', details: 'Blue and gold', neededBy: '', status: 'Approved', requested: daysFromToday(-6) },
+    { id: 4, item: "Grandma's birthday shirt", who: 'Tori', machine: 'Embroidery', details: '', neededBy: '', status: 'Done', requested: daysFromToday(-20) },
+  ],
+}
+const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date' }
+
+// Same rules as hubWrite in the GAS script: only fields sent are written,
+// and update/delete find the row by `expect` if its number has moved
+function hubWrite(type, action, fields) {
+  const store = hubStores[type]
+  const nextId = () => store.reduce((m, r) => Math.max(m, r.id), 1) + 1
+  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows'].includes(k)))
+  if (action === 'add') { store.push({ id: nextId(), ...pick(fields) }); return { status: 'ok' } }
+  if (action === 'add_many') {
+    JSON.parse(fields.rows || '[]').forEach(r => store.push({ id: nextId(), ...pick(r) }))
+    return { status: 'ok' }
+  }
+  if (action === 'upsert') {
+    const key = HUB_KEYS[type]
+    const row = store.find(r => r[key] === fields[key])
+    if (row) Object.assign(row, pick(fields)); else store.push({ id: nextId(), ...pick(fields) })
+    return { status: 'ok' }
+  }
+  if (action === 'update' || action === 'delete') {
+    const expect = fields.expect ? JSON.parse(fields.expect) : {}
+    const ok = r => Object.entries(expect).every(([k, v]) => (r[k] ?? '') === String(v))
+    const row = store.find(r => r.id === Number(fields.idx) && ok(r))
+      || (Object.keys(expect).length ? store.find(ok) : null)
+    if (!row) return { error: 'row not found' }
+    if (action === 'update') Object.assign(row, pick(fields))
+    else {
+      // Rows below a deleted one move up, like a sheet
+      hubStores[type] = store.filter(r => r !== row).map(r => r.id > row.id ? { ...r, id: r.id - 1 } : r)
+    }
+    return { status: 'ok' }
+  }
+  return { error: 'unknown action: ' + action }
+}
 
 function buildUpcoming(numDays) {
   const days = []
   for (let i = 0; i < numDays; i++) {
     const events = CAL_TEMPLATES.filter(t => t.offset === i).map(t => ({
+      id:        calId(t),
       summary:   t.summary,
       location:  t.location || '',
       startTime: t.startTime || null,
@@ -274,6 +348,7 @@ function handleGet(base, params) {
       return dinnerPlanStore[date] ? { date, ...dinnerPlanStore[date] } : { date }
     }
     if (type === 'upcoming')      return buildUpcoming(parseInt(params.get('days') || '31', 10))
+    if (hubStores[type])          return hubStores[type].map(r => ({ ...r }))
     return { error: 'unknown mock type: ' + type }
   }
 
@@ -289,6 +364,8 @@ function handlePost(base, fields) {
   const action = fields.action || ''
 
   if (base === 'mock://chores') {
+    if (hubStores[type]) return hubWrite(type, action, fields)
+
     if (type === 'chores') {
       if (action === 'add') {
         choresStore.push({

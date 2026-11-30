@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback, useMemo, Component } from 'react'
 import { SCRIPTS, apiFetch } from '../../api/scripts'
+import useHubTable from '../../api/useHubTable'
 import { useWeather } from '../../hooks/useWeather'
 import useAutoFit from '../../hooks/useAutoFit'
 import WeatherIcon from '../../components/WeatherIcon/WeatherIcon'
 import {
   getNextUSHolidays, evSummary, dateParts, classifyEvent, countdownLabel, isStale,
-  centerStageCountdown, isCenterStageStale, byDateThenTime, shortTime, countdownWhen, DAY_ABBR,
+  centerStageCountdown, isCenterStageStale, byDateThenTime, shortTime, countdownWhen, DAY_ABBR, timeToMinutes,
 } from '../../utils/calendar'
+import { collectTournaments, tournamentForGlance, findDetails, leaveBy, clock } from '../../utils/wrestling'
 import BulletinPanel from '../Home/panels/BulletinPanel'
 import './Glance.css'
 import Icon from '../../components/Icon/Icon'
@@ -27,6 +29,9 @@ import FitList from '../../components/FitList/FitList'
 //   • Next 7 days        one column per day with that day's forecast
 //     (bottom)           and events; sports get a green edge.
 //   • Bulletin (right)   notes plus tonight's dinner.
+// On a tournament day (and from 5 PM the night before) the Today tile
+// opens with a wrestling line: when to leave, weigh-in, who's driving and
+// where — from the Wrestling tab. Packing lists stay on that tab.
 // Every event opens a details pop-up on tap. The calendar refreshes every
 // 15 minutes and when the screen wakes; the strip's "Updated 4:12 PM" note
 // turns into a warning if loads fail or the data is over 2 hours old, and a
@@ -219,7 +224,27 @@ class GlanceErrorBoundary extends Component {
 // still-relevant one gets center stage, already-passed ones stay in the
 // stack but dim out); right side shows what's coming after the 7-day
 // strip, so the two tiles never repeat each other.
-function TodayTile({ spotlight, furtherOut, loaded, loadFailed, onOpen }) {
+// The wrestling line at the top of the Today tile (see the header note)
+function WrestleLine({ w }) {
+  const facts = [
+    w.leave && <b key="leave" className="glance-wrestle-leave">Leave {w.leave.estimated ? '~' : ''}{w.leave.time}</b>,
+    w.weighIn && <span key="weigh">Weigh-in {w.weighIn}</span>,
+    w.driver && <span key="drive">{w.driver} driving</span>,
+    w.t.location && <span key="where">{w.t.location}</span>,
+  ].filter(Boolean)
+  return (
+    <div className="glance-wrestle">
+      <span className="glance-wrestle-head">
+        <Icon name="medal" size="1em" /> {w.when === 'Tomorrow' ? 'Tomorrow · ' : ''}{w.t.title}
+      </span>
+      <span className="glance-wrestle-facts">
+        {facts.map((f, i) => <span key={i}>{i > 0 && <span className="glance-wrestle-sep">·</span>}{f}</span>)}
+      </span>
+    </div>
+  )
+}
+
+function TodayTile({ spotlight, furtherOut, wrestle, loaded, loadFailed, onOpen }) {
   const { label, allDay, events, overflow, rest, alsoToday } = spotlight
   // Before the first load lands, "Nothing today" would be a lie
   const emptyMsg = msg => loaded ? msg : loadFailed ? "Couldn't load the calendar" : 'Loading calendar…'
@@ -262,6 +287,7 @@ function TodayTile({ spotlight, furtherOut, loaded, loadFailed, onOpen }) {
     <div ref={fitRef} className="glance-today-card fit-scope">
       <div className="glance-today-left">
         <span className="glance-card-label">{label}</span>
+        {wrestle && <WrestleLine w={wrestle} />}
         {alsoToday.length > 0 && (
           <div className="glance-today-also">
             <span className="glance-today-also-label">Also today</span>
@@ -518,10 +544,27 @@ export default function Glance() {
 
   const { spotlight, furtherOut, lookahead } = useGlanceEvents(calDays, !!lastUpdated, tick)
 
+  // Tournament-day line: needs at least one detail filled in on the
+  // Wrestling tab, and goes away once the tournament has started
+  const wrestleDetails = useHubTable('wrestling', { key: 'key', refreshMs: REFRESH_MS })
+  const wrestle = useMemo(() => {
+    const pick = tournamentForGlance(collectTournaments(calDays))
+    if (!pick) return null
+    const now = new Date()
+    const started = pick.t.time
+      ? now.getHours() * 60 + now.getMinutes() >= timeToMinutes(pick.t.time)
+      : now.getHours() >= 12
+    if (pick.when === 'Today' && started) return null
+    const d = findDetails(wrestleDetails.rows, pick.t)
+    const w = { ...pick, leave: leaveBy(pick.t, d), weighIn: clock(d?.weighIn), driver: (d?.driver || '').split(',').join(' & ') }
+    return w.leave || w.weighIn || w.driver ? w : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calDays, wrestleDetails.rows, tick])
+
   return (
     <GlanceErrorBoundary>
       <div className="glance-content">
-        <TodayTile spotlight={spotlight} furtherOut={furtherOut} loaded={!!lastUpdated} loadFailed={loadFailed} onOpen={setSelected} />
+        <TodayTile spotlight={spotlight} furtherOut={furtherOut} wrestle={wrestle} loaded={!!lastUpdated} loadFailed={loadFailed} onOpen={setSelected} />
         <LookaheadCard days={lookahead} status={{ lastUpdated, loadFailed }} onOpen={setSelected} />
         <div className="glance-col-bulletin">
           <BulletinPanel style={{ height: '100%' }} />

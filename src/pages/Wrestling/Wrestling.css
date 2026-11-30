@@ -1,0 +1,243 @@
+/* ── Wrestling: season list (left) + the picked tournament (right) ──
+   The page never scrolls on a tablet or desktop; useAutoFit scales each
+   tile's text to its share. minmax(0, …) so a column's width never
+   depends on its content (see the note in Glance.css). */
+.wr-content {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 8px;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.wr-col-season, .wr-col-detail { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.wr-col-season > .panel, .wr-col-detail > .panel { flex: 1; }
+
+/* ── Season list ── */
+.wr-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px 10px;
+  min-height: 0;
+}
+.wr-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* An explicit min-height would otherwise let the column squash the row
+     below its two lines instead of the tile fitting (or trimming) it */
+  flex-shrink: 0;
+  min-height: var(--tap);
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  flex-wrap: wrap;
+}
+.wr-row:hover { background: var(--surface2); }
+.wr-row.is-selected {
+  background: color-mix(in srgb, var(--accent2) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent2) 45%, transparent);
+}
+.wr-row-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 3.4em;
+  line-height: 1.15;
+  flex-shrink: 0;
+}
+.wr-row-day { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+.wr-row-num { font-weight: 700; color: var(--accent2); }
+.wr-row-main { flex: 1 1 8em; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.wr-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.wr-row-sub { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: break-word; }
+.wr-row-when {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ── Detail ── */
+.wr-detail-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 16px 12px;
+}
+.wr-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  font-size: var(--fs-md);
+}
+.wr-when-date { font-weight: 600; }
+.wr-directions {
+  color: var(--accent2);
+  text-decoration: none;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.wr-directions:hover { text-decoration: underline; }
+
+.wr-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  flex-shrink: 0;
+}
+.wr-fact {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 8px 12px;
+  min-height: var(--tap);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+}
+.wr-fact:hover { border-color: var(--accent2); }
+.wr-fact-label {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.wr-fact-hint { text-transform: none; letter-spacing: 0; }
+.wr-fact-value { font-size: var(--fs-lg); font-weight: 700; white-space: nowrap; }
+.wr-fact.is-main .wr-fact-value { font-size: var(--fs-xl); color: var(--accent); }
+.wr-fact.is-empty .wr-fact-value { color: var(--muted); font-weight: 500; font-size: var(--fs-md); }
+
+.wr-duties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  flex-shrink: 0;
+}
+.wr-duty { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wr-duty-label { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+
+.wr-notes {
+  font-size: var(--fs-sm);
+  color: var(--text);
+  background: var(--surface2);
+  border-radius: 8px;
+  padding: 6px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  flex-shrink: 0;
+}
+
+/* Packing: one column per wrestler, side by side */
+.wr-packing {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wr-packing[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.wr-pack {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--person);
+  border-radius: 10px;
+  padding: 6px 10px 8px;
+}
+.wr-pack-head { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; flex-shrink: 0; }
+.wr-pack-title { flex: 1; font-weight: 700; color: var(--person); font-size: var(--fs-md); min-width: 0; }
+.wr-pack-count { font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
+.wr-pack-count.is-done { color: #7ec8a0; }
+.wr-pack-list {
+  display: grid;
+  /* As many columns as fit, up to four, so a wide screen doesn't string
+     the items out in one long row */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(9em, 22%)), 1fr));
+  align-content: start;
+  gap: 2px 10px;
+  flex: 1;
+  min-height: 0;
+}
+.wr-pack-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--tap);
+  padding: 0 4px;
+  background: none;
+  border: none;
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-lg);
+  text-align: left;
+}
+.wr-pack-item:hover { background: var(--surface2); }
+.wr-pack-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4em;
+  height: 1.4em;
+  flex-shrink: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  color: #0f1117;
+}
+.wr-pack-item.is-packed .wr-pack-box { background: #7ec8a0; border-color: #7ec8a0; animation: check-pop 0.3s ease; }
+.wr-pack-name { min-width: 0; overflow-wrap: break-word; }
+.wr-pack-item.is-packed .wr-pack-name { color: var(--muted); text-decoration: line-through; }
+.wr-pack-starter {
+  margin: auto;
+  min-height: var(--tap);
+  padding: 6px 14px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: none;
+  color: var(--accent2);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+
+/* ── Narrow / portrait: season on top, details under it ── */
+@media (max-width: 1000px) and (orientation: portrait), (max-width: 640px) {
+  .wr-content {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+  .wr-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Phones: the page scrolls and each tile sizes to its content */
+@media (max-width: 640px) {
+  .wr-content { grid-template-rows: none; height: auto; overflow: visible; }
+  /* The next tournament's details first; the season list under them */
+  .wr-col-detail { order: -1; scroll-margin-top: 8px; }
+  .wr-packing { grid-template-columns: minmax(0, 1fr); }
+}
