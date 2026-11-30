@@ -44,6 +44,34 @@ function nwsToIcon(shortForecast) {
   return '🌡️'
 }
 
+// A short label for the top bar's day boxes. NWS strings can run long
+// ("Slight Chance Rain And Snow then Chance Rain And Snow"), which wraps
+// to five lines and makes the whole bar taller. Short ones are kept as-is;
+// long ones become the kinds of precipitation in the order they appear
+// ("Rain & Snow"), or the first part of the day if there's none
+// ("Mostly Sunny then Partly Cloudy" → "Mostly Sunny").
+const PRECIP = [
+  ['T-storms',  /thunder/],
+  ['Ice',       /freezing (rain|drizzle)|sleet|wintry|ice pellet/],
+  ['Snow',      /snow|flurr|blizzard/],
+  // "Snow Showers" is snow; "Freezing Rain" is ice
+  ['Rain',      /(?<!freezing )(rain|drizzle)|(?<!snow )shower/],
+  ['Fog',       /fog|haze|smoke/],
+]
+export function shortCondition(text) {
+  if (!text) return ''
+  if (text.length <= 14 && !/ then /i.test(text)) return text
+  const f = text.toLowerCase()
+  const found = PRECIP
+    .map(([label, re]) => ({ label, at: f.search(re) }))
+    .filter(p => p.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 2)
+    .map(p => p.label)
+  if (found.length) return found.join(' & ')
+  return text.split(/ then /i)[0]
+}
+
 // One forecast request at a time for the whole app — the top bar and At a
 // Glance's 7-day strip both use this hook, and on a cold cache they'd
 // otherwise each hit NWS at the same moment.
