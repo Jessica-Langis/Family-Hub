@@ -151,16 +151,11 @@
   flex-shrink: 0;
 }
 
-/* Packing: one column per wrestler, side by side */
-.wr-packing {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.wr-packing[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+/* Packing: one checklist at a time — Family, then each wrestler — picked
+   by the tabs on top */
+[data-person="family"] { --person: var(--accent2); }
 .wr-pack {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -171,9 +166,59 @@
   padding: 6px 10px 8px;
 }
 .wr-pack-head { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; flex-shrink: 0; }
-.wr-pack-title { flex: 1; font-weight: 700; color: var(--person); font-size: var(--fs-md); min-width: 0; }
+.wr-pack-tabs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.wr-pack-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 2px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.wr-pack-tab:hover { background: var(--surface2); color: var(--text); }
+.wr-pack-tab[aria-selected="true"] {
+  color: var(--person);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--person) 14%, transparent);
+  border-color: color-mix(in srgb, var(--person) 45%, transparent);
+}
 .wr-pack-count { font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
 .wr-pack-count.is-done { color: #7ec8a0; }
+.wr-pack-section {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 4px 0;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--person);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--border);
+}
+.wr-pack-section-count { color: var(--muted); letter-spacing: 0; }
+.wr-pack-section-count.is-done { color: #7ec8a0; }
+.wr-pack-start {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  text-align: center;
+}
+.wr-pack-start .hub-chips { justify-content: center; }
+.wr-edit-section { margin-top: 4px; }
+.wr-suggest .hub-chip { display: inline-flex; align-items: center; gap: 4px; text-align: left; overflow-wrap: break-word; }
+.wr-suggest-section { color: var(--muted); font-size: var(--fs-xs); }
+.hub-chip:disabled { opacity: 0.5; cursor: default; }
 .wr-pack-list {
   display: grid;
   /* As many columns as fit, up to four, so a wide screen doesn't string
@@ -214,7 +259,6 @@
 .wr-pack-name { min-width: 0; overflow-wrap: break-word; }
 .wr-pack-item.is-packed .wr-pack-name { color: var(--muted); text-decoration: line-through; }
 .wr-pack-starter {
-  margin: auto;
   min-height: var(--tap);
   padding: 6px 14px;
   border: 1px dashed var(--border);
@@ -224,6 +268,8 @@
   font: inherit;
   font-size: var(--fs-sm);
 }
+.wr-pack-starter:hover { border-color: var(--accent2); }
+.wr-pack-starter-solo { margin: auto; }
 
 /* ── Narrow / portrait: season on top, details under it ── */
 @media (max-width: 1000px) and (orientation: portrait), (max-width: 640px) {
@@ -239,5 +285,6 @@
   .wr-content { grid-template-rows: none; height: auto; overflow: visible; }
   /* The next tournament's details first; the season list under them */
   .wr-col-detail { order: -1; scroll-margin-top: 8px; }
-  .wr-packing { grid-template-columns: minmax(0, 1fr); }
+  /* Long family lists read better as one column than two cramped ones */
+  .wr-pack-list { grid-template-columns: minmax(0, 1fr); }
 }

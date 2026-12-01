@@ -45,8 +45,10 @@
 //  a header row; columns are matched by header text, any order:
 //    Wrestling        hub details per calendar tournament: Event Key, Date,
 //                     Title, Kids, Weigh-in, Leave By, Drive (min), Driver,
-//                     Snacks, Notes, Packed Tori, Packed Nova
-//    WrestlingPacking Kid, Item  (each kid's packing list)
+//                     Snacks, Notes, Packed Tori, Packed Nova, Packed Family
+//    WrestlingPacking Kid, Item, Section, Event Key  (each kid's packing
+//                     list; Kid "Family" rows are one tournament's family
+//                     checklist, keyed by Event Key)
 //    Adventures       Name, Type, Drive (min), Best Season, Been There,
 //                     Notes, Added By, Map Search
 //    SundayPlans      Date, Plan, Note
@@ -282,10 +284,10 @@ var HUB_TABLES = {
     key: 'Event Key', date: 'Date', title: 'Title', kids: 'Kids',
     weighIn: 'Weigh-in', depart: 'Leave By', drive: 'Drive (min)',
     driver: 'Driver', snacks: 'Snacks', notes: 'Notes',
-    packedTori: 'Packed Tori', packedNova: 'Packed Nova'
+    packedTori: 'Packed Tori', packedNova: 'Packed Nova', packedFamily: 'Packed Family'
   } },
   wrestling_packing: { sheet: 'WrestlingPacking', fields: {
-    kid: 'Kid', item: 'Item'
+    kid: 'Kid', item: 'Item', section: 'Section', event: 'Event Key'
   } },
   adventures: { sheet: 'Adventures', fields: {
     name: 'Name', kind: 'Type', drive: 'Drive (min)', seasons: 'Best Season',

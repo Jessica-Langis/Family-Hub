@@ -13,15 +13,22 @@ import {
   KIDS, PARENTS, PACKING_STARTER, collectTournaments, findDetails, kidsFor, packedFor,
   clock, leaveBy, directionsUrl,
 } from '../../utils/wrestling'
+import {
+  SECTIONS, SECTION_HINT, TRIPS, FAMILY_LIBRARY, KID_SUGGESTIONS, tripSet, sectionOrder, cleanItem, matches,
+} from '../../utils/packing'
 import './Wrestling.css'
 
 // ── Wrestling — the season on one screen ─────────────────────────────
 // Left: every tournament on the family calendar for the next five months.
 // Right: the one picked (the next one, until someone taps another) — when
 // to leave, weigh-in, start time, drive, who's driving and bringing
-// snacks, and each wrestler's packing checklist, which starts fresh for
-// every tournament. Dates, times and places come from the calendar;
-// everything else is saved in the Wrestling sheet tab.
+// snacks, and the checklists: the Family list (prep, food, packing,
+// locking up the house), made per trip from a trip-type set or the last
+// trip's list, and each wrestler's own list, which stays the same from
+// trip to trip. Check marks start fresh for every tournament. Dates,
+// times and places come from the calendar; everything else is saved in
+// the Wrestling and WrestlingPacking sheet tabs.
+const FAMILY = 'Family'
 const SEASON_DAYS = 150
 
 const mmdd = ds => { const d = normalizeDate(ds); return d ? `${d.getMonth() + 1}/${d.getDate()}` : '' }
@@ -78,43 +85,132 @@ function SeasonList({ tournaments, detailRows, selectedKey, onSelect, loaded, fa
   )
 }
 
-// ── One wrestler's packing checklist ──────────────────────────────────
-// Titled "What to Pack"; when both kids go, each list names its wrestler.
-function PackingList({ kid, showKid, items, packed, onToggle, onEditList, onAddStarter }) {
-  const done = items.filter(i => packed.includes(i)).length
-  const title = showKid ? `What to Pack · ${kid}` : 'What to Pack'
+// ── Packing lists ─────────────────────────────────────────────────────
+// Rows in the WrestlingPacking tab. A wrestler's rows (kid = Tori/Nova,
+// no event) are their gear list for every trip. Family rows (kid =
+// Family) belong to one tournament (event = its key) and have a section.
+const familyRowsFor = (rows, key) => rows
+  .filter(r => r.kid === FAMILY && r.event === key)
+  .sort((a, b) => sectionOrder(a.section) - sectionOrder(b.section))
+const kidRowsFor = (rows, kid) => rows.filter(r => r.kid === kid && !r.event)
+const listRows = (rows, list, key) => list === FAMILY ? familyRowsFor(rows, key) : kidRowsFor(rows, list)
+const sectionOf = r => (SECTIONS.includes(r.section) ? r.section : 'Pack')
+
+// The family list from the most recent other trip, for "Copy last trip"
+function lastFamilyTrip(rows, key, detailRows) {
+  const past = rows.filter(r => r.kid === FAMILY && r.event && r.event !== key && r.id > 0)
+  if (!past.length) return null
+  const event = past.reduce((a, b) => (b.id > a.id ? b : a)).event
+  const d = detailRows.find(r => r.key === event)
+  const label = d?.title ? `${d.title.replace(/^.*?\s[-–]\s/, '')} ${mmdd(d.date)}` : 'last trip'
+  return { label, rows: past.filter(r => r.event === event) }
+}
+
+// ── The checklists on the tournament: Family, then each wrestler ──────
+function Packing({ t, d, kids, rows, lastTrip, onToggle, onEditList, onAddStarter, onAddFamily }) {
+  const lists = [FAMILY, ...kids]
+  const [pick, setPick] = useState(FAMILY)
+  const cur = lists.includes(pick) ? pick : FAMILY
+  const counts = Object.fromEntries(lists.map(l => {
+    const items = listRows(rows, l, t.key).map(r => r.item)
+    const packed = packedFor(d, l)
+    return [l, { done: items.filter(i => packed.includes(i)).length, total: items.length }]
+  }))
+  const curRows = listRows(rows, cur, t.key)
+  const packed = packedFor(d, cur)
+  const title = cur === FAMILY ? 'Family list' : `What to Pack · ${cur}`
+
+  const item = r => {
+    const on = packed.includes(r.item)
+    return (
+      <button
+        key={`${r.section || ''}|${r.item}`}
+        type="button"
+        className={`wr-pack-item${on ? ' is-packed' : ''}`}
+        aria-pressed={on}
+        onClick={() => onToggle(cur, r.item)}
+      >
+        <span className="wr-pack-box">{on && <Icon name="check" />}</span>
+        <span className="wr-pack-name">{r.item}</span>
+      </button>
+    )
+  }
+  // Family items under a heading per section
+  const familyChildren = () => {
+    const out = []
+    let last = null
+    for (const r of curRows) {
+      const s = sectionOf(r)
+      if (s !== last) {
+        const inSec = curRows.filter(x => sectionOf(x) === s)
+        const done = inSec.filter(x => packed.includes(x.item)).length
+        out.push(
+          <div key={`h-${s}`} className="wr-pack-section">
+            {s} <span className={`wr-pack-section-count${done === inSec.length ? ' is-done' : ''}`}>{done}/{inSec.length}</span>
+          </div>
+        )
+        last = s
+      }
+      out.push(item(r))
+    }
+    return out
+  }
+
   return (
-    <div className="wr-pack" data-person={kid.toLowerCase()}>
+    <div className="wr-pack" data-person={cur.toLowerCase()}>
       <div className="wr-pack-head">
-        <span className="wr-pack-title"><Icon name="backpack" /> {title}</span>
-        {items.length > 0 && (
-          <span className={`wr-pack-count${done === items.length ? ' is-done' : ''}`}>{done}/{items.length}</span>
-        )}
-        <button className="add-btn" onClick={onEditList} aria-label={`Change ${kid}'s packing list`}>
-          <Icon name="pencil" size="1em" />
-        </button>
-      </div>
-      {items.length === 0 ? (
-        <button type="button" className="wr-pack-starter" onClick={onAddStarter}>
-          <Icon name="plus" size="1em" /> Add the usual list
-        </button>
-      ) : (
-        <FitList className="wr-pack-list" title={title}>
-          {items.map(item => {
-            const on = packed.includes(item)
+        <div className="wr-pack-tabs" role="tablist" aria-label="Checklists">
+          {lists.map(l => {
+            const c = counts[l]
             return (
               <button
-                key={item}
+                key={l}
                 type="button"
-                className={`wr-pack-item${on ? ' is-packed' : ''}`}
-                aria-pressed={on}
-                onClick={() => onToggle(item)}
+                role="tab"
+                aria-selected={l === cur}
+                className="wr-pack-tab"
+                data-person={l.toLowerCase()}
+                onClick={() => setPick(l)}
               >
-                <span className="wr-pack-box">{on && <Icon name="check" />}</span>
-                <span className="wr-pack-name">{item}</span>
+                {l === FAMILY ? <Icon name="house" size="1em" /> : <Icon name="backpack" size="1em" />}
+                {l}
+                {c.total > 0 && <span className={`wr-pack-count${c.done === c.total ? ' is-done' : ''}`}>{c.done}/{c.total}</span>}
               </button>
             )
           })}
+        </div>
+        <button className="add-btn" onClick={() => onEditList(cur)} aria-label={cur === FAMILY ? 'Change the family list' : `Change ${cur}'s packing list`}>
+          <Icon name="pencil" size="1em" /> Edit
+        </button>
+      </div>
+      {curRows.length === 0 ? (
+        cur === FAMILY ? (
+          <div className="wr-pack-start">
+            <span className="hub-muted">Start this trip's list with everything you usually need:</span>
+            <div className="hub-chips">
+              {TRIPS.map(trip => (
+                <button key={trip.id} type="button" className="wr-pack-starter" onClick={() => onAddFamily(tripSet(trip.id))}>
+                  <Icon name="plus" size="1em" /> {trip.label}
+                </button>
+              ))}
+              {lastTrip && (
+                <button type="button" className="wr-pack-starter" onClick={() => onAddFamily(lastTrip.rows)}>
+                  <Icon name="plus" size="1em" /> Copy {lastTrip.label}
+                </button>
+              )}
+              <button type="button" className="wr-pack-starter" onClick={() => onEditList(FAMILY)}>
+                <Icon name="pencil" size="1em" /> Pick items
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="wr-pack-starter wr-pack-starter-solo" onClick={() => onAddStarter(cur)}>
+            <Icon name="plus" size="1em" /> Add the usual list
+          </button>
+        )
+      ) : (
+        <FitList className="wr-pack-list" title={title}>
+          {cur === FAMILY ? familyChildren() : curRows.map(item)}
         </FitList>
       )}
     </div>
@@ -122,8 +218,7 @@ function PackingList({ kid, showKid, items, packed, onToggle, onEditList, onAddS
 }
 
 // ── Right: the picked tournament ──────────────────────────────────────
-function TournamentDetail({ t, d, packingRows, saveError, onSave, onEdit, onEditList, onAddStarter }) {
-  const kids = kidsFor(t, d)
+function TournamentDetail({ t, d, saveError, onSave, onEdit, children }) {
   const leave = leaveBy(t, d)
   const facts = [
     { label: 'Leave by', value: leaveText(leave), hint: leave?.estimated ? 'estimate' : '', main: true },
@@ -131,14 +226,6 @@ function TournamentDetail({ t, d, packingRows, saveError, onSave, onEdit, onEdit
     { label: 'Starts',   value: t.time || 'All day' },
     { label: 'Drive',    value: d?.drive ? `${d.drive} min` : '' },
   ]
-
-  function toggle(kid, item) {
-    const items = packingRows.filter(r => r.kid === kid).map(r => r.item)
-    const was = packedFor(d, kid)
-    const next = was.includes(item) ? was.filter(i => i !== item) : [...was, item]
-    // Saved in list order, dropping anything no longer on the list
-    onSave({ [`packed${kid}`]: items.filter(i => next.includes(i)).join('|') })
-  }
 
   return (
     <Panel className="wr-detail">
@@ -184,20 +271,7 @@ function TournamentDetail({ t, d, packingRows, saveError, onSave, onEdit, onEdit
 
         {d?.notes && <div className="wr-notes"><Icon name="note" size="1em" /> {d.notes}</div>}
 
-        <div className="wr-packing" data-count={kids.length}>
-          {kids.map(kid => (
-            <PackingList
-              key={kid}
-              kid={kid}
-              showKid={kids.length > 1}
-              items={packingRows.filter(r => r.kid === kid).map(r => r.item)}
-              packed={packedFor(d, kid)}
-              onToggle={item => toggle(kid, item)}
-              onEditList={() => onEditList(kid)}
-              onAddStarter={() => onAddStarter(kid)}
-            />
-          ))}
-        </div>
+        {children}
       </div>
     </Panel>
   )
@@ -256,20 +330,44 @@ function DetailsForm({ t, d, onSave, onClose }) {
   )
 }
 
+// ── Quick-add chips: tap one to put it on the list ─────────────────────
+function Suggestions({ items, onPick, showSection, empty }) {
+  if (!items.length) return empty ? <div className="hub-muted">{empty}</div> : null
+  return (
+    <div className="hub-chips wr-suggest">
+      {items.map(s => (
+        <button key={s.item} type="button" className="hub-chip" onClick={() => onPick(s)}>
+          <Icon name="plus" size="0.85em" /> {s.item}
+          {showSection && <span className="wr-suggest-section"> · {s.section}</span>}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const SUGGEST_MAX = 30
+
 // ── Pop-up: change one wrestler's packing list ─────────────────────────
 function PackingEditor({ kid, packing, onClose }) {
   const [val, setVal] = useState('')
-  const rows = packing.rows.filter(r => r.kid === kid)
+  const rows = kidRowsFor(packing.rows, kid)
   const other = KIDS.find(k => k !== kid)
-  const otherItems = packing.rows.filter(r => r.kid === other).map(r => r.item)
+  const otherItems = kidRowsFor(packing.rows, other).map(r => r.item)
   const have = new Set(rows.map(r => r.item.toLowerCase()))
+  const q = val.trim()
 
-  function add() {
-    // "|" separates packed items in the sheet, so it can't be in a name
-    const item = val.replace(/\|/g, '/').trim()
-    if (!item || have.has(item.toLowerCase())) { setVal(''); return }
-    packing.add({ kid, item })
+  // Everything either wrestler has had on a list, plus the usual gear
+  const pool = [...new Map([...PACKING_STARTER, ...KID_SUGGESTIONS, ...otherItems]
+    .map(i => [i.toLowerCase(), { item: i }])).values()]
+  const suggestions = pool
+    .filter(s => !have.has(s.item.toLowerCase()) && (!q || matches(s.item, q)))
+    .slice(0, SUGGEST_MAX)
+
+  function add(raw) {
+    const item = cleanItem(raw)
     setVal('')
+    if (!item || have.has(item.toLowerCase())) return
+    packing.add({ kid, item })
   }
   const addAll = list => {
     const fresh = list.filter(i => !have.has(i.toLowerCase()))
@@ -290,10 +388,14 @@ function PackingEditor({ kid, packing, onClose }) {
         ))}
       </div>
       <div className="hub-add-row">
-        <input className="overlay-input" placeholder="Add an item" value={val}
-          onChange={e => setVal(e.target.value)} onKeyDown={e => e.key === 'Enter' && add()} />
-        <button className="overlay-btn submit" onClick={add} disabled={!val.trim()}>Add</button>
+        <input className="overlay-input" placeholder="Type to add or search" value={val}
+          onChange={e => setVal(e.target.value)} onKeyDown={e => e.key === 'Enter' && add(val)} />
+        <button className="overlay-btn submit" onClick={() => add(val)} disabled={!q}>Add</button>
       </div>
+      <Field label={q ? 'Matches' : 'Quick add'} group>
+        <Suggestions items={suggestions} onPick={s => add(s.item)}
+          empty={q ? 'Nothing like that yet. Tap Add to put it on the list.' : 'Everything suggested is on the list.'} />
+      </Field>
       <div className="hub-chips">
         <button type="button" className="hub-chip" onClick={() => addAll(PACKING_STARTER)}>Add the usual items</button>
         {otherItems.length > 0 && (
@@ -304,23 +406,132 @@ function PackingEditor({ kid, packing, onClose }) {
   )
 }
 
+// ── Pop-up: this trip's Family list ────────────────────────────────────
+// Type to search everything the family has packed before (the usual
+// list plus anything typed on earlier trips), or browse a section's
+// suggestions, or add a whole trip-type set at once.
+function FamilyEditor({ t, packing, lastTrip, onAddMany, onClose }) {
+  const [val, setVal] = useState('')
+  const [section, setSection] = useState('Pack')
+  const rows = familyRowsFor(packing.rows, t.key)
+  const have = new Set(rows.map(r => r.item.toLowerCase()))
+  const q = val.trim()
+
+  // The usual list, then anything else typed on an earlier trip
+  const pool = useMemo(() => {
+    const m = new Map(FAMILY_LIBRARY.map(s => [s.item.toLowerCase(), s]))
+    for (const r of packing.rows) {
+      if (r.kid !== FAMILY || !r.item) continue
+      const k = r.item.toLowerCase()
+      if (!m.has(k)) m.set(k, { item: r.item, section: sectionOf(r) })
+    }
+    return [...m.values()]
+  }, [packing.rows])
+  const fresh = s => !have.has(s.item.toLowerCase())
+  const suggestions = q
+    ? pool.filter(s => fresh(s) && matches(s.item, q)).slice(0, SUGGEST_MAX)
+    : pool.filter(s => fresh(s) && s.section === section)
+
+  function add(raw, sec) {
+    const item = cleanItem(raw)
+    setVal('')
+    if (!item || have.has(item.toLowerCase())) return
+    // Something typed that's been on a list before keeps its section
+    const known = pool.find(s => s.item.toLowerCase() === item.toLowerCase())
+    const s = sec || known?.section || section
+    packing.add({ kid: FAMILY, event: t.key, section: s, item: known?.item || item })
+  }
+
+  const grouped = SECTIONS.map(s => ({ s, rows: rows.filter(r => sectionOf(r) === s) })).filter(g => g.rows.length)
+
+  return (
+    <Modal title={`Family list · ${t.title}`} onClose={onClose}
+      actions={<button className="overlay-btn submit" onClick={onClose}>Done</button>}>
+      <div className="hub-add-row">
+        <input className="overlay-input" placeholder="Type to add or search past lists" value={val}
+          onChange={e => setVal(e.target.value)} onKeyDown={e => e.key === 'Enter' && add(val)} />
+        <button className="overlay-btn submit" onClick={() => add(val)} disabled={!q}>Add</button>
+      </div>
+      {!q && (
+        <Field label="Section" hint={SECTION_HINT[section]} group>
+          <Chips label="Section" options={SECTIONS} value={section} onChange={v => v && setSection(v)} />
+        </Field>
+      )}
+      <Field label={q ? 'Matches from past lists' : `Quick add · ${section}`} group>
+        <Suggestions items={suggestions} showSection={!!q} onPick={s => add(s.item, s.section)}
+          empty={q ? `Nothing like that yet. Tap Add to put it under ${section}.` : `Everything usual for ${section} is on the list.`} />
+      </Field>
+      <Field label="Add a whole set" group>
+        <div className="hub-chips">
+          {TRIPS.map(trip => {
+            const n = tripSet(trip.id).filter(fresh).length
+            return (
+              <button key={trip.id} type="button" className="hub-chip" disabled={!n}
+                onClick={() => onAddMany(tripSet(trip.id))}>
+                {trip.label}{n ? ` +${n}` : ' ✓'}
+              </button>
+            )
+          })}
+          {lastTrip && (
+            <button type="button" className="hub-chip" onClick={() => onAddMany(lastTrip.rows)}>Copy {lastTrip.label}</button>
+          )}
+        </div>
+      </Field>
+      <div className="hub-field-label">On this trip's list ({rows.length})</div>
+      {rows.length === 0 && <div className="hub-muted">Nothing yet.</div>}
+      {grouped.map(g => (
+        <div key={g.s} className="hub-edit-list wr-edit-section" data-person="family">
+          <div className="wr-pack-section">{g.s}</div>
+          {g.rows.map(r => (
+            <div key={r.id} className="reminder-item">
+              <span className="reminder-dot" />
+              <span className="reminder-text">{r.item}</span>
+              <button className="reminder-delete" onClick={() => packing.remove(r)} aria-label={`Remove ${r.item}`}><Icon name="x" /></button>
+            </div>
+          ))}
+        </div>
+      ))}
+    </Modal>
+  )
+}
+
 // ── Page ──────────────────────────────────────────────────────────────
 export default function Wrestling() {
   const { calDays, loaded, failed } = useCalendarDays(SEASON_DAYS)
   const details = useHubTable('wrestling', { key: 'key' })
-  const packing = useHubTable('wrestling_packing', { identity: ['kid', 'item'] })
+  const packing = useHubTable('wrestling_packing', { identity: ['kid', 'item', 'event'] })
   const tournaments = useMemo(() => collectTournaments(calDays), [calDays])
   const [selKey, setSelKey] = useState(null)
   const [editing, setEditing] = useState(false)
-  const [listKid, setListKid] = useState(null)
+  const [listName, setListName] = useState(null)
   const detailRef = useRef(null)
 
   const t = tournaments.find(x => x.key === selKey) || tournaments[0] || null
   const d = findDetails(details.rows, t)
+  const lastTrip = t ? lastFamilyTrip(packing.rows, t.key, details.rows) : null
 
   // Details saved under an older key (date + title) stay under that key
   const save = fields => details.upsert({ key: d?.key || t.key, date: t.date, title: t.summary, ...fields })
   const addStarter = kid => packing.addMany(PACKING_STARTER.map(item => ({ kid, item })))
+  // Family items ({ item, section }) onto this trip's list, skipping repeats
+  function addFamily(list) {
+    const have = new Set(familyRowsFor(packing.rows, t.key).map(r => r.item.toLowerCase()))
+    const fresh = []
+    for (const s of list) {
+      const k = s.item.toLowerCase()
+      if (have.has(k)) continue
+      have.add(k)
+      fresh.push({ kid: FAMILY, event: t.key, section: sectionOf(s), item: s.item })
+    }
+    if (fresh.length) packing.addMany(fresh)
+  }
+  // Check marks are saved in list order, dropping anything no longer on it
+  function toggle(list, item) {
+    const items = listRows(packing.rows, list, t.key).map(r => r.item)
+    const was = packedFor(d, list)
+    const next = was.includes(item) ? was.filter(i => i !== item) : [...was, item]
+    save({ [`packed${list}`]: items.filter(i => next.includes(i)).join('|') })
+  }
 
   // On a phone the details sit above the list — bring them back into view
   function select(key) {
@@ -347,13 +558,22 @@ export default function Wrestling() {
           <TournamentDetail
             t={t}
             d={d}
-            packingRows={packing.rows}
             saveError={details.saveError || packing.saveError}
             onSave={save}
             onEdit={() => setEditing(true)}
-            onEditList={setListKid}
-            onAddStarter={addStarter}
-          />
+          >
+            <Packing
+              t={t}
+              d={d}
+              kids={kidsFor(t, d)}
+              rows={packing.rows}
+              lastTrip={lastTrip}
+              onToggle={toggle}
+              onEditList={setListName}
+              onAddStarter={addStarter}
+              onAddFamily={addFamily}
+            />
+          </TournamentDetail>
         ) : (
           <Panel className="wr-detail">
             <EmptyState icon="backpack">
@@ -364,7 +584,10 @@ export default function Wrestling() {
       </div>
 
       {editing && t && <DetailsForm t={t} d={d} onSave={save} onClose={() => setEditing(false)} />}
-      {listKid && <PackingEditor kid={listKid} packing={packing} onClose={() => setListKid(null)} />}
+      {listName === FAMILY && t && (
+        <FamilyEditor t={t} packing={packing} lastTrip={lastTrip} onAddMany={addFamily} onClose={() => setListName(null)} />
+      )}
+      {listName && listName !== FAMILY && <PackingEditor kid={listName} packing={packing} onClose={() => setListName(null)} />}
     </div>
   )
 }
