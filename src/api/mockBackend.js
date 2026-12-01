@@ -10,6 +10,7 @@
 
 import { dateParts } from '../utils/calendar'
 import { PACKING_STARTER, KIDS } from '../utils/wrestling'
+import { tripSet } from '../utils/packing'
 import { ADVENTURE_STARTERS } from '../utils/adventures'
 
 function daysFromToday(offset) {
@@ -267,9 +268,15 @@ const hubStores = {
     { id: 2, key: calId(satTournament), date: daysFromToday(SAT), title: satTournament.summary,
       kids: KIDS.join(','), weighIn: '07:30', depart: '', drive: '35', driver: 'Dad', snacks: 'Mom',
       notes: 'Stadium seats are in the garage', packedTori: 'Singlet|Headgear', packedNova: '' },
+    { id: 3, key: 'ev-past-wrestling-tournament', date: daysFromToday(-14), title: 'Wrestling Tournament',
+      kids: 'Tori', packedTori: '', packedNova: '', packedFamily: '' },
   ],
-  wrestling_packing: KIDS.flatMap(kid => PACKING_STARTER.map(item => ({ kid, item })))
-    .map((r, i) => ({ id: i + 2, ...r })),
+  // The kids' gear lists, plus a past trip's family list for "Copy last trip"
+  wrestling_packing: [
+    ...KIDS.flatMap(kid => PACKING_STARTER.map(item => ({ kid, item }))),
+    ...tripSet('D').slice(0, 12).map(s => ({ kid: 'Family', event: 'ev-past-wrestling-tournament', section: s.section, item: s.item })),
+    { kid: 'Family', event: 'ev-past-wrestling-tournament', section: 'Food', item: 'Bear bars' },
+  ].map((r, i) => ({ id: i + 2, ...r })),
   adventures: ADVENTURE_STARTERS.slice(0, 9).map((a, i) => ({
     id: i + 2, been: i === 1 ? 'Yes' : '', notes: '', addedBy: i === 3 ? 'Nova' : '',
     drive: ['30', '20', '45', '', '50', '25', '15', '40', '35'][i], ...a,
