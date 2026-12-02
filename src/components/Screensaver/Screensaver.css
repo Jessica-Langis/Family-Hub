@@ -1,0 +1,128 @@
+/* ── Screensaver: the family scene, full screen ── */
+.saver {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #0f1117;
+  cursor: pointer;
+  overflow: hidden;
+  animation: saver-in 1.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+@keyframes saver-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .saver { animation: none; } }
+
+.saver > .scene-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* A soft shade behind the text, top-left, so it reads over any sky */
+.saver-scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(5, 10, 25, 0.55), rgba(5, 10, 25, 0) 60%);
+  pointer-events: none;
+}
+
+.saver-text {
+  position: absolute;
+  top: clamp(16px, 5vmin, 56px);
+  left: clamp(16px, 5vmin, 64px);
+  max-width: min(46rem, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35em;
+  color: #fff;
+  text-shadow: 0 1px 14px rgba(5, 10, 25, 0.5);
+  transition: transform 2s ease;
+  pointer-events: none;
+}
+.saver-date {
+  font-size: var(--fs-md);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.92;
+}
+.saver-clock {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: calc(var(--fs-2xl) * 2.6);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+}
+
+.saver-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5em; margin-top: 0.5em; }
+.saver-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6em;
+  font-size: var(--fs-md);
+  padding: 0.4em 0.9em;
+  border-radius: 999px;
+  background: rgba(8, 14, 32, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  text-shadow: none;
+  overflow-wrap: break-word;
+}
+.saver-chip i { width: 0.6em; height: 0.6em; border-radius: 50%; background: #FFD27A; box-shadow: 0 0 10px #FFB84D; flex-shrink: 0; }
+.saver-chip.is-night i { background: #E9E6D6; box-shadow: 0 0 8px #C9D4FF; }
+.saver-chip.is-mood i { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+
+.saver-cards {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5em;
+  margin-top: 1em;
+}
+.saver-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+  padding: 0.55em 1em;
+  border-radius: 14px;
+  background: rgba(8, 14, 32, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  text-shadow: none;
+  max-width: 100%;
+}
+.saver-label {
+  font-size: var(--fs-xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #c3cad8;
+}
+.saver-value {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  overflow-wrap: break-word;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4em;
+}
+.saver-card.is-note .saver-value { font-size: var(--fs-md); font-weight: 500; }
+
+.saver-hint {
+  position: absolute;
+  right: clamp(16px, 4vmin, 48px);
+  bottom: clamp(12px, 3vmin, 32px);
+  font-size: var(--fs-xs);
+  color: rgba(255, 255, 255, 0.7);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* Portrait tablets: the house sits lower, so the text gets the top half */
+@media (orientation: portrait) {
+  .saver-clock { font-size: calc(var(--fs-2xl) * 2.2); }
+}

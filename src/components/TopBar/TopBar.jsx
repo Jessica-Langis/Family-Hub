@@ -1,6 +1,8 @@
 import { useClock }   from '../../hooks/useClock'
 import { useWeather, shortCondition } from '../../hooks/useWeather'
 import WeatherIcon    from '../WeatherIcon/WeatherIcon'
+import SceneCanvas    from '../SceneCanvas/SceneCanvas'
+import useFamilyScene, { moodLine } from '../../scene/useFamilyScene'
 import './TopBar.css'
 
 // compact: trims the weather strip to just today's condition and lays it
@@ -8,16 +10,23 @@ import './TopBar.css'
 // forecast is more detail than a walk-by wall screen needs (its 7-day
 // strip has per-day weather) and the height is better spent on events.
 // The 5-day view is still useful elsewhere, so it's opt-in per page.
+//
+// Behind it all is the family scene (src/scene): the house in today's
+// season, sky and weather, with what the family's been up to lately
+// around it. Title, clock and forecast each sit on a dark backing so they
+// read over any sky.
 export default function TopBar({ tab, compact = false }) {
   const { clock, date }      = useClock()
   const { days, loading }    = useWeather()
+  const { mood, moments }    = useFamilyScene()
   // At a Glance (compact) shows today only; otherwise up to 5 days, and
   // TopBar.css hides the later ones as the screen narrows — CSS, so it
   // follows a resize or rotation, which a width check here wouldn't
   const visibleDays = days.slice(0, compact ? 1 : 5)
 
   return (
-    <div className={`topbar${compact ? ' compact' : ''}`}>
+    <div className={`topbar${compact ? ' compact' : ''}`} title={moodLine(mood) || undefined}>
+      <SceneCanvas variant="strip" mood={mood} moments={moments} condition={days[0]?.condition} />
       <div className="topbar-title" style={tab?.color ? { color: tab.color } : {}}>
         {tab?.icon && <img className="topbar-title-icon" src={tab.icon} alt="" />}
         <span>{tab?.label}</span>

@@ -57,6 +57,21 @@
   --nav-h: clamp(60px, 52px + 1.2vmin + 0.3vw, 84px);
 }
 
+/* ── The season, in the accent color ──
+   useSceneTheme marks <html> with data-season (from the month) and
+   data-sky ("evening" from golden hour on). Only the accent changes —
+   backgrounds, surfaces and text stay put, so tiles read exactly the same
+   from across the room at any hour. Every accent is light enough for the
+   dark background. Evening accents are the warm, firelit versions. */
+:root[data-season="winter"]                   { --accent: #e8877f; } /* cranberry */
+:root[data-season="winter"][data-sky="evening"] { --accent: #e9a157; } /* firelight */
+:root[data-season="spring"]                   { --accent: #ee9ab5; } /* cherry blossom */
+:root[data-season="spring"][data-sky="evening"] { --accent: #edb07e; } /* sunset over the orchard */
+:root[data-season="summer"]                   { --accent: #6cc3cc; } /* lake teal */
+:root[data-season="summer"][data-sky="evening"] { --accent: #f0a46a; } /* sunset apricot */
+:root[data-season="fall"]                     { --accent: #e89a5c; } /* burnt orange */
+:root[data-season="fall"][data-sky="evening"]   { --accent: #e8834f; } /* ember */
+
 /* ── Fit-to-tile scaling ──
    Pages never scroll — every tile gets a fixed share of the screen, and
    useAutoFit (src/hooks/useAutoFit.js) sets --fit on each tile (.fit-scope)
