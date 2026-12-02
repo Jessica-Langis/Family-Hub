@@ -3,12 +3,12 @@ import { buildScene, paintScene, readWeather } from '../../scene/paint'
 import { getSky, isSaverOpen, onSaverChange, preview } from '../../scene/sky'
 
 // ── The family scene on a canvas ──────────────────────────────────────
-// Fills its parent. Animates at about 20 frames a second, stops while the
-// tab is hidden (and, for the top bar, while the screensaver covers it).
-// The top bar holds a still frame (repainted once a minute) when the
-// device asks for reduced motion; the screensaver always moves, since a
-// kiosk's settings often turn animation off and a still screensaver
-// defeats its purpose.
+// Fills its parent. Animates at about 20 frames a second on every page,
+// always, even when the device asks for reduced motion (a kiosk's settings
+// often turn animation off, and the scene is the point). It only rests
+// when nobody can see it: the tab is hidden, or, for the top bar, the
+// screensaver is covering it. Time comes from the page clock, so it picks
+// up exactly where it would have been.
 //   variant   'strip' (top bar) or 'full' (screensaver)
 //   mood, moments   from useFamilyScene
 //   condition, high today's forecast words ("Light Rain") and high (°F)
@@ -24,7 +24,6 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
 
   useEffect(() => {
     const canvas = ref.current
-    const reduce = variant !== 'full' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let scene = null, ctx = null, raf = 0, last = 0, alive = true
 
     const build = () => {
@@ -38,13 +37,13 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
     const paused = () => document.hidden || (variant === 'strip' && isSaverOpen())
     const paint = now => {
       if (!scene || !ctx) return
-      paintScene(ctx, scene, { ...state.current, sky: getSky(), reduce }, now)
+      paintScene(ctx, scene, { ...state.current, sky: getSky() }, now)
     }
     const frame = now => {
       raf = 0
       if (!alive || paused()) return
       if (now - last >= FRAME_MS) { last = now; paint(now) }
-      if (!reduce) raf = requestAnimationFrame(frame)
+      raf = requestAnimationFrame(frame)
     }
     const kick = () => { if (alive && !raf && !paused()) raf = requestAnimationFrame(frame) }
     repaint.current = () => { paint(performance.now()); kick() }
@@ -54,19 +53,15 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
     const onVis = () => kick()
     document.addEventListener('visibilitychange', onVis)
     const offSaver = onSaverChange(kick)
-    // A still frame still follows the sky through the day
-    const still = reduce ? setInterval(() => paint(performance.now()), 60000) : 0
 
     return () => {
       alive = false
       if (raf) cancelAnimationFrame(raf)
       ro.disconnect(); document.removeEventListener('visibilitychange', onVis); offSaver()
-      if (still) clearInterval(still)
     }
   }, [variant])
 
-  // New data (a finished chore, tonight's dinner) shows on the next frame;
-  // with reduced motion there is no next frame, so paint one now
+  // New data (a finished chore, tonight's dinner) shows right away
   useEffect(() => { repaint.current() }, [mood, moments, condition, high])
 
   return <canvas ref={ref} className={`scene-canvas ${className}`} aria-hidden="true" />

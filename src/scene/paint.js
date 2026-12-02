@@ -173,6 +173,7 @@ export function paintScene(g, s, st, time) {
     g.fillStyle = '#FFFFFF'
     for (const [x, y, r, ph] of s.stars) { g.globalAlpha = a * (0.55 + 0.45 * Math.sin(t / 900 + ph)); g.fillRect(x, y, r, r) }
     g.globalAlpha = 1
+    if (a > 0.3) shootingStar(g, s, t, a)
   }
   // Sun or moon
   if (sun.e > -0.06) {
@@ -230,6 +231,8 @@ export function paintScene(g, s, st, time) {
       g.fill()
     }
   }
+  // Geese going over in a V now and then, by day
+  if (sun.e > 0.02 && !wx.thunder && (wx.fog || 0) < 0.5) drawGeese(g, D, s, t)
 
   // Near hill with pines, then the lawn
   const nearC = mix(p.near, mix(snowGround ? [180, 192, 210] : hillTint, NIGHT, dim), 0.35)
@@ -266,8 +269,14 @@ export function paintScene(g, s, st, time) {
 
   // Fence
   drawFence(g, D, X(-212), X(-74), gy - 1 * u, u, snowGround)
+  // The squirrel, by day: on the fence it's behind everything in the yard;
+  // going up the tree it's in front of the trunk
+  const sq = glow < 0.5 && squirrelAt(t)
+  const drawSq = () => squirrel(g, D, X(sq.x), gy + sq.y * u, u * 1.1, sq, t)
+  if (sq && sq.pose !== 'climb') drawSq()
   // Yard tree
   drawTree(g, D, s, X(-112), gy, u, season, snowGround, t, wx.wind || 0)
+  if (sq && sq.pose === 'climb') drawSq()
   // The house
   drawHouse(g, D, s, { u, X, gy, glow, snowGround, season, moments, show, t, nf, frost: wx.frost })
 
@@ -350,6 +359,48 @@ export function paintScene(g, s, st, time) {
       g.beginPath(); g.ellipse(0, 0, 2.6 * Math.max(0.8, u), 1.4 * Math.max(0.8, u), 0, 0, 6.283); g.fill(); g.restore()
     }
   }
+}
+
+// A V of geese crosses the sky every minute and a half or so, high or low,
+// one way then the other, wings beating out of step
+const GEESE_EVERY = 83000, GEESE_CROSS = 30000
+function drawGeese(g, D, s, t) {
+  const k = t + 41000, m = k % GEESE_EVERY
+  if (m > GEESE_CROSS) return
+  const n = Math.floor(k / GEESE_EVERY), r = mulberry(n * 7 + 5), dir = n % 2 ? -1 : 1
+  const { W, hz, u } = s
+  const sz = Math.max(2.6, u * 3.2), f = m / GEESE_CROSS, run = W + 60 * sz
+  const lead = dir > 0 ? -30 * sz + f * run : W + 30 * sz - f * run
+  const y0 = hz * (0.14 + r() * 0.32) + Math.sin(f * 5) * sz
+  const count = 5 + (n % 3)
+  g.strokeStyle = D([48, 50, 58]); g.fillStyle = D([48, 50, 58]); g.lineWidth = Math.max(1, sz * 0.32); g.lineCap = 'round'
+  for (let i = 0; i < count; i++) {
+    const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1
+    const x = lead - dir * rank * sz * 2.8 + Math.sin(t / 1100 + i) * sz * 0.3
+    const y = y0 + side * rank * sz * 1.4 + Math.sin(t / 900 + i * 2) * sz * 0.25
+    const tip = Math.sin(t / 170 + i * 0.9) * sz * 0.8
+    g.beginPath(); g.moveTo(x - sz, y - tip); g.quadraticCurveTo(x - sz * 0.45, y - sz * 0.35, x, y)
+    g.quadraticCurveTo(x + sz * 0.45, y - sz * 0.35, x + sz, y - tip); g.stroke()
+    g.beginPath(); g.ellipse(x + dir * sz * 0.15, y + sz * 0.05, sz * 0.4, sz * 0.18, 0, 0, 6.283); g.fill()
+  }
+  g.lineCap = 'butt'
+}
+
+// On a clear night, a shooting star every forty seconds or so
+const STAR_EVERY = 37000, STAR_MS = 1100
+function shootingStar(g, s, t, a) {
+  const k = t + 9000, m = k % STAR_EVERY
+  if (m > STAR_MS) return
+  const r = mulberry(Math.floor(k / STAR_EVERY) + 17), { W, H, hz } = s
+  const dir = r() > 0.5 ? 1 : -1, L = Math.min(W, H * 4) * 0.16
+  const x0 = W * (0.12 + r() * 0.76), y0 = hz * (0.06 + r() * 0.3), f = m / STAR_MS
+  const hx = x0 + dir * L * f, hy = y0 + L * 0.4 * f
+  const tx = hx - dir * L * 0.45, ty = hy - L * 0.18
+  const fade = a * Math.sin(Math.PI * f)
+  const gr = g.createLinearGradient(tx, ty, hx, hy)
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${0.95 * fade})`)
+  g.strokeStyle = gr; g.lineWidth = Math.max(1, H * (s.full ? 0.0025 : 0.012)); g.lineCap = 'round'
+  g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke(); g.lineCap = 'butt'
 }
 
 // ── The neighborhood ────────────────────────────────────────────────────
@@ -994,8 +1045,8 @@ function drawTruck(g, D, x, y, u, o) {
 }
 
 // ── The pets ────────────────────────────────────────────────────────────
-// Two dogs play in the front yard all day (and all night on the
-// screensaver) and, in the top bar, sleep by the porch after dark. The cat finds a lounging spot for the season — the
+// Two dogs play in the front yard, day and night, in the top bar and on
+// the screensaver alike. The cat finds a lounging spot for the season — the
 // fence in spring, the warm truck hood in summer, the porch steps in fall —
 // and on winter days and every night it's up in the lit attic window. Now
 // and then it gets up for a stretch and a turn before settling again.
@@ -1018,11 +1069,8 @@ function romp(ms) {
   ]
 }
 function drawPets(g, D, o) {
-  const { u, X, gy, fy, glow, season, snowGround, t, truckY, full } = o
-  if (glow >= 0.55 && !full) {
-    dog(g, D, X(-42), gy + 2 * u, u, { ...DOGS[0], dir: 1, sleep: true, t })
-    dog(g, D, X(-58), gy + 3 * u, u, { ...DOGS[1], dir: -1, sleep: true, t: t + 1500 })
-  } else {
+  const { u, X, gy, fy, glow, season, snowGround, t, truckY } = o
+  {
     // Both run the same romp, a beat apart; the lags trade places every so
     // often, so the chaser becomes the chased
     const T = t / ROMP_MS * 6.2832
@@ -1054,17 +1102,6 @@ function dog(g, D, x, y, u, o) {
   shadow(g, x, y, 9 * s, 1.5 * s)
   g.save(); g.translate(x, y); g.scale(o.dir, 1)
   g.lineCap = 'round'
-  if (o.sleep) {
-    // Curled up, breathing slowly, tail wrapped round
-    const br = 1 + 0.04 * Math.sin(o.t / 900)
-    g.fillStyle = D(o.coat); g.beginPath(); g.ellipse(0, -3.6 * s, 8.5 * s * br, 3.8 * s * br, 0, 0, 6.283); g.fill()
-    g.strokeStyle = D(o.coat); g.lineWidth = 1.8 * s; g.beginPath(); g.moveTo(-7.5 * s, -2.5 * s); g.quadraticCurveTo(-9 * s, 1 * s, -3 * s, 0.4 * s); g.stroke()
-    g.fillStyle = D(o.coat); g.beginPath(); g.arc(7.4 * s, -2.8 * s, 3.1 * s, 0, 6.283); g.fill()
-    g.fillStyle = D(o.chest); g.beginPath(); g.ellipse(9.8 * s, -2 * s, 2 * s, 1.4 * s, 0, 0, 6.283); g.fill()
-    g.fillStyle = D(o.ear); g.beginPath(); g.ellipse(6.2 * s, -3.2 * s, 1.3 * s, 2.4 * s, 0.5, 0, 6.283); g.fill()
-    g.strokeStyle = D([40, 30, 28]); g.lineWidth = 0.5 * s; g.beginPath(); g.arc(8.4 * s, -3.6 * s, 0.7 * s, 0.2, 2.9); g.stroke()
-    g.restore(); return
-  }
   const bob = Math.abs(Math.sin(o.phase)) * 1.6 * s, by = -8 * s - bob
   // Legs, in a gallop
   const leg = (lx, sw) => { g.beginPath(); g.moveTo(lx, by + 2 * s); g.lineTo(lx + Math.sin(sw) * 3.4 * s, -0.6 * s); g.stroke() }
@@ -1087,6 +1124,63 @@ function dog(g, D, x, y, u, o) {
   // Floppy ear, flapping as it runs
   g.fillStyle = D(o.ear); g.save(); g.translate(hx - 1.2 * s, hy - 1.6 * s); g.rotate(0.5 + Math.sin(o.phase) * 0.35)
   g.beginPath(); g.ellipse(0, 1.8 * s, 1.3 * s, 2.6 * s, 0, 0, 6.283); g.fill(); g.restore()
+  g.lineCap = 'butt'; g.restore()
+}
+
+// About once a minute by day a squirrel comes along the fence tops, stops
+// to sit up and flick its tail, runs on to the yard tree and goes up the
+// trunk into the branches. Every other trip it comes the other way, down
+// the tree and off along the fence. x is in u from the house; y in u from
+// the ground line.
+const SQ_EVERY = 61000
+const SQ_PATH = [ // [ms, x, y, pose]
+  [0, -214, -12.6, 'run'], [900, -198, -12.6, 'sit'], [3400, -198, -12.6, 'run'],
+  [6000, -112, -12.6, 'climb'], [8000, -112, -58, 'climb'], [8500, -112, -62, 'gone'],
+]
+function squirrelAt(t) {
+  const k = t + 12000, n = Math.floor(k / SQ_EVERY)
+  let m = k % SQ_EVERY
+  const end = SQ_PATH[SQ_PATH.length - 1][0]
+  if (m > end) return null
+  const back = n % 2 === 1
+  if (back) m = end - m
+  let i = 0
+  while (i < SQ_PATH.length - 2 && m >= SQ_PATH[i + 1][0]) i++
+  const [m0, x0, y0, pose] = SQ_PATH[i], [m1, x1, y1] = SQ_PATH[i + 1]
+  const f = clamp01((m - m0) / (m1 - m0))
+  const alpha = 1 - clamp01((m - 7600) / 900)
+  return { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, pose, dir: back ? -1 : 1, up: !back, alpha, step: m / 70 }
+}
+function squirrel(g, D, x, y, s, q, t) {
+  if (q.alpha <= 0) return
+  const coat = [138, 108, 84], belly = [214, 196, 170], tailC = [156, 126, 100]
+  g.save(); g.globalAlpha = q.alpha; g.translate(x, y); g.lineCap = 'round'
+  if (q.pose === 'climb') {
+    // Head up the trunk (or down it, coming back), hugging the bark
+    g.rotate(q.up ? -Math.PI / 2 : Math.PI / 2); g.translate(0, -3 * s)
+  } else g.scale(q.dir, 1)
+  if (q.pose === 'sit') {
+    // Up on its haunches, tail curled up behind and flicking
+    const flick = Math.max(0, Math.sin(t / 140)) * 1.4 * s
+    g.strokeStyle = D(tailC); g.lineWidth = 2.6 * s
+    g.beginPath(); g.moveTo(-1.6 * s, -1 * s); g.quadraticCurveTo(-6 * s, -3 * s, -3.6 * s, -8.5 * s - flick); g.stroke()
+    g.fillStyle = D(coat); g.beginPath(); g.ellipse(0, -3.4 * s, 1.9 * s, 3 * s, 0.15, 0, 6.283); g.fill()
+    g.fillStyle = D(belly); g.beginPath(); g.ellipse(0.8 * s, -3 * s, 0.9 * s, 2 * s, 0.15, 0, 6.283); g.fill()
+    g.fillStyle = D(coat); g.beginPath(); g.arc(0.9 * s, -7 * s, 1.4 * s, 0, 6.283); g.fill()
+    poly(g, [[0.2 * s, -8 * s], [0.5 * s, -9.6 * s], [1.2 * s, -8.2 * s]]); g.fill()
+    g.fillStyle = D([30, 24, 22]); g.beginPath(); g.arc(1.5 * s, -7.3 * s, 0.35 * s, 0, 6.283); g.fill()
+  } else {
+    // Bounding: body bobs, tail streams out behind
+    const bob = Math.abs(Math.sin(q.step)) * 1.1 * s
+    g.strokeStyle = D(tailC); g.lineWidth = 2.6 * s
+    g.beginPath(); g.moveTo(-2.6 * s, -2.4 * s - bob); g.quadraticCurveTo(-6.5 * s, -2.5 * s - bob, -7 * s, -6 * s - bob + Math.sin(q.step * 0.5) * 1.2 * s); g.stroke()
+    g.strokeStyle = D(coat); g.lineWidth = 0.8 * s
+    for (const [lx, ph] of [[1.8, 0], [-1.8, 1.6]]) { g.beginPath(); g.moveTo(lx * s, -2 * s - bob); g.lineTo(lx * s + Math.sin(q.step + ph) * 1.2 * s, 0); g.stroke() }
+    g.fillStyle = D(coat); g.beginPath(); g.ellipse(0, -2.6 * s - bob, 3.2 * s, 1.6 * s, -0.1, 0, 6.283); g.fill()
+    g.beginPath(); g.arc(3.2 * s, -3.6 * s - bob, 1.3 * s, 0, 6.283); g.fill()
+    poly(g, [[2.6 * s, -4.4 * s - bob], [2.8 * s, -6 * s - bob], [3.5 * s, -4.6 * s - bob]]); g.fill()
+    g.fillStyle = D([30, 24, 22]); g.beginPath(); g.arc(3.8 * s, -3.9 * s - bob, 0.32 * s, 0, 6.283); g.fill()
+  }
   g.lineCap = 'butt'; g.restore()
 }
 
