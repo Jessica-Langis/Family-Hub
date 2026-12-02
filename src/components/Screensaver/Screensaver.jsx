@@ -87,6 +87,9 @@ function SaverContent({ shift, onClose }) {
   const today = days[0]
   const lately = moodLine(mood, sky.season)
   const cls = next ? classifyEvent(evSummary(next)) : null
+  // Today's forecast as a line under the clock; the scene shows the rest
+  // (its clouds, rain, snow and wind follow the same forecast)
+  const forecast = today ? `${today.condition}${today.high != null ? `, high ${today.high}°` : ''}${today.low != null ? `, low ${today.low}°` : ''}` : ''
   const offsets = [[0, 0], [14, 8], [28, 0], [14, -8], [0, 10], [22, 14]]
   const [dx, dy] = offsets[shift]
 
@@ -94,22 +97,17 @@ function SaverContent({ shift, onClose }) {
     // Closes on click (not pointerdown) so the whole tap lands here and
     // nothing underneath gets pressed
     <div className="saver" role="button" tabIndex={-1} aria-label="Tap to return to the dashboard" onClick={onClose}>
-      <SceneCanvas variant="full" mood={mood} moments={moments} condition={today?.condition} />
+      <SceneCanvas variant="full" mood={mood} moments={moments} condition={today?.condition} high={today?.high} />
       <div className="saver-scrim" />
       <div className="saver-text" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
         <div className="saver-date">{date}</div>
         <div className="saver-clock">{clock}</div>
         <div className="saver-chips">
+          {forecast && <span className="saver-chip is-weather"><i /> {forecast}</span>}
           <span className={`saver-chip${sun.night ? ' is-night' : ''}`}><i /> {sun.text}</span>
           {lately && <span className="saver-chip is-mood"><i /> {lately}</span>}
         </div>
         <div className="saver-cards">
-          {today && (
-            <div className="saver-card">
-              <span className="saver-label">Today</span>
-              <span className="saver-value">{today.temp} · {today.condition}</span>
-            </div>
-          )}
           {next && (
             <div className="saver-card">
               <span className="saver-label">Next up · {whenLabel(next)}</span>

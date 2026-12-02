@@ -9,15 +9,15 @@ import { getSky, isSaverOpen, onSaverChange, preview } from '../../scene/sky'
 // asks for reduced motion.
 //   variant   'strip' (top bar) or 'full' (screensaver)
 //   mood, moments   from useFamilyScene
-//   condition       today's forecast words ("Light Rain")
+//   condition, high today's forecast words ("Light Rain") and high (°F)
 const FRAME_MS = 48
-const PREVIEW_WEATHER = { snow: 'Snow', rain: 'Rain', cloudy: 'Cloudy', clear: 'Sunny', fog: 'Fog', partly: 'Partly Cloudy' }
+const PREVIEW_WEATHER = { snow: 'Snow', rain: 'Rain', cloudy: 'Cloudy', clear: 'Sunny', fog: 'Fog', partly: 'Partly Cloudy', windy: 'Sunny and Windy', storm: 'Thunderstorms', freezing: 'Sunny' }
 
-export default function SceneCanvas({ variant = 'strip', mood, moments, condition, className = '' }) {
+export default function SceneCanvas({ variant = 'strip', mood, moments, condition, high, className = '' }) {
   const ref = useRef(null)
   const state = useRef({})
   const forced = PREVIEW_WEATHER[preview('weather')]
-  state.current = { mood, moments, weather: readWeather(forced || condition) }
+  state.current = { mood, moments, weather: readWeather(forced || condition, preview('weather') === 'freezing' ? 20 : high) }
   const repaint = useRef(() => {})
 
   useEffect(() => {
@@ -65,7 +65,7 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
 
   // New data (a finished chore, tonight's dinner) shows on the next frame;
   // with reduced motion there is no next frame, so paint one now
-  useEffect(() => { repaint.current() }, [mood, moments, condition])
+  useEffect(() => { repaint.current() }, [mood, moments, condition, high])
 
   return <canvas ref={ref} className={`scene-canvas ${className}`} aria-hidden="true" />
 }

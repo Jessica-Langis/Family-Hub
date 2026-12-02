@@ -195,25 +195,20 @@
 }
 
 /* Below 640px (phone): hide all but today */
+/* Phone: the phone shows its own clock, and today's forecast is in the
+   scene (clouds, rain, snow, wind, frost), so the bar is just the title
+   over the picture — tall enough to see the house to its right */
 @media (max-width: 640px) {
-  .weather-day:nth-child(n+3) { display: none; }
-  .weather-day { min-width: 52px; padding: 5px 6px; }
-  .weather-block { gap: 6px; }
+  .clock-block, .weather-block { display: none; }
   .topbar {
-    padding: 6px 10px;
-    grid-template-columns: auto 1fr auto;
-    gap: 6px;
+    padding: 8px 10px;
+    grid-template-columns: 1fr;
+    align-items: start;
+    min-height: clamp(84px, 13vh, 120px);
   }
-  /* Shares one row with the clock + weather, so one step down */
   .topbar-title { font-size: var(--fs-lg); }
 }
 
-/* Very narrow (small phones, slim side-by-side windows): the title gets
-   its own row so it isn't squeezed into a sliver beside the clock */
-@media (max-width: 420px) {
-  .topbar { grid-template-columns: 1fr auto; row-gap: 2px; }
-  .topbar-title { grid-column: 1 / -1; }
-}
 
 /* Short and wide enough for all five days */
 @media (max-height: 760px) and (min-width: 1200px) {
@@ -222,4 +217,15 @@
 /* Short and narrow: three days */
 @media (max-height: 760px) and (max-width: 1050px) and (min-width: 641px) {
   .weather-day:nth-child(4) { display: none; }
+}
+
+/* The forecast in words, for screen readers (the phone bar shows it only
+   as weather in the scene) */
+.topbar-forecast-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
