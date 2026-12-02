@@ -1,230 +1,36 @@
+/* ── Top bar: just the scene ──
+   No text sits on it any more, so it's a fixed, fluid height rather than
+   sized by its content: a little taller on big wall screens, never so tall
+   it crowds the tiles on a short tablet. */
 .topbar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 20px;
+  position: relative;
+  flex-shrink: 0;
+  height: clamp(76px, 10vh + 8px, 136px);
   min-width: 0;
   overflow: hidden;
-  flex-shrink: 0;
-  /* The scene canvas paints behind the content (z-index -1 inside this
-     stacking context) */
-  position: relative;
-  isolation: isolate;
-  /* Text over the scene: lighter "muted" so it reads on the dark backings */
-  --muted: #c3cad8;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
 }
 .topbar > .scene-canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: -1;
   display: block;
 }
 
-/* Dark, slightly blurred backings so the title, clock and forecast read
-   over a bright noon sky as well as a night one */
-.topbar-title,
-.clock-block,
-.weather-day {
-  background: rgba(10, 14, 26, 0.55);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-.topbar-title {
-  justify-self: start;
-  border-radius: 10px;
-  padding: 0.15em 0.6em;
-  min-width: 0;
-}
-.clock-block {
-  border-radius: 12px;
-  padding: 2px 16px 4px;
-}
-
-.topbar-title {
-  display: flex;
-  align-items: center;
-  gap: 0.4em;
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: var(--fs-xl);
-  font-weight: 600;
-  color: var(--accent);
-  letter-spacing: 0.04em;
-}
-
-.topbar-title-icon {
-  width: 1.3em;
-  height: 1.3em;
-  flex-shrink: 0;
-}
-
-.clock-block { text-align: center; }
-
-.clock {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(1.6rem, 0.8rem + 3.2vmin + 0.5vw, 3.6rem);
-  color: var(--text);
-  letter-spacing: 0.05em;
-}
-
-.clock-date {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  margin-top: 2px;
-}
-
-/* Forecast boxes are all the same width (the widest day's) and the same
-   height — 1fr columns on a shrink-to-fit grid — so a two-line condition
-   like "Mostly Sunny" doesn't make its box taller than the others. */
-.weather-block {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 12px;
-  justify-self: end;
-}
-
-.weather-loading {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-.weather-day {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  border-radius: 8px;
-  padding: 8px 12px;
-  min-width: 70px;
-}
-
-.weather-day .day-name {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-}
-
-.weather-day .weather-icon {
-  width: calc(var(--fs-xl) * 1.2);
-  height: calc(var(--fs-xl) * 1.2);
-  margin: 2px 0;
-}
-
-.weather-day .temp {
-  font-size: var(--fs-lg);
-  font-weight: 500;
-  color: var(--accent2);
-  margin: 4px 0 2px;
-  white-space: nowrap;
-}
-
-.weather-day .condition {
-  font-size: var(--fs-xs);
-  color: var(--muted);
-  /* Long forecasts ("Chance Rain Showers") wrap instead of widening
-     every box to match */
-  max-width: 7em;
-  line-height: 1.25;
-}
-
-/* ── Compact (At a Glance) — one shorter row: today's weather sits
-   sideways (icon beside temp + condition, no day label — it's the only
-   day shown) so the bar's height goes to the events below. ── */
-.topbar.compact { padding: 6px 20px; }
-.topbar.compact .clock { font-size: clamp(1.5rem, 0.6rem + 2.6vmin + 0.4vw, 3rem); line-height: 1.1; }
-.topbar.compact .clock-date { margin-top: 0; }
-.topbar.compact .weather-day {
-  flex-direction: row;
-  gap: 8px;
-  padding: 6px 12px;
-  text-align: left;
-}
-.topbar.compact .day-name { display: none; }
-.topbar.compact .weather-day .weather-icon { margin: 0; }
-.topbar.compact .weather-day .temp { margin: 0; }
-
-/* ── Short screens (laptop windows, 1024×600 tablets) — every pixel of
-   height the bar takes comes out of the tiles below. The 5-day forecast
-   drops its condition text (tap-and-hold / hover shows it) and puts the
-   icon beside the temperature, so the bar is one short row. ── */
-@media (max-height: 760px) and (min-width: 641px) {
-  .topbar { padding-top: 6px; padding-bottom: 6px; }
-  .topbar .clock { font-size: clamp(1.5rem, 0.6rem + 2.6vmin + 0.4vw, 3rem); line-height: 1.1; }
-  .topbar .clock-date { margin-top: 0; }
-  .weather-day {
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-areas: "name name" "icon text";
-    align-items: center;
-    column-gap: 6px;
-    padding: 4px 10px;
-  }
-  .weather-day .day-name { grid-area: name; }
-  .weather-day .weather-icon { grid-area: icon; margin: 0; width: var(--fs-xl); height: var(--fs-xl); }
-  .weather-day .weather-text { grid-area: text; }
-  .weather-day .temp { margin: 0; font-size: var(--fs-md); }
-  .weather-day .condition { display: none; }
-  /* Fewer days when the screen is narrow too, so the boxes never get
-     cut off at the right edge */
-  .weather-day:nth-child(n+5) { display: none; }
-  /* At a Glance's single day keeps its condition — it has the room */
-  .topbar.compact .weather-day { display: flex; }
-  .topbar.compact .weather-day .condition { display: block; }
-}
-
-/* ── Responsive: progressively hide weather days as viewport narrows ── */
-
-/* Below 900px: hide the 5th day */
-@media (max-width: 900px) {
-  .weather-day:nth-child(5) { display: none; }
-}
-
-/* Below 760px: also hide 4th day (clock/text sizes are fluid — tokens.css) */
-@media (max-width: 760px) {
-  .weather-day:nth-child(4) { display: none; }
-  .weather-day { min-width: 60px; padding: 6px 8px; }
-  .weather-block { gap: 8px; }
-  .topbar { padding: 8px 14px; }
-}
-
-/* Below 640px (phone): hide all but today */
-/* Phone: the phone shows its own clock, and today's forecast is in the
-   scene (clouds, rain, snow, wind, frost), so the bar is just the title
-   over the picture — tall enough to see the house to its right */
+/* Phones: a touch taller so the house and yard have room */
 @media (max-width: 640px) {
-  .clock-block, .weather-block { display: none; }
-  .topbar {
-    padding: 8px 10px;
-    grid-template-columns: 1fr;
-    align-items: start;
-    min-height: clamp(84px, 13vh, 120px);
-  }
-  .topbar-title { font-size: var(--fs-lg); }
+  .topbar { height: clamp(84px, 12vh, 120px); }
 }
 
-
-/* Short and wide enough for all five days */
-@media (max-height: 760px) and (min-width: 1200px) {
-  .weather-day:nth-child(5) { display: grid; }
-}
-/* Short and narrow: three days */
-@media (max-height: 760px) and (max-width: 1050px) and (min-width: 641px) {
-  .weather-day:nth-child(4) { display: none; }
-}
-
-/* The forecast in words, for screen readers (the phone bar shows it only
-   as weather in the scene) */
-.topbar-forecast-sr {
+/* For screen readers only: the tab's name and today's forecast */
+.topbar-sr {
   position: absolute;
   width: 1px;
   height: 1px;
+  margin: 0;
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;

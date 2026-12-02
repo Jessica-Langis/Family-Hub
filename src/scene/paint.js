@@ -3,8 +3,11 @@
 // Everything is drawn in code on a <canvas>; nothing here is an image.
 //
 // buildScene(W, H, variant) lays the scene out once per size:
-//   'strip' — the top bar, a short wide band with the house left of center
+//   'strip' — the top bar, a short wide band: the house in the middle and,
+//             on wider screens, the neighborhood out to Vale Elementary
 //   'full'  — the screensaver, the whole screen with the house right of center
+// Both have the street along the front: sidewalk, curb, a two-lane road
+// with a double yellow line, power poles, and the odd car going by.
 // paintScene(g, scene, state, time) draws one frame. state carries the sky
 // (sky.js), the forecast, what the family's been up to (mood) and today's
 // calendar moments; time drives the gentle motion.
@@ -47,18 +50,20 @@ function fillRidge(g, pts, bottom) {
 export function buildScene(W, H, variant) {
   const full = variant === 'full'
   const portrait = full && H > W
-  const hh = full ? Math.min(H * 0.32, W * (portrait ? 0.26 : 0.22)) : H * 0.7
+  const hh = full ? Math.min(H * 0.3, W * (portrait ? 0.26 : 0.21)) : H * 0.58
   const u = hh / 118
-  const gy = full ? H * 0.8 : H * 0.9
-  const hz = gy - (full ? H * 0.09 : H * 0.16)
-  // On a phone the strip has only the title (top left), so the yard sits to its right
-  const hx = full ? W * (portrait ? 0.56 : 0.62) : W <= 640 ? Math.max(215 * u, W - 185 * u) : Math.max(W * 0.3, 215 * u)
+  const gy = full ? H * 0.77 : H * 0.74      // where the houses stand
+  const curb = full ? H * 0.9 : H * 0.855    // front of the yards / back of the sidewalk
+  const road = full ? H * 0.92 : H * 0.885   // where the road starts
+  const hz = gy - (full ? H * 0.09 : H * 0.14)
+  // The top bar has no text on it, so the house sits in the middle
+  const hx = full ? W * (portrait ? 0.56 : 0.62) : W <= 640 ? W * 0.5 : W * 0.56
   const peakTop = full ? H * 0.34 : H * 0.04
   const range = hz - peakTop
   const span = full ? W : Math.min(W, H * 9)
   const s = {
-    // front: the curb line, where the mailbox and bins stand
-    W, H, full, u, gy, hz, hx, front: gy + Math.min((H - gy) * 0.45, 22 * u),
+    // front: the front of the yard, where the mailbox and bins stand
+    W, H, full, u, gy, hz, hx, curb, road, front: gy + Math.min((curb - gy) * 0.55, 22 * u),
     far: ridgeLine(11, W, hz, range * (full ? 1 : 1.15), Math.max(3, span / 300), true, span),
     mid: ridgeLine(29, W, hz + 2, range * 0.5, 5, true, span),
     near: ridgeLine(47, W, hz + 3, Math.max(4, range * 0.1), 8, false, span),
@@ -88,6 +93,7 @@ export function buildScene(W, H, variant) {
   s.flakes = []; for (let k = 0; k < Math.min(260, area / 2600); k++) s.flakes.push([rp() * W, rp() * H, 0.7 + rp() * 1.8, 0.02 + rp() * 0.03, rp() * 6.28])
   s.drops = []; for (let k = 0; k < Math.min(240, area / 2400); k++) s.drops.push([rp() * W, rp() * H, 6 + rp() * 8, 0.35 + rp() * 0.25])
   s.drift = []; for (let k = 0; k < (full ? 26 : 14); k++) s.drift.push([rp() * W, rp() * H, 0.4 + rp() * 0.8, rp() * 6.28, Math.floor(rp() * 5)])
+  buildNeighborhood(s)
   s.season = null // seasonal tree is built on first paint
   return s
 }
@@ -202,6 +208,12 @@ export function paintScene(g, s, st, time) {
   hz2.addColorStop(0, rgb(p.bot, 0)); hz2.addColorStop(1, rgb(p.bot, 0.35)); g.fillStyle = hz2; g.fillRect(0, 0, W, hz)
   const hillTint = { winter: [206, 214, 228], spring: [118, 150, 92], summer: [196, 168, 108], fall: [176, 132, 80] }[season]
   fillRidge(g, s.mid, hz + 4); g.fillStyle = rgb(mix(p.mid, mix(hillTint, NIGHT, dim), snowGround ? 0.55 : 0.45)); g.fill()
+  // Sagebrush and scattered pines on the foothills above town
+  const brush = mix(mix(snowGround ? [176, 184, 196] : { winter: [118, 112, 92], spring: [92, 120, 72], summer: [128, 118, 80], fall: [126, 104, 70] }[season], NIGHT, dim), p.mid, 0.3)
+  g.fillStyle = rgb(brush)
+  for (const [x, y, r] of s.sage) { g.beginPath(); g.ellipse(x, y, r * 1.6, r, 0, 0, 6.283); g.fill() }
+  g.fillStyle = rgb(mix(mix([40, 62, 50], NIGHT, dim), p.mid, 0.25))
+  for (const [x, y, h] of s.hillPines) { g.beginPath(); g.moveTo(x, y - h); g.lineTo(x + h * 0.3, y); g.lineTo(x - h * 0.3, y); g.closePath(); g.fill() }
 
   // Clouds
   const nClouds = Math.round(wx.cover * s.clouds.length)
@@ -233,14 +245,21 @@ export function paintScene(g, s, st, time) {
     for (let k = 0; k < W / 6; k++) { g.fillStyle = D(TREE.fall[Math.floor(rl() * 5)], 0.75); const x = rl() * W, y = hz + 4 + rl() * (H - hz); g.beginPath(); g.ellipse(x, y, 1.6 * Math.max(0.7, u), 0.9 * Math.max(0.7, u), 0, 0, 6.283); g.fill() }
   }
 
+  drawStreet(g, D, s, snowGround)
+
   // Background pines beside the house
   for (const [dx, hgt] of [[-150, 84], [-86, 70], [150, 78], [178, 96]]) drawPine(g, D, X(dx), gy - 2 * u, hgt * u, snowGround)
 
-  // Driveway and path
+  // The neighbors, and the school down the way
+  const busTime = moments.bus || schoolBusTime(sky.date)
+  for (const lot of s.lots) drawLot(g, D, s, lot, { snowGround, season, glow, t, moments, wind: wx.wind || 0, bus: busTime })
+
+  // Driveway and front walk, out to the sidewalk
+  const cb = s.curb
   g.fillStyle = D(snowGround ? [214, 220, 230] : [150, 146, 140])
-  g.beginPath(); g.moveTo(X(66), gy); g.lineTo(X(116), gy); g.lineTo(X(150), H); g.lineTo(X(56), H); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(X(66), gy); g.lineTo(X(116), gy); g.lineTo(X(126), s.road); g.lineTo(X(60), s.road); g.closePath(); g.fill()
   g.fillStyle = D(snowGround ? [206, 212, 224] : [176, 166, 150])
-  g.beginPath(); g.moveTo(X(-8), gy); g.lineTo(X(8), gy); g.lineTo(X(15), H); g.lineTo(X(-15), H); g.closePath(); g.fill()
+  g.beginPath(); g.moveTo(X(-8), gy); g.lineTo(X(8), gy); g.lineTo(X(10), cb); g.lineTo(X(-10), cb); g.closePath(); g.fill()
 
   // Fence
   drawFence(g, D, X(-212), X(-74), gy - 1 * u, u, snowGround)
@@ -269,7 +288,7 @@ export function paintScene(g, s, st, time) {
   if (show.has('cook') && !snowGround) grill(g, D, X(160), gy + 2 * u, u, glow, t)
 
   // Truck in the driveway (loaded up on a tournament morning)
-  const truckY = gy + Math.min((H - gy) * 0.3, 12 * u)
+  const truckY = gy + Math.min((s.curb - gy) * 0.3, 12 * u)
   drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer', glow, t, snowGround })
   if (show.has('play') && !snowGround) ball(g, D, X(104), fy + 6 * u, 3.4 * u)
 
@@ -282,6 +301,9 @@ export function paintScene(g, s, st, time) {
   if (glow < 0.55) drawFamily(g, D, { u, X, gy, fy, season, snowGround, show, t, alpha: 1 - clamp01((glow - 0.3) / 0.25) })
   // The dogs and the cat
   drawPets(g, D, { u, X, gy, fy, glow, season, snowGround, t, truckY })
+  // Power poles along the sidewalk, and the traffic
+  drawPoles(g, D, s, snowGround)
+  drawTraffic(g, D, s, t, glow, reduce)
 
   // Weather in front of everything
   if (wx.fog) { g.fillStyle = D([214, 220, 228], 0.32 * wx.fog); g.fillRect(0, 0, W, H) }
@@ -325,6 +347,288 @@ export function paintScene(g, s, st, time) {
       g.save(); g.translate(x, y); g.rotate(t / 700 + ph)
       g.beginPath(); g.ellipse(0, 0, 2.6 * Math.max(0.8, u), 1.4 * Math.max(0.8, u), 0, 0, 6.283); g.fill(); g.restore()
     }
+  }
+}
+
+// ── The neighborhood ────────────────────────────────────────────────────
+// Lots go out from the family's yard in both directions until they run
+// off the screen: the neighbors (a Tudor with half-timbering, a sage-green
+// bungalow with red porch rails, a tan flat-roofed place with a window AC
+// unit, a red-roofed house), big shade trees, tall spruces and arborvitae
+// hedges — and down the way to the left, Vale Elementary. Widths in u.
+const LOTS = { hedge: 48, tudor: 134, bigtree: 70, bungalow: 106, spruce: 44, redroof: 114, flat: 122, school: 430 }
+const LEFT_SEQ = ['spruce', 'bungalow', 'bigtree', 'flat', 'hedge', 'school', 'bigtree', 'redroof', 'spruce', 'tudor', 'bigtree', 'bungalow']
+const RIGHT_SEQ = ['hedge', 'tudor', 'bigtree', 'redroof', 'spruce', 'bungalow', 'bigtree', 'flat', 'hedge', 'tudor', 'spruce', 'redroof']
+const CAR_COLORS = [[176, 52, 48], [70, 110, 150], [232, 232, 226], [60, 64, 72], [130, 140, 120], [190, 150, 90]]
+
+function buildNeighborhood(s) {
+  const { W, u, hx, hz } = s
+  s.lots = []
+  let x = hx - 230 * u
+  for (let i = 0; x > -20 * u; i++) { const k = LEFT_SEQ[i % LEFT_SEQ.length], w = LOTS[k] * u; s.lots.push({ k, x: x - w / 2, i }); x -= w }
+  x = hx + 200 * u
+  for (let i = 0; x < W + 20 * u; i++) { const k = RIGHT_SEQ[i % RIGHT_SEQ.length], w = LOTS[k] * u; s.lots.push({ k, x: x + w / 2, i: i + 40 }); x += w }
+  for (const lot of s.lots) {
+    const r = mulberry(lot.i * 13 + 7)
+    lot.blobs = []
+    if (lot.k === 'bigtree') for (let k = 0; k < 70; k++) {
+      const a = r() * 6.283, d = Math.sqrt(r())
+      lot.blobs.push([Math.cos(a) * d * 32 * u, -74 * u + Math.sin(a) * d * 26 * u, (4 + r() * 4.5) * u, Math.floor(r() * 5)])
+    }
+    lot.lit = [r() < 0.6, r() < 0.5, r() < 0.4]
+    lot.lights = r() < 0.6
+  }
+  // Power poles every so often along the sidewalk, never right in front of the door
+  s.poles = []
+  const step = 300 * u
+  for (let px = hx - 150 * u - Math.ceil((hx + 200 * u) / step) * step; px < W + step; px += step) if (Math.abs(px - hx) > 40 * u) s.poles.push(px)
+  // Sagebrush and pines on the foothills
+  const rs = mulberry(23)
+  s.sage = []; s.hillPines = []
+  for (let k = 0; k < W / 3; k++) {
+    const sx = rs() * W, top = interp(s.mid, sx)
+    if (top > hz - 2) continue
+    const sy = top + 2 + rs() * (hz - top) * 0.9
+    if (rs() < 0.12) s.hillPines.push([sx, sy, (3 + rs() * 4) * Math.max(0.5, u)])
+    else s.sage.push([sx, sy, (0.8 + rs() * 1.2) * Math.max(0.5, u)])
+  }
+  s.cars = [0, 1, 2].map(k => ({ color: CAR_COLORS[(k * 2 + 1) % CAR_COLORS.length], dir: k % 2 ? -1 : 1, speed: 0.045 + k * 0.012, off: k * 911 }))
+}
+
+// The school bus out front on school-day mornings and afternoons
+function schoolBusTime(d) {
+  const day = d.getDay(), m = d.getMonth(), h = d.getHours() + d.getMinutes() / 60
+  return day >= 1 && day <= 5 && m !== 6 && m !== 7 && ((h >= 7.4 && h <= 8.6) || (h >= 14.7 && h <= 15.6))
+}
+
+// Sidewalk, curb, and the road with its double yellow line
+function drawStreet(g, D, s, snow) {
+  const { W, H, curb, road } = s
+  g.fillStyle = D(snow ? [214, 220, 230] : [190, 186, 178]); g.fillRect(0, curb, W, road - curb)
+  const lip = Math.max(1, (road - curb) * 0.18)
+  g.fillStyle = D(snow ? [180, 188, 200] : [150, 146, 140]); g.fillRect(0, road - lip, W, lip)
+  g.fillStyle = D(snow ? [118, 122, 130] : [78, 80, 86]); g.fillRect(0, road, W, H - road)
+  if (snow) { g.fillStyle = D([236, 240, 248], 0.8); g.fillRect(0, road, W, Math.max(1, (H - road) * 0.12)) }
+  const mid = road + (H - road) * 0.5, lw = Math.max(0.8, (H - road) * 0.035)
+  g.fillStyle = D([232, 190, 60]); g.fillRect(0, mid - lw * 1.6, W, lw); g.fillRect(0, mid + lw * 0.6, W, lw)
+}
+
+function drawPoles(g, D, s, snow) {
+  const { u, curb } = s, h = 108 * u, top = curb - h
+  g.strokeStyle = D([40, 40, 44], 0.75); g.lineWidth = Math.max(0.6, 0.5 * u)
+  for (const [dx, dy] of [[-8, 0], [8, 0], [0, 5]]) {
+    g.beginPath()
+    s.poles.forEach((px, i) => {
+      const x = px + dx * u, y = top + dy * u
+      if (i === 0) g.moveTo(x, y)
+      else { const prev = s.poles[i - 1] + dx * u; g.quadraticCurveTo((prev + x) / 2, y + 9 * u, x, y) }
+    })
+    g.stroke()
+  }
+  for (const px of s.poles) {
+    g.fillStyle = D([110, 84, 62]); g.fillRect(px - 1.6 * u, top - 2 * u, 3.2 * u, h + 2 * u)
+    g.fillRect(px - 11 * u, top - 1 * u, 22 * u, 2.2 * u)
+    g.fillStyle = D([200, 210, 220]); for (const dx of [-8, 8]) g.fillRect(px + dx * u - 0.7 * u, top - 3 * u, 1.4 * u, 2.2 * u)
+    if (snow) { g.fillStyle = D([248, 250, 255]); g.fillRect(px - 11 * u, top - 2 * u, 22 * u, 1 * u) }
+  }
+}
+
+// Cars going by in both lanes
+function drawTraffic(g, D, s, t, glow, reduce) {
+  if (reduce) return
+  const { W, H, u, road } = s
+  for (const c of s.cars) {
+    const span = W + 400, p = ((t * c.speed + c.off) % span + span) % span - 200
+    const x = c.dir > 0 ? p : W - p
+    const y = road + (H - road) * (c.dir > 0 ? 0.86 : 0.42)
+    car(g, D, x, y, u * 1.15, c.color, c.dir, glow)
+  }
+}
+function car(g, D, x, y, u, col, dir, glow) {
+  g.save(); g.translate(x, y); g.scale(dir, 1)
+  shadow(g, 0, 0.5 * u, 15 * u, 1.4 * u)
+  g.fillStyle = D(col); RR(g, -15 * u, -9 * u, 30 * u, 7 * u, 2.4 * u); g.fill()
+  poly(g, [[-9 * u, -9 * u], [-5 * u, -14.5 * u], [6 * u, -14.5 * u], [10 * u, -9 * u]]); g.fill()
+  g.fillStyle = D(mix([150, 182, 204], [60, 70, 90], glow * 0.6))
+  poly(g, [[-7.4 * u, -9.4 * u], [-4.4 * u, -13.6 * u], [0, -13.6 * u], [0, -9.4 * u]]); g.fill()
+  poly(g, [[1 * u, -9.4 * u], [1 * u, -13.6 * u], [5.6 * u, -13.6 * u], [8.4 * u, -9.4 * u]]); g.fill()
+  for (const wx of [-9, 9]) { g.fillStyle = D([26, 26, 30]); g.beginPath(); g.arc(wx * u, -2 * u, 2.8 * u, 0, 6.283); g.fill() }
+  if (glow > 0.2) {
+    lightGlow(g, 17 * u, -6 * u, 14 * u, '255,236,180', 0.5 * glow)
+    g.fillStyle = `rgba(255,70,60,${0.6 * glow})`; g.fillRect(-15.4 * u, -8 * u, 1.4 * u, 2 * u)
+  }
+  g.fillStyle = `rgba(255,240,190,${0.5 + 0.5 * glow})`; g.fillRect(13.8 * u, -8 * u, 1.4 * u, 2 * u)
+  g.restore()
+}
+
+// A roof with snow on its upper edges in winter
+function roof(g, D, pts, col, u, snow) {
+  if (snow) { g.fillStyle = D([248, 250, 255]); poly(g, pts); g.fill() }
+  g.fillStyle = D(col); poly(g, snow ? pts.map(([x, y]) => [x, y + 2.6 * u]) : pts); g.fill()
+}
+function holidayLights(g, pts, u, glow, t, seed) {
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / (6 * u)))
+    for (let i = 0; i < n; i++) {
+      const f = i / n, x = x0 + (x1 - x0) * f, y = y0 + (y1 - y0) * f + 1.2 * u, c = LIGHTS[(i + k + seed) % 4]
+      const a = (0.5 + 0.5 * glow) * (0.7 + 0.3 * Math.sin(t / 450 + i * 1.7 + seed))
+      lightGlow(g, x, y, 3.5 * u, c, a * glow)
+      g.fillStyle = `rgba(${c},${0.6 + 0.4 * a})`; g.beginPath(); g.arc(x, y, 0.8 * u, 0, 6.283); g.fill()
+    }
+  }
+}
+// A neighbor's window: glass by day, some lit in the evening
+function nWindow(g, D, x, y, w, h, u, glow, lit) {
+  g.fillStyle = D([240, 236, 226]); g.fillRect(x - 1 * u, y - 1 * u, w + 2 * u, h + 2 * u)
+  const on = lit && glow > 0.3
+  g.fillStyle = on ? `rgba(255,208,124,${0.4 + 0.6 * glow})` : D([118, 146, 170])
+  g.fillRect(x, y, w, h)
+  if (on) lightGlow(g, x + w / 2, y + h / 2, w * 1.3, '255,200,115', 0.22 * glow)
+  g.fillStyle = D([240, 236, 226]); g.fillRect(x + w / 2 - 0.5 * u, y, 1 * u, h)
+}
+
+function drawLot(g, D, s, lot, o) {
+  const { u, gy } = s, P = v => lot.x + v * u, Q = v => gy + v * u
+  const { snowGround: snow, glow, t, moments, season } = o
+  const lit = lot.lit, xmas = moments.december && lot.lights
+  if (lot.k === 'spruce') { drawPine(g, D, P(0), Q(0), 96 * u, snow); return }
+  if (lot.k === 'hedge') {
+    for (const dx of [-17, -6, 5, 16]) {
+      g.fillStyle = D([40, 80, 54]); g.beginPath(); g.ellipse(P(dx), Q(-18), 5.6 * u, 19 * u, 0, 0, 6.283); g.fill()
+      if (snow) { g.fillStyle = D([246, 248, 252]); g.beginPath(); g.ellipse(P(dx), Q(-34), 3.4 * u, 3 * u, 0, 0, 6.283); g.fill() }
+    }
+    return
+  }
+  if (lot.k === 'bigtree') {
+    g.strokeStyle = D([88, 64, 46]); g.lineCap = 'round'; g.lineWidth = 6 * u
+    g.beginPath(); g.moveTo(P(0), Q(0)); g.lineTo(P(0), Q(-56)); g.stroke()
+    g.lineWidth = 2.4 * u
+    for (const [ax, ay] of [[-22, -84], [20, -88], [-30, -66], [28, -70], [2, -98]]) { g.beginPath(); g.moveTo(P(0), Q(-50)); g.quadraticCurveTo(P(ax * 0.3), Q(ay * 0.75), P(ax), Q(ay)); g.stroke() }
+    g.lineCap = 'butt'
+    if (season === 'winter') {
+      if (snow) { g.fillStyle = D([246, 248, 252]); for (const [ax, ay] of [[-22, -84], [20, -88], [2, -98]]) { g.beginPath(); g.ellipse(P(ax), Q(ay), 3 * u, 1.2 * u, 0, 0, 6.283); g.fill() } }
+      return
+    }
+    const sway = Math.sin(t / (1800 - o.wind * 1300)) * (0.6 + o.wind * 2.4) * u
+    for (const [bx, by, br, ci] of lot.blobs) { g.fillStyle = D(TREE[season][ci], 0.93); g.beginPath(); g.arc(lot.x + bx + sway, gy + by, br, 0, 6.283); g.fill() }
+    return
+  }
+  if (lot.k === 'tudor') {
+    g.fillStyle = D([234, 224, 198]); g.fillRect(P(-55), Q(-46), 110 * u, 46 * u)
+    roof(g, D, [[P(-62), Q(-44)], [P(62), Q(-44)], [P(46), Q(-74)], [P(-46), Q(-74)]], [72, 68, 80], u, snow)
+    // Front gable, cream with brown half-timbering
+    g.fillStyle = D([236, 226, 200]); poly(g, [[P(6), Q(-44)], [P(36), Q(-94)], [P(66), Q(-44)]]); g.fill(); g.fillRect(P(10), Q(-46), 52 * u, 46 * u)
+    g.strokeStyle = D([110, 76, 50]); g.lineWidth = 1.6 * u
+    g.beginPath(); g.moveTo(P(10), Q(-52)); g.lineTo(P(62), Q(-52)); g.moveTo(P(36), Q(-92)); g.lineTo(P(36), Q(-52))
+    g.moveTo(P(22), Q(-52)); g.lineTo(P(30), Q(-80)); g.moveTo(P(50), Q(-52)); g.lineTo(P(42), Q(-80))
+    g.moveTo(P(10), Q(-46)); g.lineTo(P(10), Q(0)); g.moveTo(P(62), Q(-46)); g.lineTo(P(62), Q(0)); g.stroke()
+    g.strokeStyle = D(snow ? [246, 248, 252] : [64, 60, 70]); g.lineWidth = 3 * u
+    g.beginPath(); g.moveTo(P(4), Q(-42)); g.lineTo(P(36), Q(-96)); g.lineTo(P(68), Q(-42)); g.stroke()
+    nWindow(g, D, P(-46), Q(-34), 14 * u, 14 * u, u, glow, lit[0]); nWindow(g, D, P(-24), Q(-34), 14 * u, 14 * u, u, glow, lit[1])
+    nWindow(g, D, P(30), Q(-74), 12 * u, 12 * u, u, glow, lit[2]); nWindow(g, D, P(42), Q(-34), 14 * u, 14 * u, u, glow, lit[0])
+    g.fillStyle = D([96, 62, 44]); g.fillRect(P(18), Q(-26), 12 * u, 26 * u)
+    if (xmas) holidayLights(g, [[P(-62), Q(-44)], [P(6), Q(-44)], [P(36), Q(-94)], [P(66), Q(-44)]], u, glow, t, lot.i)
+    return
+  }
+  if (lot.k === 'redroof') {
+    g.fillStyle = D([236, 232, 222]); g.fillRect(P(-50), Q(-40), 100 * u, 40 * u)
+    const pts = [[P(-56), Q(-38)], [P(0), Q(-70)], [P(56), Q(-38)]]
+    roof(g, D, pts, [170, 60, 50], u, snow)
+    nWindow(g, D, P(-40), Q(-30), 16 * u, 14 * u, u, glow, lit[0]); nWindow(g, D, P(24), Q(-30), 16 * u, 14 * u, u, glow, lit[1])
+    nWindow(g, D, P(-6), Q(-58), 12 * u, 9 * u, u, glow, lit[2])
+    g.fillStyle = D([60, 92, 76]); g.fillRect(P(-6), Q(-26), 12 * u, 26 * u)
+    if (xmas) holidayLights(g, pts, u, glow, t, lot.i)
+    return
+  }
+  if (lot.k === 'bungalow') {
+    g.fillStyle = D([146, 166, 118]); g.fillRect(P(-46), Q(-34), 92 * u, 34 * u)
+    roof(g, D, [[P(-52), Q(-32)], [P(0), Q(-56)], [P(52), Q(-32)]], [92, 92, 98], u, snow)
+    nWindow(g, D, P(-32), Q(-24), 14 * u, 12 * u, u, glow, lit[0]); nWindow(g, D, P(18), Q(-24), 14 * u, 12 * u, u, glow, lit[1])
+    g.fillStyle = D([110, 74, 52]); g.fillRect(P(-5), Q(-24), 10 * u, 24 * u)
+    // Front porch with red posts and railing
+    g.fillStyle = D(snow ? [244, 246, 250] : [104, 104, 110]); g.fillRect(P(-42), Q(-28), 84 * u, 3.4 * u)
+    g.fillStyle = D([198, 66, 56])
+    for (const dx of [-40, -14, 14, 40]) g.fillRect(P(dx) - 1.1 * u, Q(-25), 2.2 * u, 25 * u)
+    g.fillRect(P(-40), Q(-10), 80 * u, 1.6 * u)
+    for (let dx = -38; dx <= 38; dx += 4) if (Math.abs(dx) > 6) g.fillRect(P(dx) - 0.4 * u, Q(-10), 0.8 * u, 10 * u)
+    if (xmas) holidayLights(g, [[P(-42), Q(-28)], [P(42), Q(-28)]], u, glow, t, lot.i)
+    return
+  }
+  if (lot.k === 'flat') {
+    g.fillStyle = D([206, 176, 130]); g.fillRect(P(-54), Q(-40), 108 * u, 40 * u)
+    g.fillStyle = D(snow ? [246, 248, 252] : [184, 154, 110]); g.fillRect(P(-55), Q(-42), 110 * u, 3.4 * u)
+    for (const [dx, i] of [[-46, 0], [-28, 1], [26, 2], [40, 0]]) nWindow(g, D, P(dx), Q(-30), 11 * u, 12 * u, u, glow, lit[i])
+    g.fillStyle = D([214, 214, 210]); g.fillRect(P(-28), Q(-22), 11 * u, 4.4 * u)
+    g.fillStyle = D([176, 166, 146]); g.fillRect(P(-8), Q(-31), 22 * u, 3 * u)
+    g.fillStyle = D([246, 244, 238]); g.fillRect(P(-2), Q(-27), 10 * u, 27 * u)
+    return
+  }
+  if (lot.k === 'school') drawSchool(g, D, s, P, Q, o)
+}
+
+// Vale Elementary: long, low and beige under brown roofs, with a parking
+// lot, flagpole, playground, a stop sign and a school-zone sign
+function drawSchool(g, D, s, P, Q, o) {
+  const { u, curb } = s, { snowGround: snow, glow, t, wind } = o
+  // Parking lot and parked cars
+  g.fillStyle = D(snow ? [206, 212, 222] : [128, 128, 132]); g.fillRect(P(-200), Q(1), 400 * u, curb - Q(1))
+  g.fillStyle = D([236, 236, 230], 0.8); for (let dx = -190; dx <= 190; dx += 18) g.fillRect(P(dx), Q(2), 0.8 * u, Math.max(1, (curb - Q(2)) * 0.5))
+  car(g, D, P(-150), Q(12), u * 0.85, CAR_COLORS[2], 1, 0)
+  car(g, D, P(-112), Q(12), u * 0.85, CAR_COLORS[1], 1, 0)
+  car(g, D, P(120), Q(12), u * 0.85, CAR_COLORS[4], -1, 0)
+  const wall = [224, 212, 184], brown = [122, 94, 72]
+  // Wings and the gym
+  g.fillStyle = D(wall); g.fillRect(P(-170), Q(-24), 130 * u, 24 * u); g.fillRect(P(70), Q(-22), 100 * u, 22 * u)
+  roof(g, D, [[P(-176), Q(-22)], [P(-34), Q(-22)], [P(-44), Q(-34)], [P(-166), Q(-34)]], brown, u, snow)
+  roof(g, D, [[P(64), Q(-20)], [P(176), Q(-20)], [P(166), Q(-30)], [P(74), Q(-30)]], brown, u, snow)
+  g.fillStyle = D(mix(wall, [0, 0, 0], 0.04)); g.fillRect(P(-40), Q(-38), 110 * u, 38 * u)
+  roof(g, D, [[P(-46), Q(-36)], [P(76), Q(-36)], [P(60), Q(-50)], [P(-30), Q(-50)]], brown, u, snow)
+  // Window rows (one room still lit after dark)
+  for (let dx = -164; dx < -46; dx += 14) nWindow(g, D, P(dx), Q(-17), 9 * u, 8 * u, u, glow, dx === -122)
+  for (let dx = 76; dx < 166; dx += 14) nWindow(g, D, P(dx), Q(-16), 9 * u, 8 * u, u, glow, false)
+  g.fillStyle = D([118, 146, 170]); g.fillRect(P(-34), Q(-32), 98 * u, 4 * u)
+  // Entrance canopy and doors
+  g.fillStyle = D([96, 72, 56]); g.fillRect(P(-6), Q(-22), 42 * u, 3 * u)
+  g.fillStyle = D([150, 176, 196]); g.fillRect(P(4), Q(-19), 22 * u, 19 * u)
+  g.fillStyle = D([96, 72, 56]); g.fillRect(P(14.6), Q(-19), 0.8 * u, 19 * u)
+  // Flagpole
+  g.fillStyle = D([190, 192, 196]); g.fillRect(P(-190) - 0.8 * u, Q(-78), 1.6 * u, 78 * u)
+  for (let k = 0; k < 6; k++) {
+    const yy = Q(-77) + k * 1.8 * u, wv = Math.sin(t / (500 - wind * 250) + k * 0.5) * (1 + wind) * u
+    g.fillStyle = D(k % 2 ? [250, 250, 250] : [196, 44, 50])
+    poly(g, [[P(-189), yy], [P(-171), yy + wv], [P(-171), yy + wv + 1.8 * u], [P(-189), yy + 1.8 * u]]); g.fill()
+  }
+  g.fillStyle = D([40, 60, 130]); g.fillRect(P(-189), Q(-77), 7 * u, 5.4 * u)
+  // Playground: a little tower with a slide, and swings
+  const px = P(186)
+  g.fillStyle = D([60, 120, 170]); g.fillRect(px - 8 * u, Q(-16), 1.6 * u, 16 * u); g.fillRect(px + 2 * u, Q(-16), 1.6 * u, 16 * u)
+  g.fillStyle = D([230, 90, 60]); poly(g, [[px - 10 * u, Q(-16)], [px - 2.4 * u, Q(-26)], [px + 5.6 * u, Q(-16)]]); g.fill()
+  g.fillStyle = D([60, 120, 170]); g.fillRect(px - 9 * u, Q(-10), 13 * u, 1.6 * u)
+  g.strokeStyle = D([240, 190, 50]); g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(px + 3 * u, Q(-9)); g.lineTo(px + 14 * u, Q(0)); g.stroke()
+  g.strokeStyle = D([90, 90, 96]); g.lineWidth = 1 * u
+  g.beginPath(); g.moveTo(P(150), Q(0)); g.lineTo(P(155), Q(-18)); g.lineTo(P(160), Q(0)); g.moveTo(P(158), Q(0)); g.lineTo(P(163), Q(-18)); g.lineTo(P(168), Q(0)); g.moveTo(P(155), Q(-18)); g.lineTo(P(163), Q(-18)); g.stroke()
+  // Stop sign and school-zone sign at the curb
+  const sy = curb
+  g.fillStyle = D([150, 150, 154]); g.fillRect(P(-206) - 0.5 * u, sy - 20 * u, 1 * u, 20 * u); g.fillRect(P(206) - 0.5 * u, sy - 20 * u, 1 * u, 20 * u)
+  g.fillStyle = D([200, 40, 40]); g.beginPath()
+  for (let k = 0; k < 8; k++) { const a = Math.PI / 8 + k * Math.PI / 4; g.lineTo(P(-206) + Math.cos(a) * 4 * u, sy - 22 * u + Math.sin(a) * 4 * u) }
+  g.closePath(); g.fill()
+  g.fillStyle = D([240, 210, 40]); poly(g, [[P(206), sy - 27 * u], [P(210), sy - 23 * u], [P(210), sy - 18 * u], [P(202), sy - 18 * u], [P(202), sy - 23 * u]]); g.fill()
+  // Parking-lot lamp
+  g.fillStyle = D([80, 80, 86]); g.fillRect(P(-60) - 0.6 * u, Q(-30), 1.2 * u, 30 * u)
+  g.fillStyle = `rgba(255,226,170,${0.3 + 0.7 * glow})`; g.fillRect(P(-62), Q(-31), 4 * u, 1.4 * u)
+  lightGlow(g, P(-60), Q(-26), 34 * u, '255,220,160', 0.35 * glow)
+  // The school bus at the curb on school-day mornings and afternoons
+  if (o.bus) {
+    g.save(); g.translate(P(30), s.road + (s.H - s.road) * 0.42)
+    shadow(g, 0, 0.5 * u, 36 * u, 1.6 * u)
+    g.fillStyle = D([244, 190, 40]); RR(g, -36 * u, -24 * u, 64 * u, 20 * u, 3 * u); g.fill()
+    poly(g, [[28 * u, -14 * u], [36 * u, -13 * u], [36 * u, -4 * u], [28 * u, -4 * u]]); g.fill()
+    g.fillStyle = D([30, 30, 34]); g.fillRect(-36 * u, -11 * u, 72 * u, 1.4 * u)
+    g.fillStyle = D([150, 182, 204]); for (let k = 0; k < 7; k++) g.fillRect(-32 * u + k * 8.4 * u, -21 * u, 6.4 * u, 6 * u)
+    g.fillStyle = D([200, 40, 40]); g.fillRect(-38 * u, -16 * u, 2 * u, 5 * u)
+    for (const wx of [-24, 20]) { g.fillStyle = D([26, 26, 30]); g.beginPath(); g.arc(wx * u, -3 * u, 3.6 * u, 0, 6.283); g.fill() }
+    g.restore()
   }
 }
 

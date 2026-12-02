@@ -65,7 +65,7 @@ export default function App() {
 
   return (
     <>
-      <TopBar tab={tabById(activeTab)} compact={activeTab === 'glance'} />
+      <TopBar tab={tabById(activeTab)} />
       <main className="main-content">
         {Object.keys(PAGES).map(key => {
           if (!visited.has(key)) return null
