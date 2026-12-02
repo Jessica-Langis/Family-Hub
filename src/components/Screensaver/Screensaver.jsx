@@ -5,14 +5,16 @@ import { useClock } from '../../hooks/useClock'
 import { useWeather } from '../../hooks/useWeather'
 import useFamilyScene, { moodLine } from '../../scene/useFamilyScene'
 import { getSky, sunLine, setSaverOpen, preview } from '../../scene/sky'
-import { classifyEvent, evSummary, shortTime, DAY_NAMES, normalizeDate } from '../../utils/calendar'
+import { classifyEvent, evSummary, shortTime, getDayDiff, timeToMinutes } from '../../utils/calendar'
 import './Screensaver.css'
 
 // ── Screensaver for the wall screen ───────────────────────────────────
 // After a few quiet minutes the dashboard fades into the full family
-// scene, with the time, today's weather, what's next and tonight's dinner
-// on top. One tap anywhere brings the dashboard back; that tap is used up
-// by the screensaver, so it never also presses whatever was underneath.
+// scene. It's laid out to read from across the room (about 15 ft from a
+// 15" screen): a big clock top right, today's events in a band across
+// the bottom over the street, and the weather, sun, dinner and reminders
+// top left. One tap anywhere brings the dashboard back; that tap is used
+// up by the screensaver, so it never also presses whatever was underneath.
 //
 // Only on screens wider than a phone (phones lock themselves). Minutes
 // come from VITE_SCREENSAVER_MINUTES (default 5; 0 turns it off).
@@ -24,13 +26,32 @@ const idleMs = () => {
 }
 const enabled = () => preview('saver') === '1' || parseFloat(preview('idle')) > 0 || (MINUTES > 0 && window.innerWidth > 640)
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']
+// More than this and the rest become "+N more": the band is one row, and
+// three keeps each title big enough to read across the room
+const MAX_EVENTS = 3
 
-function whenLabel(ev) {
-  const time = ev.isAllDay ? 'All day' : shortTime(ev.startTime)
-  if (ev.diff === 0) return ev.isAllDay ? 'Today' : `Today · ${time}`
-  if (ev.diff === 1) return `Tomorrow · ${time}`
-  const d = normalizeDate(ev.date)
-  return `${d ? DAY_NAMES[d.getDay()] : ''} · ${time}`
+// One day's events, all-day first, then by start time. Calendar payloads
+// can be bare strings; those count as all-day.
+function dayEvents(data, diff) {
+  const day = (data?.calDays || []).find(d => getDayDiff(d.date) === diff)
+  return (day?.events || [])
+    .map(ev => typeof ev === 'string' ? { summary: ev, isAllDay: true } : ev)
+    .sort((a, b) => (a.isAllDay ? -1 : timeToMinutes(a.startTime)) - (b.isAllDay ? -1 : timeToMinutes(b.startTime)))
+}
+
+// What's left today (an event drops off once it ends, or an hour after it
+// starts when it has no end time). Once today is done, tomorrow's.
+function eventsToShow(data, now) {
+  const mins = now.getHours() * 60 + now.getMinutes()
+  const left = dayEvents(data, 0).filter(ev => {
+    if (ev.isAllDay) return true
+    const end = timeToMinutes(ev.endTime)
+    return (end >= 0 ? end : timeToMinutes(ev.startTime) + 60) > mins
+  })
+  if (left.length) return { label: 'Today', events: left }
+  const tomorrow = dayEvents(data, 1)
+  if (tomorrow.length) return { label: 'Nothing else today · Tomorrow', events: tomorrow }
+  return { label: 'Today', events: [] }
 }
 
 export default function Screensaver() {
@@ -63,8 +84,8 @@ export default function Screensaver() {
   }, [open])
 
   // Let the top bar's scene rest while this one's up; any key closes it.
-  // The text block drifts a little every few minutes so a wall screen
-  // doesn't hold the same bright pixels for hours.
+  // The text drifts a little every few minutes so a wall screen doesn't
+  // hold the same bright pixels for hours.
   useEffect(() => {
     setSaverOpen(open)
     if (!open) return
@@ -81,16 +102,20 @@ export default function Screensaver() {
 function SaverContent({ shift, onClose }) {
   const { clock, date } = useClock()
   const { days } = useWeather()
-  const { mood, moments, dinner, next } = useFamilyScene()
+  const { data, mood, moments, dinner } = useFamilyScene()
   const sky = getSky()
   const sun = sunLine(sky)
   const today = days[0]
   const lately = moodLine(mood, sky.season)
-  const cls = next ? classifyEvent(evSummary(next)) : null
-  // Today's forecast as a line under the clock; the scene shows the rest
-  // (its clouds, rain, snow and wind follow the same forecast)
+  // Today's forecast as a chip; the scene shows the rest (its clouds,
+  // rain, snow and wind follow the same forecast)
   const forecast = today ? `${today.condition}${today.high != null ? `, high ${today.high}°` : ''}${today.low != null ? `, low ${today.low}°` : ''}` : ''
-  const offsets = [[0, 0], [14, 8], [28, 0], [14, -8], [0, 10], [22, 14]]
+  // Re-read every render; the clock re-renders this once a minute, so
+  // finished events drop off on time
+  const { label, events } = eventsToShow(data, new Date())
+  const shown = events.slice(0, MAX_EVENTS)
+  const more = events.length - shown.length
+  const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
   const [dx, dy] = offsets[shift]
 
   return (
@@ -99,23 +124,18 @@ function SaverContent({ shift, onClose }) {
     <div className="saver" role="button" tabIndex={-1} aria-label="Tap to return to the dashboard" onClick={onClose}>
       <SceneCanvas variant="full" mood={mood} moments={moments} condition={today?.condition} high={today?.high} />
       <div className="saver-scrim" />
-      <div className="saver-text" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
-        <div className="saver-date">{date}</div>
-        <div className="saver-clock">{clock}</div>
-        <div className="saver-chips">
-          {forecast && <span className="saver-chip is-weather"><i /> {forecast}</span>}
-          <span className={`saver-chip${sun.night ? ' is-night' : ''}`}><i /> {sun.text}</span>
-          {lately && <span className="saver-chip is-mood"><i /> {lately}</span>}
+      <div className="saver-layer" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
+        <div className="saver-time">
+          <div className="saver-clock">{clock}</div>
+          <div className="saver-date">{date}</div>
         </div>
-        <div className="saver-cards">
-          {next && (
-            <div className="saver-card">
-              <span className="saver-label">Next up · {whenLabel(next)}</span>
-              <span className="saver-value">
-                {cls?.person && <PersonTag name={cls.person} />} {cls?.title || evSummary(next)}
-              </span>
-            </div>
-          )}
+
+        <div className="saver-text">
+          <div className="saver-chips">
+            {forecast && <span className="saver-chip is-weather"><i /> {forecast}</span>}
+            <span className={`saver-chip${sun.night ? ' is-night' : ''}`}><i /> {sun.text}</span>
+            {lately && <span className="saver-chip is-mood"><i /> {lately}</span>}
+          </div>
           {dinner && (
             <div className="saver-card">
               <span className="saver-label">Tonight's dinner</span>
@@ -125,8 +145,33 @@ function SaverContent({ shift, onClose }) {
           {moments.tournament && <div className="saver-card is-note"><span className="saver-value">Tournament day. The truck's packed.</span></div>}
           {moments.garbage && <div className="saver-card is-note"><span className="saver-value">Bins out to the curb.</span></div>}
         </div>
+
+        <div className="saver-events">
+          <div className="saver-events-head">
+            <span className="saver-events-label">{label}</span>
+            <span className="saver-hint">Tap anywhere to go back</span>
+          </div>
+          {shown.length === 0 ? (
+            <div className="saver-events-empty">Nothing on the calendar</div>
+          ) : (
+            <div className="saver-events-row" data-count={shown.length + (more > 0 ? 1 : 0)}>
+              {shown.map((ev, i) => {
+                const cls = classifyEvent(evSummary(ev))
+                return (
+                  <div className="saver-event" key={i}>
+                    <span className="saver-event-time">
+                      {ev.isAllDay ? 'All day' : shortTime(ev.startTime)}
+                      {cls.person && <PersonTag name={cls.person} />}
+                    </span>
+                    <span className="saver-event-title">{cls.title}</span>
+                  </div>
+                )
+              })}
+              {more > 0 && <div className="saver-event is-more">+{more} more</div>}
+            </div>
+          )}
+        </div>
       </div>
-      <div className="saver-hint">Tap anywhere to go back</div>
     </div>
   )
 }

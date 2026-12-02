@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SCRIPTS, apiFetch } from '../api/scripts'
 import { cacheGet, cacheSet } from '../utils/cache'
-import { dateParts, evSummary, classifyEvent, getDayDiff, timeToMinutes } from '../utils/calendar'
+import { dateParts, evSummary, classifyEvent, getDayDiff } from '../utils/calendar'
 import { collectTournaments, tournamentForGlance } from '../utils/wrestling'
 import { preview, seasonOf } from './sky'
 
@@ -159,20 +159,6 @@ export function familyMoments(data, now = new Date()) {
   return m
 }
 
-// What's next on the calendar from now (for the screensaver)
-export function nextEvent(data, now = new Date()) {
-  const mins = now.getHours() * 60 + now.getMinutes()
-  for (const day of data?.calDays || []) {
-    const diff = getDayDiff(day.date)
-    if (diff < 0) continue
-    const evs = (day.events || []).filter(ev => typeof ev === 'object')
-      .filter(ev => diff > 0 || ev.isAllDay || timeToMinutes(ev.startTime) >= mins)
-      .sort((a, b) => (a.isAllDay ? -1 : timeToMinutes(a.startTime)) - (b.isAllDay ? -1 : timeToMinutes(b.startTime)))
-    if (evs.length) return { ...evs[0], date: day.date, diff }
-  }
-  return null
-}
-
 export default function useFamilyScene() {
   const [data, setData] = useState(store)
   const [tick, setTick] = useState(0)
@@ -191,7 +177,6 @@ export default function useFamilyScene() {
       mood: familyMood(data, now),
       moments: familyMoments(data, now),
       dinner: data?.day === dateParts(now) ? data.dinner : '',
-      next: nextEvent(data, now),
     }
     // Recompute when the data, the day or the hour changes
     // eslint-disable-next-line react-hooks/exhaustive-deps

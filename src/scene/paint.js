@@ -7,7 +7,9 @@
 //             on wider screens, the neighborhood out to Vale Elementary
 //   'full'  — the screensaver, the whole screen with the house right of center
 // Both have the street along the front: sidewalk, curb, a two-lane road
-// with a double yellow line, power poles, and the odd car going by.
+// with a double yellow line, power poles, and the odd car going by. On the
+// screensaver the street is deeper: past the lanes there's the near curb,
+// a sidewalk and a strip of lawn, where today's events sit over it.
 // paintScene(g, scene, state, time) draws one frame. state carries the sky
 // (sky.js), the forecast, what the family's been up to (mood) and today's
 // calendar moments; time drives the gentle motion.
@@ -50,20 +52,21 @@ function fillRidge(g, pts, bottom) {
 export function buildScene(W, H, variant) {
   const full = variant === 'full'
   const portrait = full && H > W
-  const hh = full ? Math.min(H * 0.3, W * (portrait ? 0.26 : 0.21)) : H * 0.58
+  const hh = full ? Math.min(H * 0.27, W * (portrait ? 0.24 : 0.19)) : H * 0.58
   const u = hh / 118
-  const gy = full ? H * 0.77 : H * 0.74      // where the houses stand
-  const curb = full ? H * 0.9 : H * 0.855    // front of the yards / back of the sidewalk
-  const road = full ? H * 0.92 : H * 0.885   // where the road starts
+  const gy = full ? H * 0.52 : H * 0.74      // where the houses stand
+  const curb = full ? H * 0.63 : H * 0.855   // front of the yards / back of the sidewalk
+  const road = full ? H * 0.65 : H * 0.885   // where the road starts
+  const lanes = full ? H * 0.76 : H           // where the two lanes end
   const hz = gy - (full ? H * 0.09 : H * 0.14)
   // The top bar has no text on it, so the house sits in the middle
   const hx = full ? W * (portrait ? 0.56 : 0.62) : W <= 640 ? W * 0.5 : W * 0.56
-  const peakTop = full ? H * 0.34 : H * 0.04
+  const peakTop = full ? hz - H * 0.3 : H * 0.04
   const range = hz - peakTop
   const span = full ? W : Math.min(W, H * 9)
   const s = {
     // front: the front of the yard, where the mailbox and bins stand
-    W, H, full, u, gy, hz, hx, curb, road, front: gy + Math.min((curb - gy) * 0.55, 22 * u),
+    W, H, full, u, gy, hz, hx, curb, road, lanes, front: gy + Math.min((curb - gy) * 0.55, 22 * u),
     far: ridgeLine(11, W, hz, range * (full ? 1 : 1.15), Math.max(3, span / 300), true, span),
     mid: ridgeLine(29, W, hz + 2, range * 0.5, 5, true, span),
     near: ridgeLine(47, W, hz + 3, Math.max(4, range * 0.1), 8, false, span),
@@ -401,16 +404,24 @@ function schoolBusTime(d) {
   return day >= 1 && day <= 5 && m !== 6 && m !== 7 && ((h >= 7.4 && h <= 8.6) || (h >= 14.7 && h <= 15.6))
 }
 
-// Sidewalk, curb, and the road with its double yellow line
+// Sidewalk, curb, and the road with its double yellow line. When the lanes
+// end above the bottom (the screensaver), the near curb and sidewalk follow
+// and the lawn shows below them.
 function drawStreet(g, D, s, snow) {
-  const { W, H, curb, road } = s
-  g.fillStyle = D(snow ? [214, 220, 230] : [190, 186, 178]); g.fillRect(0, curb, W, road - curb)
+  const { W, curb, road, lanes } = s
+  const walk = D(snow ? [214, 220, 230] : [190, 186, 178]), edge = D(snow ? [180, 188, 200] : [150, 146, 140])
+  g.fillStyle = walk; g.fillRect(0, curb, W, road - curb)
   const lip = Math.max(1, (road - curb) * 0.18)
-  g.fillStyle = D(snow ? [180, 188, 200] : [150, 146, 140]); g.fillRect(0, road - lip, W, lip)
-  g.fillStyle = D(snow ? [118, 122, 130] : [78, 80, 86]); g.fillRect(0, road, W, H - road)
-  if (snow) { g.fillStyle = D([236, 240, 248], 0.8); g.fillRect(0, road, W, Math.max(1, (H - road) * 0.12)) }
-  const mid = road + (H - road) * 0.5, lw = Math.max(0.8, (H - road) * 0.035)
+  g.fillStyle = edge; g.fillRect(0, road - lip, W, lip)
+  g.fillStyle = D(snow ? [118, 122, 130] : [78, 80, 86]); g.fillRect(0, road, W, lanes - road)
+  if (snow) { g.fillStyle = D([236, 240, 248], 0.8); g.fillRect(0, road, W, Math.max(1, (lanes - road) * 0.12)) }
+  const mid = road + (lanes - road) * 0.5, lw = Math.max(0.8, (lanes - road) * 0.035)
   g.fillStyle = D([232, 190, 60]); g.fillRect(0, mid - lw * 1.6, W, lw); g.fillRect(0, mid + lw * 0.6, W, lw)
+  if (lanes < s.H) {
+    const w = (road - curb) * 1.4
+    g.fillStyle = edge; g.fillRect(0, lanes, W, lip)
+    g.fillStyle = walk; g.fillRect(0, lanes + lip, W, w)
+  }
 }
 
 function drawPoles(g, D, s, snow) {
@@ -436,11 +447,11 @@ function drawPoles(g, D, s, snow) {
 // Cars going by in both lanes
 function drawTraffic(g, D, s, t, glow, reduce) {
   if (reduce) return
-  const { W, H, u, road } = s
+  const { W, u, road, lanes } = s
   for (const c of s.cars) {
     const span = W + 400, p = ((t * c.speed + c.off) % span + span) % span - 200
     const x = c.dir > 0 ? p : W - p
-    const y = road + (H - road) * (c.dir > 0 ? 0.86 : 0.42)
+    const y = road + (lanes - road) * (c.dir > 0 ? 0.86 : 0.42)
     car(g, D, x, y, u * 1.15, c.color, c.dir, glow)
   }
 }
@@ -620,7 +631,7 @@ function drawSchool(g, D, s, P, Q, o) {
   lightGlow(g, P(-60), Q(-26), 34 * u, '255,220,160', 0.35 * glow)
   // The school bus at the curb on school-day mornings and afternoons
   if (o.bus) {
-    g.save(); g.translate(P(30), s.road + (s.H - s.road) * 0.42)
+    g.save(); g.translate(P(30), s.road + (s.lanes - s.road) * 0.42)
     shadow(g, 0, 0.5 * u, 36 * u, 1.6 * u)
     g.fillStyle = D([244, 190, 40]); RR(g, -36 * u, -24 * u, 64 * u, 20 * u, 3 * u); g.fill()
     poly(g, [[28 * u, -14 * u], [36 * u, -13 * u], [36 * u, -4 * u], [28 * u, -4 * u]]); g.fill()
