@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
 import Screensaver from './components/Screensaver/Screensaver'
@@ -20,14 +20,22 @@ const PAGES = {
   wishlists: Wishlists,
 }
 
+// The open tab lives in the address (#recipes), so a refresh comes back
+// to the same tab, and a bookmark or shared link opens straight to it.
+// No hash (or an unknown one) is At a Glance.
+const tabFromHash = () => {
+  const id = window.location.hash.replace(/^#\/?/, '')
+  return PAGES[id] ? id : 'glance'
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('glance')
+  const [activeTab, setActiveTab] = useState(tabFromHash)
   // Track every tab that's been opened at least once so we can keep it
   // mounted (hidden via CSS) instead of unmounting it. Switching tabs would
   // otherwise re-run every data fetch from scratch against the (slow) GAS
   // endpoints each time — this way a tab only ever loads its data once per
   // session, and revisiting it is instant.
-  const [visited, setVisited] = useState(() => new Set(['glance']))
+  const [visited, setVisited] = useState(() => new Set([tabFromHash()]))
   useSceneTheme()
 
   function handleTabChange(tab) {
@@ -36,6 +44,24 @@ export default function App() {
       setVisited(prev => new Set(prev).add(tab))
     }
   }
+
+  // Keep the address in step with the tab. replaceState, not a new history
+  // entry, so the back button doesn't walk through every tab tapped.
+  // Anything else in the address (like ?season= previews) is kept.
+  useEffect(() => {
+    const hash = activeTab === 'glance' ? '' : `#${activeTab}`
+    if (window.location.hash !== hash) {
+      const { pathname, search } = window.location
+      window.history.replaceState(window.history.state, '', pathname + search + hash)
+    }
+  }, [activeTab])
+
+  // Someone typing or pasting a #tab address into an open app
+  useEffect(() => {
+    const onHash = () => handleTabChange(tabFromHash())
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  })
 
   return (
     <>
