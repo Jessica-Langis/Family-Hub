@@ -51,7 +51,8 @@ export function buildScene(W, H, variant) {
   const u = hh / 118
   const gy = full ? H * 0.8 : H * 0.9
   const hz = gy - (full ? H * 0.09 : H * 0.16)
-  const hx = full ? W * (portrait ? 0.56 : 0.62) : Math.max(W * 0.3, 215 * u)
+  // On a phone the strip has only the title (top left), so the yard sits to its right
+  const hx = full ? W * (portrait ? 0.56 : 0.62) : W <= 640 ? Math.max(215 * u, W - 185 * u) : Math.max(W * 0.3, 215 * u)
   const peakTop = full ? H * 0.34 : H * 0.04
   const range = hz - peakTop
   const span = full ? W : Math.min(W, H * 9)
@@ -113,7 +114,8 @@ function buildSeason(s, season) {
 }
 
 // ── Weather from the forecast's words ───────────────────────────────────
-export function readWeather(condition) {
+// high: today's high (°F), for frost on the windows on a freezing day
+export function readWeather(condition, high) {
   const f = String(condition || '').toLowerCase()
   const slight = /slight chance/.test(f), chance = /chance|isolated|scattered/.test(f)
   const amt = slight ? 0 : chance ? 0.4 : /heavy|blizzard/.test(f) ? 1 : 0.7
@@ -125,7 +127,10 @@ export function readWeather(condition) {
   const snow = /snow|flurr|blizzard/.test(f) ? amt : 0
   const rain = /rain|shower|drizzle|thunder|sleet|freezing/.test(f) && !/snow shower/.test(f) ? amt : 0
   if (snow || rain) cover = Math.max(cover, slight ? 0.6 : 0.9)
-  return { cover, snow, rain, fog: /fog|haze|smoke/.test(f) ? 0.6 : 0 }
+  const wind = /windy|gust|blustery/.test(f) ? 1 : /breezy/.test(f) ? 0.55 : 0
+  const thunder = /thunder|t-storm/.test(f) && !slight
+  const frost = high != null && high !== '' && Number(high) <= 34
+  return { cover, snow, rain, fog: /fog|haze|smoke/.test(f) ? 0.6 : 0, wind, thunder, frost }
 }
 
 // ── One frame ───────────────────────────────────────────────────────────
@@ -199,7 +204,7 @@ export function paintScene(g, s, st, time) {
     const cc = mix(mix([250, 250, 252], [150, 156, 168], clamp01((wx.cover - 0.6) * 2)), p.top, 0.25 + nf * 0.55)
     g.fillStyle = rgb(cc, 0.9)
     for (let i = 0; i < nClouds; i++) {
-      const c = s.clouds[i], x = ((c.x + t * c.speed) % (W + 400) + W + 400) % (W + 400) - 200
+      const c = s.clouds[i], x = ((c.x + t * c.speed * (1 + (wx.wind || 0) * 4)) % (W + 400) + W + 400) % (W + 400) - 200
       g.beginPath()
       for (const [dx, dy, r] of c.puffs) { g.moveTo(x + dx + r, c.y + dy); g.arc(x + dx, c.y + dy, r, 0, 6.283) }
       g.fill()
@@ -235,9 +240,9 @@ export function paintScene(g, s, st, time) {
   // Fence
   drawFence(g, D, X(-212), X(-74), gy - 1 * u, u, snowGround)
   // Yard tree
-  drawTree(g, D, s, X(-112), gy, u, season, snowGround, t)
+  drawTree(g, D, s, X(-112), gy, u, season, snowGround, t, wx.wind || 0)
   // The house
-  drawHouse(g, D, s, { u, X, gy, glow, snowGround, season, moments, show, t, nf })
+  drawHouse(g, D, s, { u, X, gy, glow, snowGround, season, moments, show, t, nf, frost: wx.frost })
 
   // ── Around the house: seasons, the family's lately, today's moments ──
   const fy = s.front
@@ -290,9 +295,24 @@ export function paintScene(g, s, st, time) {
       g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill()
     }
   }
+  // Thunderstorms: a lightning flash every several seconds
+  if (wx.thunder && !reduce) {
+    const ph = t % 7300
+    if (ph < 260) {
+      const f = ph < 90 ? 1 : ph < 160 ? 0.3 : ph < 230 ? 0.8 : 0
+      g.fillStyle = `rgba(235,240,255,${0.3 * f})`; g.fillRect(0, 0, W, H)
+      if (f > 0.5) {
+        const r = mulberry(Math.floor(t / 7300) + 3), bx = W * (0.15 + r() * 0.7)
+        g.strokeStyle = 'rgba(255,255,240,.9)'; g.lineWidth = Math.max(1.2, u * 1.4); g.beginPath(); g.moveTo(bx, 0)
+        let y = 0, x = bx
+        while (y < hz - 6) { y += (hz / 7) * (0.6 + r() * 0.6); x += (r() - 0.5) * hz * 0.25; g.lineTo(x, Math.min(y, hz - 6)) }
+        g.stroke()
+      }
+    }
+  }
   if (!wx.rain && !wx.snow && (season === 'spring' || season === 'fall')) {
     for (const [x0, y0, sp, ph, ci] of s.drift) {
-      const y = (y0 + t * 0.02 * sp) % (H + 20) - 10, x = (x0 + t * 0.012 * sp + Math.sin(t / 900 + ph) * 14) % (W + 20) - 10
+      const y = (y0 + t * 0.02 * sp) % (H + 20) - 10, x = (x0 + t * (0.012 + (wx.wind || 0) * 0.05) * sp + Math.sin(t / 900 + ph) * 14) % (W + 20) - 10
       g.fillStyle = D(season === 'spring' ? [250, 222, 232] : TREE.fall[ci], 0.85)
       g.save(); g.translate(x, y); g.rotate(t / 700 + ph)
       g.beginPath(); g.ellipse(0, 0, 2.6 * Math.max(0.8, u), 1.4 * Math.max(0.8, u), 0, 0, 6.283); g.fill(); g.restore()
@@ -331,7 +351,7 @@ function drawFence(g, D, x0, x1, y, u, snow) {
   if (snow) { g.fillStyle = D([250, 252, 255]); g.fillRect(x0, y - h * 0.75 - 1.2 * u, x1 - x0, 1.4 * u) }
 }
 
-function drawTree(g, D, s, x, y, u, season, snow, t) {
+function drawTree(g, D, s, x, y, u, season, snow, t, wind = 0) {
   g.strokeStyle = D([92, 66, 48]); g.lineCap = 'round'
   g.lineWidth = 6 * u; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - 50 * u); g.stroke()
   g.lineWidth = 2.4 * u
@@ -346,12 +366,13 @@ function drawTree(g, D, s, x, y, u, season, snow, t) {
   }
   g.lineCap = 'butt'
   if (season === 'winter') return
-  const pal = TREE[season], sway = Math.sin(t / 1800) * 0.8 * u
+  // A slow sway on a calm day; a quicker, bigger one when it's breezy or windy
+  const pal = TREE[season], sway = (Math.sin(t / (1800 - wind * 1300)) * (0.8 + wind * 3.2) + wind * 2) * u
   for (const [bx, by, br, ci] of s.blobs) { g.fillStyle = D(pal[ci], 0.92); g.beginPath(); g.arc(x + bx + sway * (-by / (70 * u)), y + by, br, 0, 6.283); g.fill() }
 }
 
 function drawHouse(g, D, s, o) {
-  const { u, X, gy, glow, snowGround, moments, show, t, season } = o
+  const { u, X, gy, glow, snowGround, moments, show, t, season, frost } = o
   const Y = v => gy + v * u
   const siding = [204, 182, 150], trim = [242, 238, 228], roof = [76, 80, 96]
   // Chimney and its smoke
@@ -381,11 +402,11 @@ function drawHouse(g, D, s, o) {
     poly(g, [[X(-70), Y(-58)], [X(0), Y(-118)], [X(70), Y(-58)], [X(64), Y(-58)], [X(0), Y(-112)], [X(-64), Y(-58)]]); g.fill()
   }
   // Gable window
-  windowGlass(g, D, X(-8), Y(-90), 16 * u, 14 * u, u, glow, 0.6, t, 0)
+  windowGlass(g, D, X(-8), Y(-90), 16 * u, 14 * u, u, glow, 0.6, t, 0, frost)
   // Lower windows with shutters
   for (const [x0, i] of [[-48, 1], [26, 2]]) {
     g.fillStyle = D([62, 96, 84]); g.fillRect(X(x0 - 5), Y(-46), 4 * u, 26 * u); g.fillRect(X(x0 + 23), Y(-46), 4 * u, 26 * u)
-    windowGlass(g, D, X(x0), Y(-46), 22 * u, 26 * u, u, glow, 1, t, i)
+    windowGlass(g, D, X(x0), Y(-46), 22 * u, 26 * u, u, glow, 1, t, i, frost)
     g.fillStyle = D(trim); g.fillRect(X(x0 - 2), Y(-20), 26 * u, 2.4 * u)
     if (snowGround) { g.fillStyle = D([250, 252, 255]); g.fillRect(X(x0 - 2), Y(-21.4), 26 * u, 1.6 * u) }
   }
@@ -466,7 +487,7 @@ function drawHouse(g, D, s, o) {
 
 // A window: sky-blue glass by day, warm and lit at dusk, and after dark a
 // family member or two moving about inside
-function windowGlass(g, D, x, y, w, h, u, glow, scale, t, who) {
+function windowGlass(g, D, x, y, w, h, u, glow, scale, t, who, frost) {
   g.fillStyle = D([244, 240, 232]); g.fillRect(x - 1.4 * u, y - 1.4 * u, w + 2.8 * u, h + 2.8 * u)
   const day = mix([150, 182, 204], [255, 208, 124], glow)
   const gr = g.createLinearGradient(x, y, x + w, y + h)
@@ -477,6 +498,12 @@ function windowGlass(g, D, x, y, w, h, u, glow, scale, t, who) {
     g.fillStyle = `rgba(70,44,30,${a})`
     g.beginPath(); g.arc(sx, y + h * 0.42, w * 0.13, 0, 6.283); g.fill()
     RR(g, sx - w * 0.2, y + h * 0.56, w * 0.4, h * 0.5, w * 0.12); g.fill()
+  }
+  // Frosted corners on a freezing day
+  if (frost) for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+    const fr = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.45)
+    fr.addColorStop(0, 'rgba(240,246,255,.75)'); fr.addColorStop(1, 'rgba(240,246,255,0)')
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.fillStyle = fr; g.fillRect(cx - w * 0.45, cy - w * 0.45, w * 0.9, w * 0.9); g.restore()
   }
   g.fillStyle = D([244, 240, 232]); g.fillRect(x + w / 2 - 0.7 * u * scale, y, 1.4 * u * scale, h); g.fillRect(x, y + h / 2 - 0.7 * u * scale, w, 1.4 * u * scale)
   lightGlow(g, x + w / 2, y + h / 2, w * 1.4, '255,200,115', 0.25 * glow)

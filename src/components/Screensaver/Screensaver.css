@@ -73,6 +73,7 @@
 }
 .saver-chip i { width: 0.6em; height: 0.6em; border-radius: 50%; background: #FFD27A; box-shadow: 0 0 10px #FFB84D; flex-shrink: 0; }
 .saver-chip.is-night i { background: #E9E6D6; box-shadow: 0 0 8px #C9D4FF; }
+.saver-chip.is-weather i { background: #9fd0f0; box-shadow: 0 0 10px #7eb8d4; }
 .saver-chip.is-mood i { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
 
 .saver-cards {

@@ -15,18 +15,26 @@ import './TopBar.css'
 // season, sky and weather, with what the family's been up to lately
 // around it. Title, clock and forecast each sit on a dark backing so they
 // read over any sky.
+//
+// On a phone the clock and forecast boxes are hidden (TopBar.css): the
+// phone has its own clock, and today's forecast shows in the scene itself —
+// clouds, rain, snow, wind, storms, frost on a freezing day. Screen readers
+// still hear the forecast.
 export default function TopBar({ tab, compact = false }) {
   const { clock, date }      = useClock()
   const { days, loading }    = useWeather()
   const { mood, moments }    = useFamilyScene()
+  const today = days[0]
+  const forecast = today ? `Today: ${today.condition}, ${today.temp}` : ''
   // At a Glance (compact) shows today only; otherwise up to 5 days, and
   // TopBar.css hides the later ones as the screen narrows — CSS, so it
   // follows a resize or rotation, which a width check here wouldn't
   const visibleDays = days.slice(0, compact ? 1 : 5)
 
   return (
-    <div className={`topbar${compact ? ' compact' : ''}`} title={moodLine(mood) || undefined}>
-      <SceneCanvas variant="strip" mood={mood} moments={moments} condition={days[0]?.condition} />
+    <div className={`topbar${compact ? ' compact' : ''}`} title={[forecast, moodLine(mood)].filter(Boolean).join(' · ') || undefined}>
+      <SceneCanvas variant="strip" mood={mood} moments={moments} condition={today?.condition} high={today?.high} />
+      {forecast && <span className="topbar-forecast-sr">{forecast}</span>}
       <div className="topbar-title" style={tab?.color ? { color: tab.color } : {}}>
         {tab?.icon && <img className="topbar-title-icon" src={tab.icon} alt="" />}
         <span>{tab?.label}</span>

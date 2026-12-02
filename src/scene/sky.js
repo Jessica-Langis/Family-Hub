@@ -5,7 +5,7 @@
 // midday, and the season comes from the month.
 //
 // Preview anything with URL parameters (handy for checking the look):
-//   ?season=winter|spring|summer|fall   ?hour=17.5   ?weather=snow|rain|cloudy|clear|fog
+//   ?season=winter|spring|summer|fall   ?hour=17.5   ?weather=snow|rain|cloudy|clear|fog|windy|storm|freezing
 //   ?scene=wrestling|cook|outings|make|nest|play|all   ?moment=garbage,tournament,bags,birthday,december,halloween,july4
 //   ?saver=1 (open the screensaver now)   ?idle=20 (screensaver after 20 seconds)
 import { WEATHER_CONFIG } from '../api/scripts'
