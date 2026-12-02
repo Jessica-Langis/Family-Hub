@@ -223,7 +223,7 @@ const MEAL_KEYS = ['name', 'category', 'ingredient', 'description', 'time', 'met
 
 // DinnerPlan tab: { 'yyyy-MM-dd': { name, recipeId } } — starts empty so
 // the Bulletin falls back to the meal planner until a dinner is set
-let dinnerPlanStore = {}
+let dinnerPlanStore = { [daysFromToday(0)]: { name: 'Chili', recipeId: '' } }
 
 let groceryStore = ['Milk', 'Eggs', 'Bread', 'Bananas', 'Chicken breast', 'Coffee', 'Paper towels']
 
@@ -281,7 +281,7 @@ const hubStores = {
     id: i + 2, been: i === 1 ? 'Yes' : '', notes: '', addedBy: i === 3 ? 'Nova' : '',
     drive: ['30', '20', '45', '', '50', '25', '15', '40', '35'][i], ...a,
   })),
-  sunday_plans: [],
+  sunday_plans: [{ id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' }],
   crafts: [
     { id: 2, item: 'Team name decal for my water bottle', who: 'Tori', machine: 'Vinyl cutter', details: 'Black, block letters', neededBy: daysFromToday(SAT), status: 'Requested', requested: daysFromToday(-2) },
     { id: 3, item: 'Patch for my wrestling bag', who: 'Nova', machine: 'Embroidery', details: 'Blue and gold', neededBy: '', status: 'Approved', requested: daysFromToday(-6) },

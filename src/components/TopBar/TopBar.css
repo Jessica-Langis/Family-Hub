@@ -9,6 +9,41 @@
   min-width: 0;
   overflow: hidden;
   flex-shrink: 0;
+  /* The scene canvas paints behind the content (z-index -1 inside this
+     stacking context) */
+  position: relative;
+  isolation: isolate;
+  /* Text over the scene: lighter "muted" so it reads on the dark backings */
+  --muted: #c3cad8;
+}
+.topbar > .scene-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  display: block;
+}
+
+/* Dark, slightly blurred backings so the title, clock and forecast read
+   over a bright noon sky as well as a night one */
+.topbar-title,
+.clock-block,
+.weather-day {
+  background: rgba(10, 14, 26, 0.55);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+.topbar-title {
+  justify-self: start;
+  border-radius: 10px;
+  padding: 0.15em 0.6em;
+  min-width: 0;
+}
+.clock-block {
+  border-radius: 12px;
+  padding: 2px 16px 4px;
 }
 
 .topbar-title {
@@ -64,7 +99,6 @@
   flex-direction: column;
   align-items: center;
   text-align: center;
-  background: var(--surface2);
   border-radius: 8px;
   padding: 8px 12px;
   min-width: 70px;

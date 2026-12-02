@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
+import Screensaver from './components/Screensaver/Screensaver'
+import useSceneTheme from './hooks/useSceneTheme'
 import Unwind    from './pages/Unwind/Unwind'
 import Wishlists from './pages/Wishlists/Wishlists'
 import Glance    from './pages/Glance/Glance'
@@ -26,6 +28,7 @@ export default function App() {
   // endpoints each time — this way a tab only ever loads its data once per
   // session, and revisiting it is instant.
   const [visited, setVisited] = useState(() => new Set(['glance']))
+  useSceneTheme()
 
   function handleTabChange(tab) {
     setActiveTab(tab)
@@ -49,6 +52,7 @@ export default function App() {
         })}
       </main>
       <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
+      <Screensaver />
     </>
   )
 }
