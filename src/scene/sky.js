@@ -7,6 +7,7 @@
 // Preview anything with URL parameters (handy for checking the look):
 //   ?season=winter|spring|summer|fall   ?hour=17.5   ?weather=snow|rain|cloudy|clear|fog|windy|storm|freezing
 //   ?scene=wrestling|cook|outings|make|nest|play|all   ?moment=garbage,tournament,bags,birthday,december,halloween,july4
+//   ?moon=new|crescent|first|gibbous|full|last (or the moon's age in days, 0–29.5)
 //   ?saver=1 (open the screensaver now)   ?idle=20 (screensaver after 20 seconds)
 import { WEATHER_CONFIG } from '../api/scripts'
 
@@ -98,6 +99,35 @@ export function palette(e) {
   return o
 }
 
+// ── The moon ──
+// Phase from the real lunar cycle (days since a known new moon, mod the
+// 29.53-day month). Where it is in the sky follows from the phase: the
+// moon crosses the sky about 50 minutes later each day, high at noon when
+// new, at midnight when full, at sunset at first quarter. It's up for
+// roughly 12 hours around that, so some nights it rises late or has
+// already set — like the real one.
+const SYNODIC = 29.530588853
+const KNOWN_NEW = Date.UTC(2000, 0, 6, 18, 14)
+const PHASES = [[1.85, 'New moon'], [5.54, 'Waxing crescent'], [9.23, 'First quarter moon'], [12.92, 'Waxing gibbous moon'], [16.61, 'Full moon'], [20.3, 'Waning gibbous moon'], [23.99, 'Last quarter moon'], [27.68, 'Waning crescent'], [99, 'New moon']]
+const MOON_PREVIEW = { new: 0.5, crescent: 4, first: 7.4, gibbous: 11, full: 14.8, waning: 18.5, last: 22.1, old: 26 }
+export function moonState(d) {
+  let age = ((d.getTime() - KNOWN_NEW) / 864e5) % SYNODIC
+  if (age < 0) age += SYNODIC
+  const f = preview('moon')
+  if (f != null) { const n = MOON_PREVIEW[f] ?? parseFloat(f); if (n >= 0 && n < SYNODIC) age = n }
+  const phase = age / SYNODIC
+  const illum = (1 - Math.cos(2 * Math.PI * phase)) / 2
+  const h = d.getHours() + d.getMinutes() / 60
+  const transit = (12 + phase * 24) % 24
+  const dh = ((h - transit + 36) % 24) - 12
+  const up = Math.abs(dh) < 6.2
+  return {
+    age, phase, illum, waxing: phase < 0.5,
+    name: PHASES.find(([lim]) => age < lim)[1],
+    up, t: (dh + 6.2) / 12.4, alt: up ? Math.cos(dh / 6.2 * Math.PI / 2) : 0,
+  }
+}
+
 // The sky right now (or at ?hour=), recomputed at most every 20 seconds.
 // evening: golden hour on — the page shifts to its evening colors and
 // lights start to glow; it's not just "after sunset".
@@ -108,7 +138,7 @@ export function getSky(now = Date.now()) {
   const ph = parseFloat(preview('hour'))
   if (ph >= 0 && ph < 24) d.setHours(Math.floor(ph), Math.round((ph % 1) * 60), 0, 0)
   const sun = sunState(d)
-  cached = { at: now, date: d, sun, pal: palette(sun.e), season: seasonOf(d), evening: sun.e < 0.06 }
+  cached = { at: now, date: d, sun, moon: moonState(d), pal: palette(sun.e), season: seasonOf(d), evening: sun.e < 0.06 }
   return cached
 }
 
@@ -119,13 +149,13 @@ export function fmtClock(h) {
 }
 
 // "Sunset 4:12 PM · 3 hr 12 min of light left", or after dark
-// "Sun's down · sunrise 7:30 AM"
+// "Sun's down · sunrise 7:30 AM · Waxing gibbous moon"
 export function sunLine(sky = getSky()) {
-  const s = sky.sun
-  if (s.h < s.rise) return { night: true, text: `Sunrise at ${fmtClock(s.rise)}` }
+  const s = sky.sun, moon = sky.moon.up && sky.moon.illum > 0.03 ? ` · ${sky.moon.name}` : ''
+  if (s.h < s.rise) return { night: true, text: `Sunrise at ${fmtClock(s.rise)}${moon}` }
   if (s.h > s.set) {
     const tomorrow = sunTimes(new Date(sky.date.getTime() + 864e5))
-    return { night: true, text: `Sun's down · sunrise ${fmtClock(tomorrow.rise)}` }
+    return { night: true, text: `Sun's down · sunrise ${fmtClock(tomorrow.rise)}${moon}` }
   }
   const left = s.set - s.h, hrs = Math.floor(left), mins = Math.round((left - hrs) * 60)
   return { night: false, text: `Sunset ${fmtClock(s.set)} · ${hrs ? `${hrs} hr ` : ''}${mins} min of light left` }
