@@ -65,7 +65,7 @@ export function buildScene(W, H, variant) {
   const range = hz - peakTop
   const span = full ? W : Math.min(W, H * 9)
   const s = {
-    // front: the front of the yard, where the mailbox and bins stand
+    // front: the front of the yard, where the mailbox stands
     W, H, full, u, gy, hz, hx, curb, road, lanes, front: gy + Math.min((curb - gy) * 0.55, 22 * u),
     far: ridgeLine(11, W, hz, range * (full ? 1 : 1.15), Math.max(3, span / 300), true, span),
     mid: ridgeLine(29, W, hz + 2, range * 0.5, 5, true, span),
@@ -295,18 +295,17 @@ export function paintScene(g, s, st, time) {
   drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer', glow, t, snowGround })
   if (show.has('play') && !snowGround) ball(g, D, X(104), fy + 6 * u, 3.4 * u)
 
-  // At the curb: bins on garbage day, balloons for a birthday
-  if (moments.garbage) bins(g, D, X(38), fy + 6 * u, u)
+  // At the curb: the mailbox, with balloons for a birthday
   mailbox(g, D, X(-46), fy + 6 * u, u, snowGround)
   if (moments.birthday) balloons(g, D, X(-46), fy + 6 * u, u, moments.birthday, t)
 
   // The family: outside by day, in the lit windows after dark
   if (glow < 0.55) drawFamily(g, D, { u, X, gy, fy, season, snowGround, show, t, alpha: 1 - clamp01((glow - 0.3) / 0.25) })
   // The dogs and the cat
-  drawPets(g, D, { u, X, gy, fy, glow, season, snowGround, t, truckY })
+  drawPets(g, D, { u, X, gy, fy, glow, season, snowGround, t, truckY, full: s.full })
   // Power poles along the sidewalk, and the traffic
   drawPoles(g, D, s, snowGround)
-  drawTraffic(g, D, s, t, glow, reduce)
+  drawTraffic(g, D, s, t, glow, reduce, snowGround)
 
   // Weather in front of everything
   if (wx.fog) { g.fillStyle = D([214, 220, 228], 0.32 * wx.fog); g.fillRect(0, 0, W, H) }
@@ -395,7 +394,9 @@ function buildNeighborhood(s) {
     if (rs() < 0.12) s.hillPines.push([sx, sy, (3 + rs() * 4) * Math.max(0.5, u)])
     else s.sage.push([sx, sy, (0.8 + rs() * 1.2) * Math.max(0.5, u)])
   }
-  s.cars = [0, 1, 2].map(k => ({ color: CAR_COLORS[(k * 2 + 1) % CAR_COLORS.length], dir: k % 2 ? -1 : 1, speed: 0.045 + k * 0.012, off: k * 911 }))
+  // Each car comes by, then is gone a while (gap, in ms) before it's back;
+  // with three of them, about one passes every half minute
+  s.cars = [0, 1, 2].map(k => ({ color: CAR_COLORS[(k * 2 + 1) % CAR_COLORS.length], dir: k % 2 ? -1 : 1, speed: 0.05 + k * 0.012, gap: [52000, 77000, 101000][k], off: [6000, 31000, 63000][k] }))
 }
 
 // The school bus out front on school-day mornings and afternoons
@@ -444,12 +445,15 @@ function drawPoles(g, D, s, snow) {
   }
 }
 
-// Cars going by in both lanes
-function drawTraffic(g, D, s, t, glow, reduce) {
+// Cars going by now and then in both lanes; slower on snow
+function drawTraffic(g, D, s, t, glow, reduce, snow) {
   if (reduce) return
   const { W, u, road, lanes } = s
   for (const c of s.cars) {
-    const span = W + 400, p = ((t * c.speed + c.off) % span + span) % span - 200
+    const speed = c.speed * (snow ? 0.7 : 1), cross = (W + 400) / speed
+    const since = (t + c.off) % (cross + c.gap)
+    if (since > cross) continue
+    const p = since * speed - 200
     const x = c.dir > 0 ? p : W - p
     const y = road + (lanes - road) * (c.dir > 0 ? 0.86 : 0.42)
     car(g, D, x, y, u * 1.15, c.color, c.dir, glow)
@@ -762,7 +766,13 @@ function drawHouse(g, D, s, o) {
   if (moments.december) {
     const cx = X(-37), cy = Y(-21)
     g.fillStyle = D([46, 96, 60]); poly(g, [[cx - 7 * u, cy], [cx, cy - 20 * u], [cx + 7 * u, cy]]); g.fill()
-    for (let i = 0; i < 7; i++) { const a = 0.6 + 0.4 * Math.sin(t / 400 + i * 1.9); g.fillStyle = `rgba(${LIGHTS[i % 4]},${0.7 + 0.3 * a})`; g.beginPath(); g.arc(cx + ((i * 37) % 9 - 4.5) * u * (1 - (i / 8)), cy - (i + 1) * 2.4 * u, 0.9 * u, 0, 6.283); g.fill() }
+    // Each bulb twinkles on its own slow beat, so they're never in step
+    for (let i = 0; i < 7; i++) {
+      const tw = Math.pow(0.5 + 0.5 * Math.sin(t / (700 + i * 130) + i * 2.3), 2)
+      const bx = cx + ((i * 37) % 9 - 4.5) * u * (1 - (i / 8)), by = cy - (i + 1) * 2.4 * u
+      lightGlow(g, bx, by, 3.4 * u, LIGHTS[i % 4], 0.15 + 0.6 * tw)
+      g.fillStyle = `rgba(${LIGHTS[i % 4]},${0.3 + 0.7 * tw})`; g.beginPath(); g.arc(bx, by, 0.95 * u, 0, 6.283); g.fill()
+    }
   }
   // Flower boxes when the family's been tending the house
   if (show.has('nest')) for (const x0 of [-48, 26]) {
@@ -941,14 +951,6 @@ function duffel(g, D, x, y, u, col) {
   g.strokeStyle = D(mix(col, [0, 0, 0], 0.4)); g.lineWidth = 0.8 * u; g.beginPath(); g.arc(x, y - 6 * u, 3 * u, Math.PI, 0); g.stroke()
   g.beginPath(); g.moveTo(x - 6 * u, y - 3.4 * u); g.lineTo(x + 6 * u, y - 3.4 * u); g.stroke()
 }
-function bins(g, D, x, y, u) {
-  for (const [dx, col] of [[0, [56, 96, 70]], [10, [52, 96, 160]]]) {
-    shadow(g, x + dx * u, y, 4.4 * u, 1 * u)
-    g.fillStyle = D(col); poly(g, [[x + (dx - 4) * u, y - 13 * u], [x + (dx + 4) * u, y - 13 * u], [x + (dx + 3.4) * u, y], [x + (dx - 3.4) * u, y]]); g.fill()
-    g.fillStyle = D(mix(col, [0, 0, 0], 0.25)); g.fillRect(x + (dx - 4.6) * u, y - 14.4 * u, 9.2 * u, 1.8 * u)
-    g.fillStyle = D([30, 30, 34]); g.beginPath(); g.arc(x + (dx + 2.6) * u, y - 0.6 * u, 1 * u, 0, 6.283); g.fill()
-  }
-}
 function mailbox(g, D, x, y, u, snow) {
   g.fillStyle = D([110, 80, 56]); g.fillRect(x - 0.9 * u, y - 13 * u, 1.8 * u, 13 * u)
   g.fillStyle = D([60, 64, 76]); RR(g, x - 5 * u, y - 18 * u, 10 * u, 5.4 * u, 2.4 * u); g.fill()
@@ -992,26 +994,51 @@ function drawTruck(g, D, x, y, u, o) {
 }
 
 // ── The pets ────────────────────────────────────────────────────────────
-// Two dogs chase each other around the front yard all day and sleep by the
-// porch after dark. The cat finds a lounging spot for the season — the
+// Two dogs play in the front yard all day (and all night on the
+// screensaver) and, in the top bar, sleep by the porch after dark. The cat finds a lounging spot for the season — the
 // fence in spring, the warm truck hood in summer, the porch steps in fall —
-// and on winter days and every night it's up in the lit attic window.
+// and on winter days and every night it's up in the lit attic window. Now
+// and then it gets up for a stretch and a turn before settling again.
 const DOGS = [
   { coat: [214, 160, 84], ear: [176, 118, 56], chest: [244, 222, 180] },   // golden
   { coat: [44, 40, 44], ear: [30, 28, 30], chest: [240, 238, 232] },       // black and white
 ]
 const CAT = { coat: [222, 140, 64], stripe: [176, 96, 40] }
+// The dogs' romp: one 4-minute loop, long enough that it doesn't read as
+// a loop. Back-and-forth (x) and toward-and-away (y, -1..1) are a few sine
+// waves whose periods divide the loop, run through a time warp that has
+// them sprint, slow, and pull up short.
+const ROMP_MS = 240000
+function romp(ms) {
+  const T = ms / ROMP_MS * 6.2832
+  const w = T + 0.6 * Math.sin(T * 7) / 7 + 0.35 * Math.sin(T * 11 + 2) / 11
+  return [
+    0.5 * Math.sin(w * 19) + 0.3 * Math.sin(w * 31 + 1.7) + 0.2 * Math.sin(w * 47 + 0.4),
+    0.6 * Math.sin(w * 13 + 2.2) + 0.4 * Math.sin(w * 29 + 0.9),
+  ]
+}
 function drawPets(g, D, o) {
-  const { u, X, gy, fy, glow, season, snowGround, t, truckY } = o
-  if (glow >= 0.55) {
+  const { u, X, gy, fy, glow, season, snowGround, t, truckY, full } = o
+  if (glow >= 0.55 && !full) {
     dog(g, D, X(-42), gy + 2 * u, u, { ...DOGS[0], dir: 1, sleep: true, t })
     dog(g, D, X(-58), gy + 3 * u, u, { ...DOGS[1], dir: -1, sleep: true, t: t + 1500 })
   } else {
-    // A loop across the front yard; the second dog is a step behind, chasing
-    const w = t / 1500
-    for (const [i, lag, amp, dy] of [[0, 0, 68, 0], [1, 0.6, 62, 3]]) {
-      const a = w - lag, x = X(-96 + amp * Math.sin(a)), y = fy - 1 * u + dy * u + Math.sin(2 * a) * 2 * u
-      dog(g, D, x, y, u, { ...DOGS[i], dir: Math.cos(a) >= 0 ? 1 : -1, run: true, phase: t / 85 + i * 1.3, t })
+    // Both run the same romp, a beat apart; the lags trade places every so
+    // often, so the chaser becomes the chased
+    const T = t / ROMP_MS * 6.2832
+    const swap = 0.5 + 0.5 * Math.tanh(3 * Math.sin(T * 5 + 1))
+    const lags = [250 + 900 * swap, 250 + 900 * (1 - swap)]
+    const at = (i, ms) => {
+      const [rx, ry] = romp(ms - lags[i])
+      return [X(-96 + 66 * rx), fy - 1 * u + (ry * 3 + i * 2.5) * u]
+    }
+    const pos = [0, 1].map(i => at(i, t))
+    for (const i of [0, 1]) {
+      const [x, y] = pos[i], [x0] = at(i, t - 220), [x1] = at(i, t + 220)
+      // Face the way it's going; nearly still, it squares up to the other dog
+      const dx = x1 - x0, dir = Math.abs(dx) > 0.6 * u ? Math.sign(dx) : (pos[1 - i][0] >= x ? 1 : -1)
+      // Legs move with the ground covered, so a dog that stops, stands
+      dog(g, D, x, y, u, { ...DOGS[i], dir, run: true, phase: (x + y * 1.5) / (2.4 * u * 1.05), t })
     }
   }
   // The cat
@@ -1063,7 +1090,74 @@ function dog(g, D, x, y, u, o) {
   g.lineCap = 'butt'; g.restore()
 }
 
+// Every so often the cat gets up, stretches (front down, back end up),
+// walks a small circle and settles back down. CAT_EVERY is how often;
+// the whole routine takes about nine seconds.
+const CAT_EVERY = 75000
+const ease = f => { f = clamp01(f); return f * f * (3 - 2 * f) }
+function catPose(t) {
+  const m = (t + 20000) % CAT_EVERY
+  if (m >= 9000) return { up: 0, bow: 0, dx: 0, turn: 1, step: 0 }
+  if (m < 1200) return { up: ease(m / 1200), bow: 0, dx: 0, turn: 1, step: 0 }
+  if (m < 3400) {
+    // Down into the stretch, hold it, and back out
+    const bow = m < 2200 ? ease((m - 1200) / 700) : 1 - ease((m - 2700) / 700)
+    return { up: 1, bow, dx: 0, turn: 1, step: 0 }
+  }
+  if (m < 7400) {
+    // A small circle, seen side-on: out, turn, back, turn
+    const a = (m - 3400) / 4000 * 6.2832
+    return { up: 1, bow: 0, dx: Math.sin(a), turn: Math.cos(a) >= 0 ? 1 : -1, step: a * 5 }
+  }
+  return { up: 1 - ease((m - 7400) / 1200), bow: 0, dx: 0, turn: 1, step: 0 }
+}
+
 function cat(g, D, x, y, s, o) {
+  const p = catPose(o.t)
+  if (p.up <= 0) { catLoaf(g, D, x, y, s, o); return }
+  g.save(); g.translate(x + p.dx * 4 * s * o.dir, y); g.scale(o.dir * p.turn, 1)
+  g.lineCap = 'round'
+  const rot = p.bow * 0.6, by = -3 * s - p.up * 4.2 * s
+  const along = d => [d * Math.cos(rot), by + d * Math.sin(rot)]
+  // Legs: from the body to the ground, stepping while it walks; in the
+  // stretch the front paws reach forward
+  const [fx, fy] = along(3.6 * s), [rx, ry] = along(-3.6 * s)
+  const legs = [[rx, ry, p.step + 1.6], [fx, fy, p.step], [rx - 0.6 * s, ry, p.step + 3.1], [fx - 0.6 * s, fy, p.step + 4.7]]
+  legs.forEach(([lx, ly, ph], i) => {
+    g.strokeStyle = D(i < 2 ? mix(CAT.coat, [0, 0, 0], 0.15) : CAT.coat); g.lineWidth = 1.2 * s
+    const reach = i % 2 ? p.bow * 4 * s : 0
+    g.beginPath(); g.moveTo(lx, ly + 1.4 * s); g.lineTo(lx + reach + Math.sin(ph) * (p.step ? 1.3 * s : 0), 0); g.stroke()
+  })
+  // Tail up and curling at the tip
+  const sw = Math.sin(o.t / 500) * 1.2 * s
+  const [tx, ty] = along(-5.6 * s)
+  g.strokeStyle = D(CAT.coat); g.lineWidth = 1.5 * s
+  g.beginPath(); g.moveTo(tx, ty); g.quadraticCurveTo(tx - 3 * s, ty - 3 * s * p.up, tx - 1.6 * s + sw, ty - 8 * s * p.up); g.stroke()
+  // Body and head, tipped forward in the stretch
+  g.save(); g.translate(0, by); g.rotate(rot)
+  g.fillStyle = D(CAT.coat); g.beginPath(); g.ellipse(0, 0, 6.4 * s, 2.9 * s, 0, 0, 6.283); g.fill()
+  g.strokeStyle = D(CAT.stripe); g.lineWidth = 0.7 * s
+  for (const dx of [-3, -1, 1]) { g.beginPath(); g.arc(dx * s, 2 * s, 3 * s, -2.2, -1.2); g.stroke() }
+  catHead(g, D, 6.2 * s, -2.2 * s + p.bow * 2.4 * s, s, true)
+  g.restore()
+  g.lineCap = 'butt'; g.restore()
+}
+
+function catHead(g, D, hx, hy, s, awake) {
+  g.fillStyle = D(CAT.coat); g.beginPath(); g.arc(hx, hy, 2.7 * s, 0, 6.283); g.fill()
+  poly(g, [[hx - 2.4 * s, hy - 1 * s], [hx - 1.8 * s, hy - 4.2 * s], [hx - 0.2 * s, hy - 2.4 * s]]); g.fill()
+  poly(g, [[hx + 0.4 * s, hy - 2.5 * s], [hx + 2 * s, hy - 4.2 * s], [hx + 2.5 * s, hy - 1 * s]]); g.fill()
+  g.fillStyle = D([244, 226, 200]); g.beginPath(); g.ellipse(hx + 0.6 * s, hy + 1.2 * s, 1.4 * s, 1 * s, 0, 0, 6.283); g.fill()
+  if (awake) {
+    g.fillStyle = D([60, 36, 24])
+    for (const ex of [-0.9, 1.4]) { g.beginPath(); g.arc(hx + ex * s, hy - 0.4 * s, 0.5 * s, 0, 6.283); g.fill() }
+  } else {
+    g.strokeStyle = D([60, 36, 24]); g.lineWidth = 0.45 * s
+    for (const ex of [-0.9, 1.4]) { g.beginPath(); g.arc(hx + ex * s, hy - 0.3 * s, 0.6 * s, 0.3, 2.8); g.stroke() }
+  }
+}
+
+function catLoaf(g, D, x, y, s, o) {
   g.save(); g.translate(x, y); g.scale(o.dir, 1)
   // Tail hanging over the edge, swishing slowly
   const sw = Math.sin(o.t / 1300) * 1.6 * s
@@ -1073,13 +1167,7 @@ function cat(g, D, x, y, s, o) {
   g.fillStyle = D(CAT.coat); g.beginPath(); g.ellipse(0, -3 * s, 6.2 * s, 3.2 * s, 0, 0, 6.283); g.fill()
   g.strokeStyle = D(CAT.stripe); g.lineWidth = 0.7 * s
   for (const dx of [-3, -1, 1]) { g.beginPath(); g.arc(dx * s, -1 * s, 3 * s, -2.2, -1.2); g.stroke() }
-  const hx = 5 * s, hy = -5.6 * s
-  g.fillStyle = D(CAT.coat); g.beginPath(); g.arc(hx, hy, 2.7 * s, 0, 6.283); g.fill()
-  poly(g, [[hx - 2.4 * s, hy - 1 * s], [hx - 1.8 * s, hy - 4.2 * s], [hx - 0.2 * s, hy - 2.4 * s]]); g.fill()
-  poly(g, [[hx + 0.4 * s, hy - 2.5 * s], [hx + 2 * s, hy - 4.2 * s], [hx + 2.5 * s, hy - 1 * s]]); g.fill()
-  g.fillStyle = D([244, 226, 200]); g.beginPath(); g.ellipse(hx + 0.6 * s, hy + 1.2 * s, 1.4 * s, 1 * s, 0, 0, 6.283); g.fill()
-  g.strokeStyle = D([60, 36, 24]); g.lineWidth = 0.45 * s
-  for (const ex of [-0.9, 1.4]) { g.beginPath(); g.arc(hx + ex * s, hy - 0.3 * s, 0.6 * s, 0.3, 2.8); g.stroke() }
+  catHead(g, D, 5 * s, -5.6 * s, s, false)
   g.lineCap = 'butt'; g.restore()
 }
 
