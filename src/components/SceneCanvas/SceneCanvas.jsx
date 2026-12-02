@@ -4,9 +4,11 @@ import { getSky, isSaverOpen, onSaverChange, preview } from '../../scene/sky'
 
 // ── The family scene on a canvas ──────────────────────────────────────
 // Fills its parent. Animates at about 20 frames a second, stops while the
-// tab is hidden (and, for the top bar, while the screensaver covers it),
-// and holds a still frame — repainted once a minute — when the device
-// asks for reduced motion.
+// tab is hidden (and, for the top bar, while the screensaver covers it).
+// The top bar holds a still frame (repainted once a minute) when the
+// device asks for reduced motion; the screensaver always moves, since a
+// kiosk's settings often turn animation off and a still screensaver
+// defeats its purpose.
 //   variant   'strip' (top bar) or 'full' (screensaver)
 //   mood, moments   from useFamilyScene
 //   condition, high today's forecast words ("Light Rain") and high (°F)
@@ -22,7 +24,7 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
 
   useEffect(() => {
     const canvas = ref.current
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const reduce = variant !== 'full' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     let scene = null, ctx = null, raf = 0, last = 0, alive = true
 
     const build = () => {
