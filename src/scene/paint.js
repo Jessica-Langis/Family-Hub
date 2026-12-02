@@ -146,7 +146,10 @@ export function paintScene(g, s, st, time) {
   const gray = clamp01(wx.cover - 0.35) * (1 - nf * 0.6)
   const p = { ...sky.pal }
   for (const k of ['top', 'bot', 'far', 'mid']) p[k] = mix(p[k], mix([150, 158, 170], p[k], nf), gray * 0.6)
-  const dim = 0.72 * nf
+  // A bright moon lifts the night a little: the yard is easier to see under a full moon
+  const moon = sky.moon
+  const moonlight = moon.up && wx.cover < 0.85 ? moon.illum * moon.alt : 0
+  const dim = 0.72 * nf - 0.12 * nf * moonlight
   const D = (c, a) => rgb(mix(c, NIGHT, dim), a)
   const snowGround = (season === 'winter' && month !== 10) || wx.snow > 0.3
   const show = new Set(mood?.show || [])
@@ -157,7 +160,7 @@ export function paintScene(g, s, st, time) {
   skyG.addColorStop(0, rgb(p.top)); skyG.addColorStop(1, rgb(p.bot))
   g.fillStyle = skyG; g.fillRect(0, 0, W, H)
   if (sun.e < 0.02 && wx.cover < 0.9) {
-    const a = Math.min(1, (-sun.e + 0.02) / 0.2) * (1 - wx.cover)
+    const a = Math.min(1, (-sun.e + 0.02) / 0.2) * (1 - wx.cover) * (1 - 0.45 * moonlight)
     g.fillStyle = '#FFFFFF'
     for (const [x, y, r, ph] of s.stars) { g.globalAlpha = a * (0.55 + 0.45 * Math.sin(t / 900 + ph)); g.fillRect(x, y, r, r) }
     g.globalAlpha = 1
@@ -176,13 +179,15 @@ export function paintScene(g, s, st, time) {
     g.fillStyle = sun.e < 0.12 ? '#FFD08A' : '#FFF6DE'
     g.beginPath(); g.arc(sx, sy, Math.max(s.full ? 16 : 7, Math.min(W, H * 3) * 0.018), 0, 6.283); g.fill()
     g.globalAlpha = 1
-  } else if (wx.cover < 0.85) {
-    const mx = W * (s.full ? 0.8 : 0.86), my = s.full ? H * 0.14 : H * 0.22, mr = Math.max(s.full ? 14 : 6, H * (s.full ? 0.025 : 0.07))
-    const mg = g.createRadialGradient(mx, my, 0, mx, my, mr * 6)
-    mg.addColorStop(0, 'rgba(220,228,255,.25)'); mg.addColorStop(1, 'rgba(220,228,255,0)')
-    g.fillStyle = mg; g.fillRect(0, 0, W, H)
-    g.save(); g.beginPath(); g.rect(0, 0, W, H); g.arc(mx + mr * 0.45, my - mr * 0.2, mr * 0.9, 0, 6.283); g.clip('evenodd')
-    g.fillStyle = '#EEEAD8'; g.beginPath(); g.arc(mx, my, mr, 0, 6.283); g.fill(); g.restore()
+  }
+  // The moon, in its real phase and place: bright at night, pale by day.
+  // On the screensaver it keeps to the right of the clock and cards.
+  if (moon.up && moon.illum > 0.03 && wx.cover < 0.85) {
+    const night = clamp01((0.12 - sun.e) / 0.2)
+    const mx = W * (s.full ? 0.36 + 0.58 * moon.t : 0.08 + 0.84 * moon.t)
+    const my = hz - (hz - H * (s.full ? 0.1 : 0.14)) * (0.15 + 0.85 * moon.alt)
+    const mr = Math.max(s.full ? 14 : 6, H * (s.full ? 0.03 : 0.08))
+    drawMoon(g, mx, my, mr, moon, (0.35 + 0.65 * night) * (1 - clamp01((wx.cover - 0.6) / 0.25)), night)
   }
 
   // Mountains: snowy peaks most of the year, then foothills in the season's color
@@ -264,7 +269,8 @@ export function paintScene(g, s, st, time) {
   if (show.has('cook') && !snowGround) grill(g, D, X(160), gy + 2 * u, u, glow, t)
 
   // Truck in the driveway (loaded up on a tournament morning)
-  drawTruck(g, D, X(92), gy + Math.min((H - gy) * 0.3, 12 * u), u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer', glow, t, snowGround })
+  const truckY = gy + Math.min((H - gy) * 0.3, 12 * u)
+  drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer', glow, t, snowGround })
   if (show.has('play') && !snowGround) ball(g, D, X(104), fy + 6 * u, 3.4 * u)
 
   // At the curb: bins on garbage day, balloons for a birthday
@@ -274,6 +280,8 @@ export function paintScene(g, s, st, time) {
 
   // The family: outside by day, in the lit windows after dark
   if (glow < 0.55) drawFamily(g, D, { u, X, gy, fy, season, snowGround, show, t, alpha: 1 - clamp01((glow - 0.3) / 0.25) })
+  // The dogs and the cat
+  drawPets(g, D, { u, X, gy, fy, glow, season, snowGround, t, truckY })
 
   // Weather in front of everything
   if (wx.fog) { g.fillStyle = D([214, 220, 228], 0.32 * wx.fog); g.fillRect(0, 0, W, H) }
@@ -318,6 +326,31 @@ export function paintScene(g, s, st, time) {
       g.beginPath(); g.ellipse(0, 0, 2.6 * Math.max(0.8, u), 1.4 * Math.max(0.8, u), 0, 0, 6.283); g.fill(); g.restore()
     }
   }
+}
+
+// ── The moon in its phase ───────────────────────────────────────────────
+// The lit part is a half disc on the sunward side plus (gibbous) or minus
+// (crescent) a half ellipse whose width follows the phase. Waxing moons
+// are lit on the right, waning on the left (as seen from up north). The
+// dark part shows faintly, the way earthshine does.
+const CRATERS = [[-0.3, -0.25, 0.18], [0.25, 0.3, 0.14], [0.35, -0.35, 0.1], [-0.1, 0.45, 0.12], [-0.45, 0.15, 0.09]]
+function drawMoon(g, x, y, r, m, alpha, night) {
+  g.save(); g.globalAlpha = alpha
+  if (night > 0) {
+    const gl = g.createRadialGradient(x, y, 0, x, y, r * 7)
+    gl.addColorStop(0, `rgba(220,228,255,${0.28 * m.illum * night})`); gl.addColorStop(1, 'rgba(220,228,255,0)')
+    g.fillStyle = gl; g.fillRect(x - r * 7, y - r * 7, r * 14, r * 14)
+  }
+  g.fillStyle = `rgba(150,160,190,${0.18 + 0.12 * night})`; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill()
+  g.translate(x, y); if (!m.waxing) g.scale(-1, 1)
+  const k = Math.cos(2 * Math.PI * m.phase), rx = r * Math.abs(k)
+  g.beginPath(); g.moveTo(0, -r); g.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, false)
+  if (k > 0) g.ellipse(0, 0, Math.max(rx, 0.01), r, 0, Math.PI / 2, -Math.PI / 2, true)
+  else g.ellipse(0, 0, Math.max(rx, 0.01), r, 0, Math.PI / 2, Math.PI * 1.5, false)
+  g.closePath(); g.fillStyle = '#F0ECDC'; g.fill()
+  g.clip(); g.fillStyle = 'rgba(176,170,150,.45)'
+  for (const [cx, cy, cr] of CRATERS) { g.beginPath(); g.arc(cx * r, cy * r, cr * r, 0, 6.283); g.fill() }
+  g.restore()
 }
 
 // ── Pieces ──────────────────────────────────────────────────────────────
@@ -641,6 +674,98 @@ function drawTruck(g, D, x, y, u, o) {
     const wv = Math.sin(o.t / 400) * 1 * u
     g.fillStyle = D([44, 84, 160]); poly(g, [[x - 26 * u, y - 40 * u], [x - 14 * u, y - 37 * u + wv], [x - 25.4 * u, y - 34 * u]]); g.fill()
   }
+}
+
+// ── The pets ────────────────────────────────────────────────────────────
+// Two dogs chase each other around the front yard all day and sleep by the
+// porch after dark. The cat finds a lounging spot for the season — the
+// fence in spring, the warm truck hood in summer, the porch steps in fall —
+// and on winter days and every night it's up in the lit attic window.
+const DOGS = [
+  { coat: [214, 160, 84], ear: [176, 118, 56], chest: [244, 222, 180] },   // golden
+  { coat: [44, 40, 44], ear: [30, 28, 30], chest: [240, 238, 232] },       // black and white
+]
+const CAT = { coat: [222, 140, 64], stripe: [176, 96, 40] }
+function drawPets(g, D, o) {
+  const { u, X, gy, fy, glow, season, snowGround, t, truckY } = o
+  if (glow >= 0.55) {
+    dog(g, D, X(-42), gy + 2 * u, u, { ...DOGS[0], dir: 1, sleep: true, t })
+    dog(g, D, X(-58), gy + 3 * u, u, { ...DOGS[1], dir: -1, sleep: true, t: t + 1500 })
+  } else {
+    // A loop across the front yard; the second dog is a step behind, chasing
+    const w = t / 1500
+    for (const [i, lag, amp, dy] of [[0, 0, 68, 0], [1, 0.6, 62, 3]]) {
+      const a = w - lag, x = X(-96 + amp * Math.sin(a)), y = fy - 1 * u + dy * u + Math.sin(2 * a) * 2 * u
+      dog(g, D, x, y, u, { ...DOGS[i], dir: Math.cos(a) >= 0 ? 1 : -1, run: true, phase: t / 85 + i * 1.3, t })
+    }
+  }
+  // The cat
+  const inside = glow >= 0.55 || season === 'winter' || snowGround
+  if (inside) cat(g, D, X(1), gy - 76.5 * u, u * 0.62, { t, dir: 1 })
+  else if (season === 'spring') cat(g, D, X(-92), gy - 14.5 * u, u * 0.8, { t, dir: -1 })
+  else if (season === 'summer') cat(g, D, X(92) - 21 * u, truckY - 20.5 * u, u * 0.8, { t, dir: 1 })
+  else cat(g, D, X(7), gy - 3 * u, u * 0.8, { t, dir: -1 })
+}
+
+function dog(g, D, x, y, u, o) {
+  const s = u * 1.05
+  shadow(g, x, y, 9 * s, 1.5 * s)
+  g.save(); g.translate(x, y); g.scale(o.dir, 1)
+  g.lineCap = 'round'
+  if (o.sleep) {
+    // Curled up, breathing slowly, tail wrapped round
+    const br = 1 + 0.04 * Math.sin(o.t / 900)
+    g.fillStyle = D(o.coat); g.beginPath(); g.ellipse(0, -3.6 * s, 8.5 * s * br, 3.8 * s * br, 0, 0, 6.283); g.fill()
+    g.strokeStyle = D(o.coat); g.lineWidth = 1.8 * s; g.beginPath(); g.moveTo(-7.5 * s, -2.5 * s); g.quadraticCurveTo(-9 * s, 1 * s, -3 * s, 0.4 * s); g.stroke()
+    g.fillStyle = D(o.coat); g.beginPath(); g.arc(7.4 * s, -2.8 * s, 3.1 * s, 0, 6.283); g.fill()
+    g.fillStyle = D(o.chest); g.beginPath(); g.ellipse(9.8 * s, -2 * s, 2 * s, 1.4 * s, 0, 0, 6.283); g.fill()
+    g.fillStyle = D(o.ear); g.beginPath(); g.ellipse(6.2 * s, -3.2 * s, 1.3 * s, 2.4 * s, 0.5, 0, 6.283); g.fill()
+    g.strokeStyle = D([40, 30, 28]); g.lineWidth = 0.5 * s; g.beginPath(); g.arc(8.4 * s, -3.6 * s, 0.7 * s, 0.2, 2.9); g.stroke()
+    g.restore(); return
+  }
+  const bob = Math.abs(Math.sin(o.phase)) * 1.6 * s, by = -8 * s - bob
+  // Legs, in a gallop
+  const leg = (lx, sw) => { g.beginPath(); g.moveTo(lx, by + 2 * s); g.lineTo(lx + Math.sin(sw) * 3.4 * s, -0.6 * s); g.stroke() }
+  g.strokeStyle = D(mix(o.coat, [0, 0, 0], 0.2)); g.lineWidth = 1.6 * s
+  leg(5 * s, o.phase + 0.6); leg(-5 * s, o.phase + 2.2)
+  g.strokeStyle = D(o.coat)
+  leg(4 * s, o.phase); leg(-6 * s, o.phase + 1.6)
+  // Tail, wagging
+  g.lineWidth = 1.6 * s
+  g.beginPath(); g.moveTo(-7.4 * s, by - 1 * s); g.quadraticCurveTo(-10 * s, by - 3 * s, -11.5 * s, by - 5.5 * s + Math.sin(o.t / 80) * 1.8 * s); g.stroke()
+  // Body, chest, head
+  g.fillStyle = D(o.coat); g.beginPath(); g.ellipse(0, by, 8 * s, 3.8 * s, 0, 0, 6.283); g.fill()
+  g.fillStyle = D(o.chest); g.beginPath(); g.ellipse(7 * s, by + 0.2 * s, 1.5 * s, 2.6 * s, -0.5, 0, 6.283); g.fill()
+  const hx = 8.6 * s, hy = by - 4.4 * s
+  g.fillStyle = D(o.coat); g.beginPath(); g.arc(hx, hy, 3.3 * s, 0, 6.283); g.fill()
+  g.beginPath(); g.ellipse(hx + 3 * s, hy + 1 * s, 2.3 * s, 1.6 * s, 0, 0, 6.283); g.fill()
+  g.fillStyle = D([30, 24, 24]); g.beginPath(); g.arc(hx + 5.1 * s, hy + 0.6 * s, 0.75 * s, 0, 6.283); g.fill()
+  g.beginPath(); g.arc(hx + 1.1 * s, hy - 0.9 * s, 0.5 * s, 0, 6.283); g.fill()
+  g.fillStyle = D([232, 110, 120]); g.beginPath(); g.ellipse(hx + 3.4 * s, hy + 2.8 * s, 0.8 * s, 1.1 * s, 0, 0, 6.283); g.fill()
+  // Floppy ear, flapping as it runs
+  g.fillStyle = D(o.ear); g.save(); g.translate(hx - 1.2 * s, hy - 1.6 * s); g.rotate(0.5 + Math.sin(o.phase) * 0.35)
+  g.beginPath(); g.ellipse(0, 1.8 * s, 1.3 * s, 2.6 * s, 0, 0, 6.283); g.fill(); g.restore()
+  g.lineCap = 'butt'; g.restore()
+}
+
+function cat(g, D, x, y, s, o) {
+  g.save(); g.translate(x, y); g.scale(o.dir, 1)
+  // Tail hanging over the edge, swishing slowly
+  const sw = Math.sin(o.t / 1300) * 1.6 * s
+  g.strokeStyle = D(CAT.coat); g.lineWidth = 1.5 * s; g.lineCap = 'round'
+  g.beginPath(); g.moveTo(-5 * s, -1.5 * s); g.quadraticCurveTo(-8 * s, 1 * s, -7.5 * s + sw, 5.5 * s); g.stroke()
+  // A loaf of cat, eyes closed in the sun (or the lamplight)
+  g.fillStyle = D(CAT.coat); g.beginPath(); g.ellipse(0, -3 * s, 6.2 * s, 3.2 * s, 0, 0, 6.283); g.fill()
+  g.strokeStyle = D(CAT.stripe); g.lineWidth = 0.7 * s
+  for (const dx of [-3, -1, 1]) { g.beginPath(); g.arc(dx * s, -1 * s, 3 * s, -2.2, -1.2); g.stroke() }
+  const hx = 5 * s, hy = -5.6 * s
+  g.fillStyle = D(CAT.coat); g.beginPath(); g.arc(hx, hy, 2.7 * s, 0, 6.283); g.fill()
+  poly(g, [[hx - 2.4 * s, hy - 1 * s], [hx - 1.8 * s, hy - 4.2 * s], [hx - 0.2 * s, hy - 2.4 * s]]); g.fill()
+  poly(g, [[hx + 0.4 * s, hy - 2.5 * s], [hx + 2 * s, hy - 4.2 * s], [hx + 2.5 * s, hy - 1 * s]]); g.fill()
+  g.fillStyle = D([244, 226, 200]); g.beginPath(); g.ellipse(hx + 0.6 * s, hy + 1.2 * s, 1.4 * s, 1 * s, 0, 0, 6.283); g.fill()
+  g.strokeStyle = D([60, 36, 24]); g.lineWidth = 0.45 * s
+  for (const ex of [-0.9, 1.4]) { g.beginPath(); g.arc(hx + ex * s, hy - 0.3 * s, 0.6 * s, 0.3, 2.8); g.stroke() }
+  g.lineCap = 'butt'; g.restore()
 }
 
 // ── The family ──────────────────────────────────────────────────────────
