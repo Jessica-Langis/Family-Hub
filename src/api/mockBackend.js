@@ -50,6 +50,12 @@ let choresStore = [
   { id: 9, name: 'Pack backpack for school', who: 'nova', frequency: 'Weekdays', dueDate: daysFromToday(0),  done: false, notes: '', completedAt: '' },
   // Shared chore — "Tori & Nova" in Who shows on both kids' To Do lists
   { id: 10, name: 'Tidy the playroom',       who: 'Tori & Nova', frequency: '', dueDate: daysFromToday(2),  done: false, notes: '', completedAt: '' },
+  // Someday projects, a seasonal job, and finished ones the scene can show
+  { id: 11, name: 'Remove the old stumps',   who: 'dad', frequency: '', dueDate: '', done: false, notes: 'Rent a grinder', completedAt: '', category: 'Yardwork' },
+  { id: 12, name: 'Paint the hall cabinets', who: '',    frequency: '', dueDate: '', done: false, notes: '', completedAt: '', category: 'Home improvement', subtasks: '[x] Buy paint|[ ] Sand doors|[ ] Two coats' },
+  { id: 13, name: 'Winterize the RV and boat', who: 'dad', frequency: '', dueDate: '', done: false, notes: '', completedAt: '', category: 'Seasonal maintenance', season: 'Fall' },
+  { id: 14, name: 'Put up the outdoor Christmas lights', who: 'dad', frequency: '', dueDate: '', done: true, notes: '', completedAt: hoursAgo(30), category: 'Decorating' },
+  { id: 15, name: 'Mow and edge the lawn',   who: '', frequency: 'Weekly', dueDate: '', done: true, notes: '', completedAt: hoursAgo(20), category: 'Yardwork' },
 ]
 
 // kind / pinned / expires / dismissed: the Bulletin tab's E–H columns
@@ -283,12 +289,29 @@ const hubStores = {
   })),
   sunday_plans: [{ id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' }],
   // Family votes: options and votes are |- and ;-separated text
+  // Shopping details for items on the grocery list (by item name)
+  shopping: [
+    { id: 2, item: 'Paper towels', category: 'Household Essentials', qty: '2', note: '', store: 'Costco', purchased: '', purchasedAt: '', addedAt: daysFromToday(-2) },
+    { id: 3, item: 'Dog food', category: 'Pets', qty: '', note: 'Large bag', store: '', purchased: 'Yes', purchasedAt: hoursAgo(6), addedAt: daysFromToday(-4) },
+  ],
+  // The Movies tab, as the app now uses it
+  watch: [
+    { id: 2, title: 'Spirited Away', type: 'Movie', status: 'Want to Watch', service: 'Max', runtime: '125', moods: 'Atmospheric,Adventure', audience: 'Whole family', flags: '' },
+    { id: 3, title: 'Ted Lasso', type: 'Show', status: 'Finished', service: 'Apple TV+', rating: 'Loved It', moods: 'Funny,Comfort', audience: 'Adults' },
+    { id: 4, title: 'The Bear', type: 'Show', status: 'Watching', service: 'Hulu', season: '2', episode: '4', group: 'Mom and Dad', runtime: '30', moods: 'Gripping,Clever', audience: 'Adults', flags: 'Language' },
+    { id: 5, title: 'Wednesday', type: 'Show', status: 'Watching', service: 'Netflix', season: '1', episode: '6', group: 'Whole family', runtime: '50', moods: 'Atmospheric,Clever,Twisted', audience: 'Whole family' },
+    { id: 6, title: 'Knives Out', type: 'Movie', status: 'Want to Watch', service: 'Prime Video', runtime: '130', moods: 'Clever,Twisted,Gripping', audience: 'Whole family', flags: 'Graphic violence' },
+    { id: 7, title: 'Stranger Things', type: 'Show', status: 'Awaiting Release', service: 'Netflix', release: daysFromToday(40), notes: 'Final season' },
+  ],
+  activities: [
+    { id: 2, name: 'Hot chocolate night', lastDone: daysFromToday(-3), favorite: 'Yes', rating: 'Loved It' },
+  ],
   polls: [
     { id: 2, question: 'Movie for Friday night?', kind: 'Movie', options: 'Paddington|The Goonies|Moana 2',
       votes: 'Tori=2;Nova=2', status: 'Open', createdBy: 'Mom', created: daysFromToday(-1), closes: daysFromToday(2) },
   ],
 }
-const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key' }
+const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key', shopping: 'item', activities: 'name' }
 
 // Same rules as hubWrite in the GAS script: only fields sent are written,
 // and update/delete find the row by `expect` if its number has moved
@@ -383,6 +406,7 @@ function handlePost(base, fields) {
           id: nextIdFor(choresStore), name: fields.name || '', who: fields.who || '',
           frequency: fields.frequency || '', dueDate: fields.dueDate || '',
           done: false, notes: fields.notes || '', completedAt: '',
+          category: fields.category || '', season: fields.season || '', subtasks: fields.subtasks || '', scene: fields.scene || '',
         })
         return { status: 'ok' }
       }
@@ -394,6 +418,7 @@ function handlePost(base, fields) {
           c.frequency = fields.frequency ?? c.frequency
           c.dueDate   = fields.dueDate ?? c.dueDate
           c.notes     = fields.notes ?? c.notes
+          for (const k of ['category', 'season', 'subtasks', 'scene']) if (fields[k] !== undefined) c[k] = fields[k]
         }
         return { status: 'ok' }
       }

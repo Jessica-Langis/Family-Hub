@@ -4,6 +4,7 @@ import { collectTournaments, tournamentForGlance } from '../utils/wrestling'
 import useFamilyData, { useTick } from '../family/useFamilyData'
 import { isEatingOut, now as ctxNow } from '../family/context'
 import { preview, seasonOf } from './sky'
+import { sceneOf, categoryOf, isDoneNow } from '../pages/Unwind/householdRules'
 
 // ── What the family has been up to, for the scene ─────────────────────
 // Reads what the hub already keeps (useFamilyData) so the picture changes
@@ -74,6 +75,14 @@ export function familyMood(data, t = ctxNow()) {
     const a = daysAgo(r.date)
     if (a != null && a >= 0 && a <= 30) add('wrestling', 240 * recency(a))
   }
+  // Bigger household projects finished lately (home improvement, the yard)
+  for (const c of data.chores || []) {
+    const a = daysAgo(c.completedAt)
+    if (c.completedAt && a != null && a >= 0 && a <= 21 && /improvement|landscap|yard|decorat|seasonal/i.test(categoryOf(c))) add('nest', 45 * recency(a))
+  }
+  // Beyond the Screen and shows/movies the family has actually done/watched
+  for (const x of data.activities || []) { const a = daysAgo(x.lastDone); if (a != null && a >= 0 && a <= 30) add('play', 70 * recency(a)) }
+  for (const w of data.watch || []) { const a = daysAgo(w.lastWatched); if (a != null && a >= 0 && a <= 14) add('play', 35 * recency(a)) }
   // Tonight's home-cooked dinner, once it's dinnertime
   const tonight = (data.dinners || []).find(d => d.date === dateParts(t) && d.name)
   if (tonight && !isEatingOut(tonight.name) && t.getHours() >= 17) add('cook', 60)
@@ -96,7 +105,11 @@ export function moodLine(mood, season = seasonOf()) {
 // ── Calendar moments ──
 // Preview: ?moment=garbage,tournament,bags,birthday,december,halloween,
 // pumpkins,july4,bus,walk,recess,movie,gamenight,trip,away,camping,paddle,
-// bbq,bunting,presents,gearaway,tourneydone,paddledone
+// bbq,bunting,presents,gearaway,tourneydone,paddledone, and from the
+// And Stuff tab: mowed,paint,ladder,watering,cleared,bins,garage,plants,
+// covers,decor,patio,patiocovered,groceries,hardware,pettoy,gifts,
+// popcorn,leftovers,fire,firelit,embers,games,gaming,soda,puzzle,snacks,
+// cocoa,sundae,music
 export function familyMoments(data, t = ctxNow()) {
   const m = {}
   const force = preview('moment')
@@ -108,6 +121,7 @@ export function familyMoments(data, t = ctxNow()) {
       else if (k === 'camping') m.trip = { state: 'upcoming', camping: true }
       else if (k === 'presents') m.presents = 6
       else if (k === 'tourneydone') m.tourneyDone = true
+      else if (HOME_KEYS[k]) Object.assign(m, HOME_KEYS[k])
       else if (k === 'paddledone') m.paddleDone = true
       else m[k] = true
     }
@@ -174,6 +188,93 @@ export function familyMoments(data, t = ctxNow()) {
   // nothing's coming up for six weeks → the gear goes in a bin by the garage
   const past = (data?.wrestling || []).map(r => daysAgo(r.date)).filter(a => a != null && a >= 0)
   if (past.length && Math.min(...past) <= 10 && !tournaments.some(x => dayDiff(x.date) >= 0 && dayDiff(x.date) <= 45)) m.gearAway = true
+  Object.assign(m, homeMoments(data, t, m))
+  return m
+}
+
+// ── From the And Stuff tab: the house, the shopping, the evening ───────
+// Three kinds of change, from what's been planned and done:
+//   getting ready  — something planned for tonight (popcorn and blankets
+//                    out for a movie, chairs round the fire pit)
+//   happening now  — that plan, during its evening hours (the TV's glow,
+//                    the fire lit)
+//   just done      — props left out for a day or so (an empty popcorn bowl,
+//                    embers, grocery bags on the porch, paint cans, a ladder)
+//   lasting        — finished projects that stay while they make sense
+//                    (new plants through the growing season, covers on the
+//                    RV and boat through the winter, extra decorations
+//                    through the holidays, patio furniture out or covered)
+// Everything comes from whether a task is done right now, so reopening a
+// task takes its change back out. To keep the yard from filling up, only
+// the highest few props are shown (see the cap at the end).
+const HOME_KEYS = {
+  mowed: { mowed: true }, paint: { paintCans: true }, ladder: { ladder: true }, watering: { wateringCan: true },
+  cleared: { cleared: true }, bins: { binsOut: true }, garage: { garageOpen: true }, plants: { newPlants: true },
+  covers: { covers: true }, decor: { extraDecor: true }, patio: { patio: 'out' }, patiocovered: { patio: 'covered' },
+  groceries: { groceryBags: true }, hardware: { hardware: true }, pettoy: { petToy: true }, gifts: { gifts: true },
+  popcorn: { watchNight: 'ready' }, leftovers: { watchNight: 'recent' },
+  fire: { act: { key: 'fire', state: 'ready' } }, firelit: { act: { key: 'fire', state: 'now' } }, embers: { act: { key: 'fire', state: 'recent' } },
+  games: { act: { key: 'games', state: 'recent' } }, gaming: { act: { key: 'gaming', state: 'now' } }, soda: { act: { key: 'soda', state: 'now' } },
+  puzzle: { act: { key: 'puzzle', state: 'recent' } }, snacks: { act: { key: 'snacks', state: 'ready' } }, cocoa: { act: { key: 'cocoa', state: 'now' } },
+  sundae: { act: { key: 'sundae', state: 'now' } }, music: { act: { key: 'music', state: 'now' } },
+}
+const ACT_KEYS = [['fire', /fire|s'?mores/i], ['gaming', /video game|gaming/i], ['games', /board game|card game|trivia/i], ['soda', /soda/i], ['puzzle', /puzzle/i],
+  ['snacks', /snack|taste test|popcorn tasting/i], ['lightdrive', /light drive/i], ['music', /music|karaoke/i], ['cocoa', /hot chocolate|cocoa/i], ['sundae', /sundae|ice cream/i], ['tv', /video night|movie/i]]
+const hoursSince = (s, t) => { const d = s ? new Date(String(s).length <= 10 ? `${s}T12:00:00` : s) : null; return d && !isNaN(d) ? (t - d) / 36e5 : Infinity }
+
+export function homeMoments(data, t, already = {}) {
+  const m = {}
+  if (!data) return m
+  const today = dateParts(t), h = t.getHours() + t.getMinutes() / 60, mo = t.getMonth()
+  // Household
+  for (const c of data.chores || []) {
+    if (!isDoneNow(c, t)) continue
+    const tag = sceneOf(c), age = hoursSince(c.completedAt, t)
+    if (age < 0) continue
+    if (age <= 36) {
+      if (tag === 'mow' || tag === 'hedges') m.mowed = true
+      if (tag === 'paint') m.paintCans = true
+      if (tag === 'repair') m.ladder = true
+      if (tag === 'garden') m.wateringCan = true
+      if (tag === 'snow') m.cleared = true
+      if (tag === 'garage') m.garageOpen = true
+    }
+    if (tag === 'garbage' && age <= 16) m.binsOut = true
+    // Lasting changes, while they make sense
+    const done = new Date(c.completedAt)
+    if (tag === 'landscape' && mo >= 2 && mo <= 9 && done.getFullYear() === t.getFullYear() && done.getMonth() >= 2) m.newPlants = true
+    if (tag === 'winterize' && (mo >= 9 || mo <= 3) && age < 200 * 24) m.covers = true
+    if (tag === 'decorate' && ((mo === 10 && t.getDate() >= 15) || mo === 11 || (mo === 0 && t.getDate() <= 6)) && age < 60 * 24) m.extraDecor = true
+    if (tag === 'patio' && age < 120 * 24) m.patio = /put away|cover|store|winter/i.test(c.name) ? 'covered' : 'out'
+  }
+  // Shopping: just back with it (the last few hours)
+  for (const s of data.shopping || []) {
+    if (!/^yes$/i.test(s.purchased || '') || hoursSince(s.purchasedAt, t) > 5) continue
+    if (s.category === 'Groceries') m.groceryBags = true
+    if (s.category === 'Home & Hardware') m.hardware = true
+    if (s.category === 'Pets') m.petToy = true
+    if (mo === 11 && /gift|present|wrap/i.test(`${s.item} ${s.note || ''}`)) m.gifts = true
+  }
+  // Unwind: tonight's plan, and what was just watched or done
+  const evening = h >= 18.5 && h < 22.5
+  const planned = (data.watch || []).find(w => w.planned === today)
+  if (planned) m.watchNight = evening ? 'now' : 'ready'
+  else if ((data.watch || []).some(w => hoursSince(w.lastWatched, t) <= 16)) m.watchNight = 'recent'
+  for (const a of data.activities || []) {
+    const key = ACT_KEYS.find(([, re]) => re.test(a.name || ''))?.[0]
+    if (!key) continue
+    if (a.planned === today) {
+      if (key === 'lightdrive') { if (evening) m.trip = m.trip || { state: 'active' } }
+      else if (key === 'tv') m.watchNight = evening ? 'now' : 'ready'
+      else m.act = { key, state: evening ? 'now' : 'ready' }
+    } else if (hoursSince(a.lastDone, t) <= 18 && !m.act && key !== 'lightdrive' && key !== 'tv') m.act = { key, state: 'recent' }
+  }
+  if (m.watchNight === 'now') m.movie = true
+  if (m.act?.key === 'games' && m.act.state === 'now') { m.gamenight = true; delete m.act }
+  // Don't crowd the yard: keep the most telling few
+  const yard = ['patio', 'covers', 'paintCans', 'ladder', 'wateringCan', 'binsOut', 'groceryBags', 'petToy', 'gifts']
+  const shownYard = yard.filter(k => m[k] || already[k])
+  for (const k of shownYard.slice(4)) delete m[k]
   return m
 }
 

@@ -182,7 +182,7 @@ export function ingredientsInLine(line) {
 
 // The INGREDIENTS section of a recipe's text (lines until the next
 // heading), or nothing for a link or a recipe without that section
-function ingredientLines(text) {
+export function ingredientLines(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim())
   const start = lines.findIndex(l => /^ingredients:?$/i.test(l))
   if (start === -1) return []

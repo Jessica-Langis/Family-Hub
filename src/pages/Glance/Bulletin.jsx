@@ -38,7 +38,7 @@ const rememberVoter = v => { try { localStorage.setItem(VOTER_KEY, v) } catch { 
 
 // Votes are stored as "Tori=2;Nova=0" (name = option number)
 export const parseVotes = s => Object.fromEntries(String(s || '').split(';').map(x => x.split('=')).filter(([n, v]) => n && v !== undefined && v !== '').map(([n, v]) => [n.trim(), Number(v)]))
-const encodeVotes = v => Object.entries(v).map(([n, i]) => `${n}=${i}`).join(';')
+export const encodeVotes = v => Object.entries(v).map(([n, i]) => `${n}=${i}`).join(';')
 export const pollOptions = p => String(p.options || '').split('|').map(s => s.trim()).filter(Boolean)
 export function pollLeader(p) {
   const opts = pollOptions(p), votes = parseVotes(p.votes)
@@ -214,9 +214,10 @@ function NoteForm({ note, onClose, onSaved }) {
 }
 
 // ── Start a vote ──
-const POLL_KINDS = ['Dinner', 'Movie', 'Outing', 'Activity', 'Restaurant']
-function PollForm({ onClose, onSave }) {
-  const [f, setF] = useState({ question: '', kind: '', options: ['', ''], createdBy: lastVoter(), closes: '' })
+const POLL_KINDS = ['Dinner', 'Movie', 'Show', 'Game', 'Activity', 'Outing', 'Restaurant']
+// Also used by And Stuff's Unwind (one voting system, shared)
+export function PollForm({ onClose, onSave, initial = {} }) {
+  const [f, setF] = useState({ question: initial.question || '', kind: initial.kind || '', options: initial.options?.length ? [...initial.options, ...(initial.options.length < 2 ? [''] : [])] : ['', ''], createdBy: lastVoter(), closes: '' })
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   const opts = f.options.map(o => o.trim()).filter(Boolean)
   const ok = f.question.trim() && opts.length >= 2
@@ -245,7 +246,7 @@ function PollForm({ onClose, onSave }) {
 }
 
 // ── Vote ──
-function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
+export function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
   const [who, setWho] = useState(lastVoter())
   const opts = pollOptions(poll), votes = parseVotes(poll.votes)
   const { counts, leaders } = pollLeader(poll)
