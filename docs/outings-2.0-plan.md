@@ -1,0 +1,262 @@
+# Outings 2.0 — Phase 0: architecture review and plan
+
+Status: Phase 0 done (review only, no behavior changed). Phase 1 not started.
+Spec: "Home Base — Outings 2.0" (sections 1–17).
+
+---
+
+## 1. What exists today
+
+### Files
+| File | Role |
+|---|---|
+| `src/pages/Outings/Outings.jsx` (348 lines) | The whole page: `SundayPlanner`, `SundayRow`, `PlanForm`, `AdventuresPanel`, `AdventureForm`. Calendar → Sundays derivation lives inline in the page component. |
+| `src/pages/Outings/Outings.css` | Two equal columns, `FitList` rows, no scroll. |
+| `src/utils/adventures.js` | `ADVENTURE_KINDS`, `SEASONS`, `MAX_DRIVE_MIN` (90), `seasonOf`, `inSeason`, `isBeen`, `ADVENTURE_STARTERS` (13 Chelan County places), `suggestFor` (one rotating suggestion per open Sunday). |
+| `chores_gas_script.gs` → `HUB_TABLES.adventures`, `HUB_TABLES.sunday_plans` | Sheet schema. Generic hub read/write (`hubRead`, `hubWrite`). |
+| `src/api/mockBackend.js` | 9 starter adventures, 1 past Sunday plan. |
+
+### Sheet schemas (current)
+**Adventures** (`adventures`, no key; client identity = `name`)
+
+| Field | Column | Values in use |
+|---|---|---|
+| name | Name | free text, unique in practice |
+| kind | Type | Hike, Paddle, Picnic, Snow, Indoors, Town (or blank) |
+| drive | Drive (min) | digits or blank (starters ship blank) |
+| seasons | Best Season | comma list of Spring/Summer/Fall/Winter; blank = any |
+| been | Been There | "Yes" or blank |
+| notes | Notes | free text |
+| addedBy | Added By | Tori / Nova / Mom / Dad / blank |
+| place | Map Search | address/trailhead for directions links |
+
+**SundayPlans** (`sunday_plans`, key = `date`)
+
+| Field | Column | Notes |
+|---|---|---|
+| date | Date | yyyy-MM-dd. One plan per date (upsert by date). |
+| plan | Plan | free text; usually an adventure name, but not linked by id |
+| note | Note | in the schema, not used by the UI |
+
+Nothing in the schema says "Sunday" except the sheet name; any date already works.
+
+### How the GAS hub tables behave (matters for migration)
+- Reads return only the configured fields. **Columns the app doesn't know about are left alone.**
+- Writes set only the fields sent. **Missing columns are added to the header on first write** (`hubColumns(…, grow)`).
+- Update/delete send the row number plus `expect` (identity fields). If rows shifted, the row is found by identity instead.
+- All writes run under `LockService`.
+
+→ New fields are **additive columns**. Old rows keep blank cells = "unknown". No data rewrite is needed.
+
+### Downstream consumers (must keep working)
+| Consumer | What it reads | Where |
+|---|---|---|
+| At a Glance: Today focus | `plans[today]` → "Today's adventure: X" | `family/context.js:472` |
+| At a Glance: Needs Attention | Thu–Sat, next Sunday open & unplanned → soft "Sunday has no plan yet" (urgency 22) | `context.js:421` |
+| At a Glance: Quick Actions | "Plan Sunday" (score 72) → intent `plan-sunday` | `Glance/QuickActions.jsx:15` |
+| At a Glance: opportunities | "Sunday looks open", "This weekend looks wide open", "Sunny Tue — consider an outing" → Outings tab | `context.js:333–358` |
+| At a Glance: Week strip / day detail | "Open — adventure?", "Looks open — plan an adventure" → `plan-sunday` | `WeekStrip.jsx:58`, `glanceShared.jsx:115` |
+| Coming Up | plans in the next 30 days, kind `plan` ("Sunday plan" label, mountain icon) | `context.js:438`, `SideCards.jsx:40` |
+| Screensaver rotating line | "A good afternoon for an adventure" (Sunday, before 4, open) | `context.js:525` |
+| Scene mood | past plans in last 30 days weight `outings` (bike/sled, kayak on truck) | `useFamilyScene.js:72`, `paint.js:308,322` |
+| Scene hotspot | truck → Outings when no tournament | `TopBar.jsx:31` |
+| Intents | `outings: plan-sunday` | `utils/intents.js:13` |
+| Family data | loads `plans` and `adventures` (adventures loaded but not yet used) | `useFamilyData.js:34–35` |
+| Polls | kind "Outing" exists in `POLL_KINDS`; `PollForm` takes `initial` options | `Glance/Bulletin.jsx:217–220` |
+
+### Reusable pieces
+- **Calendar reading:** `flattenEvents` (has `time`, `endTime`, `kind`, `routine`, `major`), `isOver`, `collectTournaments`, `getNextUSHolidays`. Opportunity detection should build on these, not re-parse the calendar.
+- **Weather:** `useWeather()` → 7 days of NWS forecast with dates. `sky.js` has NOAA sunrise/sunset from home lat/lon (daylight).
+- **Voting:** `PollForm` (`initial` options), `parseVotes`/`encodeVotes`, the `fh_voter` "who are you" memory per device. Reuse it for "I'm interested" and "Start a vote".
+- **Roulette:** `RecipeRoulette.jsx` reel (strip of names, 3.2 s spin, toggles remembered per device). Factor the reel out into a shared component; Recipes and Outings each supply the pool and actions.
+- **Layout:** `Panel`, `FitList`/`useAutoFit` (no-scroll text fitting), `Chips`, `Modal`/`Field`, `PersonTag` (family colors), `EmptyState`, `Icon`, `directionsUrl`.
+- **Intents:** `useIntent` / `goTo` for deep links into the tab.
+
+---
+
+## 2. Architectural concerns found
+
+1. **Two different definitions of an "open Sunday".**
+   - The Outings page counts a Sunday as open when it has no wrestling.
+   - `context.js` counts it as open when it has no non-routine event and no plan.
+   - So At a Glance can say "Sunday is wide open" while Outings shows it as taken, or the other way round.
+   - **Fix:** one shared free-time module (`family/freeTime.js`), used by both.
+2. **Plans aren't linked to adventures.**
+   - `plan` is free text, matched to an adventure by name in `suggestFor`.
+   - Renaming an adventure orphans its plans.
+   - **Fix:** keep `plan` as the display text (so every consumer above keeps working) and add an optional `adventure` field that holds the adventure's name at plan time. Match by that field, and fall back to the text.
+3. **Stale-save risk for per-person lists.**
+   - "Interested: Tori;Nova" in one cell means read-modify-write on the client.
+   - If two devices toggle at once, the last save wins and silently drops a name.
+   - Poll votes already have this problem (pre-existing).
+   - **Fix:** a GAS `toggle_member` action that adds or removes one name inside the script lock. It's small, and once it exists votes can use it too.
+4. **Calendar as the source of truth vs. plans in a sheet.**
+   - Plans live in SundayPlans, not on the Google Calendar.
+   - Writing calendar events from "Plan it" would show the outing twice in Coming Up (calendar event + sheet plan) unless deduplicated.
+   - **Recommendation:** keep the sheet as the plan store for Phases 1–3. The calendar stays the source of truth for *busy* time. See open question Q1.
+5. **Drive time is mostly unknown.**
+   - Starters ship blank, so most "fits in 2 hours" checks can't be confirmed.
+   - The spec says unknown ≠ fits.
+   - Phase 3 eligibility will mark these "drive time unknown" instead of excluding them. Phase 4 can fill drive times once per place server-side (GAS, cached in the Drive column, marked as estimated).
+6. **Multi-day timed events.**
+   - GAS repeats the same start/end clock times on every day of a multi-day timed event.
+   - Free-time detection should treat the middle days of such an event as fully busy.
+7. **The weather horizon is 7 days.**
+   - Opportunities further out show "no forecast yet", never invented weather.
+8. **Kiosk space.**
+   - At 1366×768, after the top bar and bottom nav, about 560 px of height is left for the opportunity strip, the board (4 cards) and the side column.
+   - **Proposal:** Upcoming Adventures and Who's Choosing go inside the bucket-list column as compact rows, not as their own row.
+   - Cards show at most 6 lines; detail opens in a modal.
+9. **Scope creep in the schema.**
+   - The spec lists ~15 possible attributes.
+   - Add a column only when a phase actually reads it (see section 3); no speculative fields.
+
+---
+
+## 3. Migration approach (backwards compatible)
+
+**Rules**
+- Never rename or remove an existing column or sheet. (`SundayPlans` keeps its name; the UI just stops saying "Sunday".)
+- New columns are optional. A blank cell means unknown, and the app shows it as unknown.
+- Old `Type` values map to new categories in code (`categoryOf(a)`). Nothing is rewritten in the sheet. A new `Category` column wins when filled.
+- `plan-sunday` intent stays as an alias for "plan the next open day, Sunday first".
+- Context.js's `plans` map (date → text) and the `plan` Coming Up kind stay. The label changes from "Sunday plan" to "Outing".
+
+**Old Type → new category**
+
+| Type | Category |
+|---|---|
+| Hike | Get Outside |
+| Paddle | Get on the Water |
+| Picnic | Get Outside |
+| Snow | Winter Adventures |
+| Indoors | Play Together |
+| Town | Explore Somewhere |
+| blank | Something Different (shown without a category badge) |
+
+**New columns, by the phase that needs them** (each is a GAS handoff: a `HUB_TABLES` field list edit)
+
+| Phase | Sheet | Column (field) | Meaning |
+|---|---|---|---|
+| 1 | SundayPlans | Adventure (`adventure`) | adventure name the plan came from (link) |
+| 1 | SundayPlans | Time (`time`) | optional start time, e.g. "4:30 PM" |
+| 1 | Adventures | Category (`category`) | one of the 9 spec categories |
+| 1 | Adventures | Description (`about`) | one-line description for the card |
+| 2 | Adventures | Interested (`interested`) | names, `;`-separated, written via `toggle_member` |
+| 2 | Adventures | Saved (`saved`) | "Yes" = on the bucket list |
+| 2 | Adventures | Not For Us (`skip`) | "Yes" = hidden from discovery (still listed under All) |
+| 2 | Adventures | Added (`added`) | date added, for "Recently added" (blank on old rows = not recent) |
+| 3 | Adventures | Time Needed (`minutes`) | on-site minutes (drive is separate) |
+| 3 | Adventures | Cost (`cost`) | Free / $ / $$ / $$$ |
+| 3 | Adventures | Effort (`effort`) | Easy / Moderate / Hard |
+| 3 | Adventures | Dogs (`dogs`) | Yes / No / blank |
+| 3 | Adventures | Hours (`hours`) | free text, e.g. "Sat–Sun 10–4" |
+| 4 | Adventures | Source, Source Link, Checked | Ours / Local / Found, URL, last verified date |
+
+**Kept as derived values, not stored**
+- Commitment level: from minutes + 2 × drive.
+- Planned: there's a future plan whose `adventure` matches.
+- "Let's do it again": been = Yes plus interested.
+- Last been: the most recent past plan for that adventure, falling back to the Been flag.
+- "Not today": per device, stored in localStorage with today's date. It resets tomorrow and isn't shared, so it never creates data to maintain.
+- Who's Choosing: rotates by count of past plans (Mom → Dad → Tori → Nova). It's computed, so there's nothing to keep in sync. An optional skip moves to the next person.
+
+---
+
+## 4. Opportunity detection rules (proposed, for Phase 1)
+
+These go in `family/freeTime.js`, shared with At a Glance. All thresholds sit in one config object.
+
+**Busy time**
+- A **busy block** is any non-routine timed event plus a 30 min buffer on each side, or any non-routine all-day event, which blocks the whole day.
+- Tournaments and trips block their whole span. Routine events (practice, garbage) block their time only, with no buffer.
+
+**Recreational hours**
+- Weekends and holidays: 9:00 AM to 8:00 PM.
+- Weekdays: 4:00 PM to 8:00 PM (after school and work).
+- Detected school breaks count as weekend days. These come from all-day events matching `break|no school|spring break|winter break|teacher (work|in-service)`.
+
+**Windows**
+- A **window** is a free stretch of 90 minutes or more inside recreational hours. Anything shorter isn't an opportunity.
+- Daylight: windows note how much daylight is left (from `sky.js`). They aren't cut at sunset, because cafés and bowling still fit.
+
+**Which windows show**
+Pick the first of each kind, dedupe by day, and show at most 4:
+1. **Right now**, if a window is open and 90 minutes or more remain.
+2. **Later today**.
+3. **Next free evening**.
+4. **This Saturday / This Sunday**.
+5. **Next holiday or break**.
+6. **Next open day**: the first whole free weekend or holiday day after these.
+
+A "More dates" chip opens a date picker for any day in the 91-day calendar window.
+
+**What each opportunity shows**
+- Label, date and time window, hours free.
+- Forecast high and condition when within 7 days; otherwise "forecast closer to the day".
+- No urgency styling, no counts of "unplanned" days. Needs Attention's "Sunday has no plan yet" stays soft (urgency 22), as it is today. See Q3.
+
+---
+
+## 5. Implementation checklist
+
+Legend: ✅ done · 🔶 current · ⬜ to do · ⏸ deferred
+
+### Phase 0 — Architecture and data review
+- ✅ Inspect Outings implementation
+- ✅ Reusable components, utilities, shared rules identified
+- ✅ Current schemas documented
+- ✅ Downstream consumers listed
+- ✅ Migration approach
+- ✅ Phased checklist (this list)
+- 🔶 Answers to the open questions (section 6)
+
+### Phase 1 — Discovery foundation (frontend; one small GAS handoff for 4 columns)
+- ⬜ `family/freeTime.js`: windows + opportunity picker; `context.js` `sundayOpen` and Outings both use it
+- ⬜ `outings/rules.js`: categories, `categoryOf`, commitment level, season fit (pure functions, no UI)
+- ⬜ New layout: heading (Surprise Us placeholder hidden until Phase 2, Add an Idea), opportunity strip, Discovery Board (~68%), bucket column (~32%) with Upcoming + Who's Choosing rows
+- ⬜ Adventure card (theme, name, description, icon, drive, commitment, season, why-now) + detail modal (notes, directions, map, edit)
+- ⬜ Category filter chips
+- ⬜ Plan for any date (+ optional time); writes `adventure` link; `plan-sunday` intent still works
+- ⬜ Coming Up label "Outing"; scene/Glance/Week strip unchanged
+- ⬜ Kiosk 1366×768 no scroll; phone 390 px usable
+- ⬜ Mock data extended; screenshots verified
+- ⬜ Remove old SundayPlanner/AdventuresPanel/`suggestFor` once replaced
+
+### Phase 2 — Family participation
+- ⬜ GAS `toggle_member` action (also offered to poll votes)
+- ⬜ Interest dots in family colors; "who's tapping" picker (reuses `fh_voter`)
+- ⬜ Bucket list: Save/Remove; groups Everyone's Interested, Most Wanted, Recently Added, Never Tried, Let's Do It Again
+- ⬜ Add an Idea (quick form: name, category, who)
+- ⬜ Not Today (device-local) / Not for Us (shared)
+- ⬜ Start a Vote → `PollForm` prefilled, kind Outing
+- ⬜ Who's Choosing rotation
+- ⬜ Shared roulette reel extracted from RecipeRoulette; Surprise Us modes Anything Goes / Let's Go Now / Something New
+
+### Phase 3 — Contextual intelligence
+- ⬜ Eligibility (time incl. round-trip drive, weather, temperature, daylight, season, hours, budget) with explicit "unknown" results
+- ⬜ Weighted ranking from one config (spec weights); seasonal table as data
+- ⬜ Themes chosen per card; no two cards with the same category+theme
+- ⬜ "Why now" explanations from the same scoring inputs
+- ⬜ Cost / effort / dog-friendly filters
+- ⬜ Stable board: seeded by day + inputs hash; changes only on the spec's refresh triggers or Shuffle
+
+### Phase 4 — External discovery
+- ⬜ Source evaluation (cost, limits, terms) — see Q4
+- ⬜ GAS fetch with key in Script Properties; cache sheet; dedupe by normalized name + place
+- ⬜ Drive-time fill for blank places (estimated, labeled)
+- ⬜ "New find" badge; source + freshness; never auto-saved to the bucket list
+- ⬜ Outings works fully with the source down
+
+### Phase 5 — ⏸ Deferred
+- ⏸ Worth combining / nearby pairs · ⏸ Expanded history · ⏸ Photos and memories
+
+---
+
+## 6. Open questions (need an answer before or during Phase 1)
+
+- **Q1. Calendar events for plans.** Keep plans in the sheet only (current, recommended), or also create a Google Calendar event when something is planned?
+- **Q2. Recreational hours.** Are weekday evenings from 4:00 PM, weekends 9:00 AM–8:00 PM, and a 90-minute minimum right for your family?
+- **Q3. The "Sunday has no plan yet" nudge.** The spec says open time should never read as a to-do. Keep the soft Thu–Sat nudge, turn it into a positive opportunity line ("Sunday's open — 3 ideas ready"), or drop it?
+- **Q4. External discovery budget.** Free-only sources, or is a small paid API acceptable for better data? Google Places / Distance Matrix have a monthly free credit; this needs a Cloud billing account.
+- **Q5. Home location for drive times.** Use the existing weather lat/lon as "home"? It's already in the config.
