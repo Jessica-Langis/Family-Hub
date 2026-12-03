@@ -30,6 +30,8 @@ import { Section, Poster, ServiceTag } from './unwindShared'
 // Votes use the same family voting as the Bulletin Board.
 const today = () => dateParts(appNow())
 const nowIso = () => appNow().toISOString()
+// A saved date or timestamp as a local date (a timestamp's UTC day can be tomorrow's)
+const asDate = v => { const s = String(v || ''); return new Date(s.length <= 10 ? `${s}T12:00:00` : s) }
 
 export default function UnwindPanel() {
   const watch = useHubTable('watch', { identity: ['title'] })
@@ -237,7 +239,7 @@ export default function UnwindPanel() {
             {activities.map(a => (
               <button key={a.name} className={`un-act${/yes/i.test(a.favorite || '') ? ' is-fav' : ''}${a.planned === today() ? ' is-planned' : ''}`} onClick={() => setActivity(a)}>
                 <span className="un-act-name">{a.name}</span>
-                <span className="un-act-meta">{a.flexible ? 'Flexible' : `${a.minutes} min`} · {a.setting || 'Indoors'}{a.lastDone ? ` · last ${new Date(String(a.lastDone).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</span>
+                <span className="un-act-meta">{a.flexible ? 'Flexible' : `${a.minutes} min`} · {a.setting || 'Indoors'}{a.lastDone ? ` · last ${asDate(a.lastDone).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : ''}</span>
               </button>
             ))}
           </div>
@@ -336,7 +338,7 @@ function ActivityModal({ a, onClose, onSave }) {
       </>}>
       <div className="un-act-meta">{a.flexible ? 'Flexible' : `About ${a.minutes} min`} · {a.setting || 'Indoors'}{a.season ? ` · ${a.season}` : ''}</div>
       {a.needs && <div className="un-act-meta">Needs: {a.needs}</div>}
-      {a.lastDone && <div className="un-act-meta">Last time: {new Date(String(a.lastDone).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</div>}
+      {a.lastDone && <div className="un-act-meta">Last time: {asDate(a.lastDone).toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}</div>}
       <Field label="How was it?" group><Chips options={RATINGS} value={rating} onChange={setRating} label="Rating" /></Field>
       <Field label="Note (optional)"><input className="overlay-input" value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Try the lime syrup next time" /></Field>
     </Modal>
