@@ -52,11 +52,12 @@ let choresStore = [
   { id: 10, name: 'Tidy the playroom',       who: 'Tori & Nova', frequency: '', dueDate: daysFromToday(2),  done: false, notes: '', completedAt: '' },
 ]
 
+// kind / pinned / expires / dismissed: the Bulletin tab's E–H columns
 let bulletinStore = [
-  { row: 4, text: 'Car pool swap — I have pickup Thursday',                who: 'Dad', date: shortDate(0) },
-  { row: 3, text: 'Grandma is visiting this weekend 🎉',                    who: 'Mom', date: shortDate(-3) },
-  { row: 2, text: "Don't forget the permission slip for the field trip",   who: 'Dad', date: shortDate(-1) },
-  { row: 1, text: 'Picture day is the 14th — wear something nice!',        who: 'Mom', date: shortDate(2) },
+  { row: 4, text: 'Car pool swap — I have pickup Thursday',                who: 'Dad', date: shortDate(0), kind: 'Note' },
+  { row: 3, text: 'Grandma is visiting this weekend 🎉',                    who: 'Mom', date: shortDate(-3), kind: 'Announcement', pinned: 'Yes' },
+  { row: 2, text: "Don't forget the permission slip for the field trip",   who: 'Dad', date: shortDate(-1), kind: 'Note', expires: daysFromToday(3) },
+  { row: 1, text: 'Nova aced her spelling test!',                           who: 'Mom', date: shortDate(2), kind: 'Something Good' },
 ]
 
 let moviesStore = [
@@ -281,13 +282,13 @@ const hubStores = {
     drive: ['30', '20', '45', '', '50', '25', '15', '40', '35'][i], ...a,
   })),
   sunday_plans: [{ id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' }],
-  crafts: [
-    { id: 2, item: 'Team name decal for my water bottle', who: 'Tori', machine: 'Vinyl cutter', details: 'Black, block letters', neededBy: daysFromToday(SAT), status: 'Requested', requested: daysFromToday(-2) },
-    { id: 3, item: 'Patch for my wrestling bag', who: 'Nova', machine: 'Embroidery', details: 'Blue and gold', neededBy: '', status: 'Approved', requested: daysFromToday(-6) },
-    { id: 4, item: "Grandma's birthday shirt", who: 'Tori', machine: 'Embroidery', details: '', neededBy: '', status: 'Done', requested: daysFromToday(-20) },
+  // Family votes: options and votes are |- and ;-separated text
+  polls: [
+    { id: 2, question: 'Movie for Friday night?', kind: 'Movie', options: 'Paddington|The Goonies|Moana 2',
+      votes: 'Tori=2;Nova=2', status: 'Open', createdBy: 'Mom', created: daysFromToday(-1), closes: daysFromToday(2) },
   ],
 }
-const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date' }
+const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key' }
 
 // Same rules as hubWrite in the GAS script: only fields sent are written,
 // and update/delete find the row by `expect` if its number has moved
@@ -344,7 +345,7 @@ function handleGet(base, params) {
 
   if (base === 'mock://chores') {
     if (type === 'chores')        return [...choresStore]
-    if (type === 'bulletin')      return [...bulletinStore]
+    if (type === 'bulletin')      return bulletinStore.map(b => ({ ...b }))
     if (type === 'movies')        return [...moviesStore]
     if (type === 'books')         return [...booksStore]
     if (wishlistStores[type]) return [...wishlistStores[type]]
@@ -416,7 +417,15 @@ function handlePost(base, fields) {
           row: nextIdFor(bulletinStore, 'row'),
           text: fields.text || '', who: fields.who || 'Someone',
           date: fields.date || shortDate(0),
+          kind: fields.kind || 'Note', pinned: fields.pinned || '', expires: fields.expires || '',
         })
+        return { status: 'ok' }
+      }
+      if (action === 'update' || action === 'dismiss') {
+        const b = bulletinStore.find(x => x.row === Number(fields.id ?? fields.row))
+        if (!b) return { error: 'note not found' }
+        if (action === 'dismiss') b.dismissed = 'Yes'
+        else for (const k of ['text', 'who', 'kind', 'pinned', 'expires']) if (fields[k] !== undefined) b[k] = fields[k]
         return { status: 'ok' }
       }
       if (action === 'delete') {

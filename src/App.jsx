@@ -56,11 +56,14 @@ export default function App() {
     }
   }, [activeTab])
 
-  // Someone typing or pasting a #tab address into an open app
+  // Someone typing or pasting a #tab address into an open app, or a
+  // quick action / scene hotspot sending them to a tab (utils/intents.js)
   useEffect(() => {
     const onHash = () => handleTabChange(tabFromHash())
+    const onNavigate = e => { if (PAGES[e.detail?.tab]) handleTabChange(e.detail.tab) }
     window.addEventListener('hashchange', onHash)
-    return () => window.removeEventListener('hashchange', onHash)
+    window.addEventListener('fh-navigate', onNavigate)
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('fh-navigate', onNavigate) }
   })
 
   return (

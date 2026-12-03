@@ -16,7 +16,7 @@
 //
 // Sizes are in house units (u): the house is 118u tall from the ground to
 // the roof peak, and x positions are measured from the middle of its front.
-import { mix, rgb, clamp01, mulberry, hex } from './sky'
+import { mix, rgb, clamp01, mulberry, hex, preview } from './sky'
 
 const NIGHT = [14, 18, 36]
 const SKIN = [226, 180, 140]
@@ -162,6 +162,7 @@ export function paintScene(g, s, st, time) {
   const D = (c, a) => rgb(mix(c, NIGHT, dim), a)
   const snowGround = (season === 'winter' && month !== 10) || wx.snow > 0.3
   const show = new Set(mood?.show || [])
+  if (moments.bbq) show.add('cook') // a barbecue on the calendar fires up the grill
   const X = v => hx + v * u
 
   // Sky
@@ -233,6 +234,9 @@ export function paintScene(g, s, st, time) {
   }
   // Geese going over in a V now and then, by day
   if (sun.e > 0.02 && !wx.thunder && (wx.fog || 0) < 0.5) drawGeese(g, D, s, t)
+  // Now-and-then surprises in the sky: a rainbow, hot air balloons, meteors, Santa
+  const sp = { sky, sun, wx, glow, season, snowGround, reduce, now: wall() }
+  if (!reduce) drawSkySurprises(g, D, s, sp)
 
   // Near hill with pines, then the lawn
   const nearC = mix(p.near, mix(snowGround ? [180, 192, 210] : hillTint, NIGHT, dim), 0.35)
@@ -301,7 +305,11 @@ export function paintScene(g, s, st, time) {
 
   // Truck in the driveway (loaded up on a tournament morning)
   const truckY = gy + Math.min((s.curb - gy) * 0.3, 12 * u)
-  drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer', glow, t, snowGround })
+  // Away on a trip: no truck (and nobody in the yard)
+  const away = moments.trip?.state === 'active'
+  if (!away) drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer' && !moments.paddle, paddle: moments.paddle, glow, t, snowGround })
+  if (moments.trip?.state === 'upcoming') tripGear(g, D, X, truckY, u, moments.trip.camping)
+  if (moments.gearAway) gearBin(g, D, X(124), gy + 1 * u, u)
   if (show.has('play') && !snowGround) ball(g, D, X(104), fy + 6 * u, 3.4 * u)
 
   // At the curb: the mailbox, with balloons for a birthday
@@ -309,14 +317,18 @@ export function paintScene(g, s, st, time) {
   if (moments.birthday) balloons(g, D, X(-46), fy + 6 * u, u, moments.birthday, t)
 
   // The family: outside by day, in the lit windows after dark
-  if (glow < 0.55) drawFamily(g, D, { u, X, gy, fy, season, snowGround, show, t, alpha: 1 - clamp01((glow - 0.3) / 0.25) })
+  if (glow < 0.55 && !away) drawFamily(g, D, { u, X, gy, fy, season, snowGround, show, t, alpha: 1 - clamp01((glow - 0.3) / 0.25) })
   // The dogs and the cat
   drawPets(g, D, { u, X, gy, fy, glow, season, snowGround, t, truckY, full: s.full })
+  // Surprises on the ground: deer, an owl in the tree, a delivery, fireflies
+  if (!reduce) drawGroundSurprises(g, D, s, { ...sp, X, fy })
   // Power poles along the sidewalk, and the traffic
   drawPoles(g, D, s, snowGround)
   // Now and then someone goes by on the sidewalk
   drawWalkers(g, D, s, t, { glow, rain: wx.rain || 0, winter: snowGround || season === 'winter', reduce, force: moments.walk })
   drawTraffic(g, D, s, t, glow, reduce, snowGround)
+  // On the road: a snowplow after a snowfall, autumn leaves blowing across
+  if (!reduce) drawRoadSurprises(g, D, s, { ...sp, X })
 
   // Weather in front of everything
   if (wx.fog) { g.fillStyle = D([214, 220, 228], 0.32 * wx.fog); g.fillRect(0, 0, W, H) }
@@ -802,6 +814,253 @@ function stroller(g, D, x, y, u, dir, winter) {
   g.restore()
 }
 
+
+// ── Trip gear by the truck the day before; gear put away after the season ──
+function tripGear(g, D, X, y, u, camping) {
+  if (camping) {
+    // Tent bag, cooler and two folded camp chairs beside the truck
+    g.fillStyle = D([70, 110, 80]); RR(g, X(122), y - 6 * u, 13 * u, 6 * u, 2.6 * u); g.fill()
+    g.fillStyle = D([200, 60, 50]); g.fillRect(X(137), y - 8 * u, 10 * u, 8 * u)
+    g.fillStyle = D([240, 240, 240]); g.fillRect(X(137), y - 9 * u, 10 * u, 1.6 * u)
+    g.strokeStyle = D([60, 90, 130]); g.lineWidth = 1.2 * u
+    for (const cx of [151, 155]) { g.beginPath(); g.moveTo(X(cx), y); g.lineTo(X(cx + 2), y - 11 * u); g.stroke() }
+  } else {
+    // Two suitcases and a duffel
+    for (const [cx, w, h, col] of [[122, 9, 12, [60, 90, 140]], [133, 8, 10, [190, 80, 70]]]) {
+      g.fillStyle = D(col); RR(g, X(cx), y - h * u, w * u, h * u, 1.2 * u); g.fill()
+      g.fillStyle = D([40, 40, 44]); g.fillRect(X(cx + w / 2 - 1.5), y - (h + 1.6) * u, 3 * u, 1.6 * u)
+    }
+    duffel(g, D, X(147), y, u, [120, 150, 110])
+  }
+}
+function gearBin(g, D, x, y, u) {
+  g.fillStyle = D([150, 156, 166]); RR(g, x - 8 * u, y - 9 * u, 16 * u, 9 * u, 1.4 * u); g.fill()
+  g.fillStyle = D([44, 84, 160]); g.fillRect(x - 8.6 * u, y - 10.4 * u, 17.2 * u, 1.8 * u)
+  // Headgear on top
+  g.strokeStyle = D([40, 40, 46]); g.lineWidth = 1.2 * u; g.beginPath(); g.arc(x, y - 11 * u, 3 * u, Math.PI, 0); g.stroke()
+}
+
+// ── Neighborhood surprises ──────────────────────────────────────────────
+// Some common, some rare, each only when it fits: deer at dawn and dusk,
+// an owl in the yard tree at night, fireflies on summer evenings, a
+// delivery on a weekday, a snowplow after a snowfall, leaves blowing
+// across in autumn, a rainbow after rain, hot air balloons on a calm
+// summer morning, a meteor shower on its real nights, Santa on Christmas
+// Eve. When one happens is worked out from the wall clock (each window of
+// time either has one or doesn't), so resizing the screen or switching
+// tabs never makes a surprise pop in or out.
+// Preview: ?surprise=deer,owl,fireflies,delivery,plow,leaves,rainbow,balloons,meteors,santa
+const wall = () => Date.now()
+function hash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0 }
+const forced = kind => (preview('surprise') || '').split(',').map(x => x.trim()).includes(kind)
+// Progress 0..1 through this window's event, or null if there isn't one now
+function surprise(kind, now, period, duration, chance) {
+  if (forced(kind)) return (now % duration) / duration
+  const slot = Math.floor(now / period)
+  const r = mulberry(hash(kind) ^ slot)
+  if (r() >= chance) return null
+  const start = slot * period + r() * Math.max(0, period - duration)
+  const f = (now - start) / duration
+  return f >= 0 && f <= 1 ? f : null
+}
+const envelope = f => clamp01(Math.min(f, 1 - f) * 6)
+const METEOR_NIGHTS = [[0, 3], [0, 4], [3, 22], [7, 11], [7, 12], [7, 13], [9, 21], [10, 17], [11, 13], [11, 14]]
+
+function drawSkySurprises(g, D, s, o) {
+  const { W, H, hz, u } = s, { sky, sun, wx, glow, now } = o
+  const d = sky.date, hour = d.getHours() + d.getMinutes() / 60, m = d.getMonth()
+  // Rainbow: after (or with) rain, while the sun's out
+  const rb = (wx.rain > 0 || forced('rainbow')) && (sun.e > 0.06 || forced('rainbow')) && wx.cover < 0.98 ? surprise('rainbow', now, 40 * 60e3, 10 * 60e3, 0.6) : null
+  if (rb != null) {
+    const a = 0.32 * envelope(rb)
+    const cx = W * 0.28, cy = hz + H * 0.2, R = Math.min(W * 0.3, (cy - H * 0.04))
+    const bands = [[230, 70, 70], [240, 150, 60], [240, 220, 80], [90, 190, 110], [80, 140, 230], [130, 90, 200]]
+    const bw = Math.max(1.5, R * 0.035)
+    bands.forEach((c, i) => { g.strokeStyle = rgb(c, a); g.lineWidth = bw; g.beginPath(); g.arc(cx, cy, R - i * bw, Math.PI, 0); g.stroke() })
+  }
+  // Hot air balloons: a calm, clear morning, May to October, about one day in four
+  if ((m >= 4 && m <= 9 && hour >= 6.5 && hour <= 10.5 && wx.cover < 0.5 && !wx.rain && (wx.wind || 0) < 0.5 && mulberry(hash('balloons') ^ Math.floor(now / 864e5))() < 0.25) || forced('balloons')) {
+    const drift = (now / 1000) % 3600 / 3600
+    const cols = [[220, 80, 70], [80, 150, 210], [240, 190, 70]]
+    for (let i = 0; i < 3; i++) {
+      const bx = ((i * 0.31 + drift * 0.4) % 1.2 - 0.1) * W, by = hz - (0.25 + i * 0.12) * (hz * 0.6) + Math.sin(now / 3000 + i) * 2 * u
+      const r = (5 + i) * Math.max(0.8, u) * (s.full ? 1.6 : 1)
+      g.fillStyle = D(cols[i]); g.beginPath(); g.ellipse(bx, by, r, r * 1.15, 0, 0, 6.283); g.fill()
+      g.fillStyle = D(mix(cols[i], [255, 255, 255], 0.4)); g.fillRect(bx - r * 0.15, by - r * 1.1, r * 0.3, r * 2.1)
+      g.strokeStyle = D([90, 70, 50]); g.lineWidth = 0.6; g.beginPath(); g.moveTo(bx - r * 0.5, by + r * 0.9); g.lineTo(bx - r * 0.25, by + r * 1.6); g.moveTo(bx + r * 0.5, by + r * 0.9); g.lineTo(bx + r * 0.25, by + r * 1.6); g.stroke()
+      g.fillStyle = D([130, 90, 50]); g.fillRect(bx - r * 0.28, by + r * 1.6, r * 0.56, r * 0.4)
+    }
+  }
+  // Meteor shower: on the real shower nights, a streak every few seconds
+  if (glow > 0.7 && wx.cover < 0.6 && (METEOR_NIGHTS.some(([mm, dd]) => mm === m && dd === d.getDate()) || forced('meteors'))) {
+    for (let lane = 0; lane < 3; lane++) {
+      const f = surprise(`meteor${lane}`, now + lane * 1700, 5200, 900, 0.8)
+      if (f == null) continue
+      const r = mulberry(hash('m' + lane) ^ Math.floor((now + lane * 1700) / 5200))
+      const x0 = W * (0.2 + r() * 0.7), y0 = hz * (0.05 + r() * 0.3), len = Math.min(W, H) * (s.full ? 0.18 : 0.6)
+      const x = x0 - f * len, y = y0 + f * len * 0.45
+      const grad = g.createLinearGradient(x, y, x + len * 0.25, y - len * 0.11)
+      grad.addColorStop(0, `rgba(255,255,240,${0.9 * (1 - f)})`); grad.addColorStop(1, 'rgba(255,255,240,0)')
+      g.strokeStyle = grad; g.lineWidth = 1.4; g.beginPath(); g.moveTo(x, y); g.lineTo(x + len * 0.25, y - len * 0.11); g.stroke()
+    }
+  }
+  // Santa: Christmas Eve after dark, across the sky every few minutes
+  if (((m === 11 && d.getDate() === 24 && hour >= 19) || (m === 11 && d.getDate() === 25 && hour < 5) || forced('santa')) && glow > 0.6) {
+    const f = surprise('santa', now, 3 * 60e3, 16e3, forced('santa') ? 1 : 1)
+    if (f != null) {
+      const k = (s.full ? 2.2 : 1) * Math.max(0.8, u)
+      const x = W * (1.1 - f * 1.3), y = hz * 0.22 + Math.sin(f * 9) * 4 * k
+      g.fillStyle = 'rgba(20,20,30,0.9)'
+      for (let i = 0; i < 4; i++) { const rx = x - (14 + i * 9) * k; g.beginPath(); g.ellipse(rx, y + Math.sin(now / 120 + i) * k, 3.4 * k, 1.6 * k, 0, 0, 6.283); g.fill(); g.fillRect(rx - 2 * k, y - 3 * k, 0.8 * k, 2.4 * k) }
+      g.fillRect(x - 1 * k, y - 2 * k, 9 * k, 3.4 * k); g.beginPath(); g.arc(x + 6 * k, y - 4 * k, 2 * k, 0, 6.283); g.fill()
+      g.fillStyle = 'rgba(255,80,70,0.95)'; g.beginPath(); g.arc(x - 14 * k, y - 0.4 * k, 0.8 * k, 0, 6.283); g.fill()
+    }
+  }
+}
+
+function drawGroundSurprises(g, D, s, o) {
+  const { W, u, gy, road, lanes } = s, { X, fy, sky, sun, wx, glow, season, snowGround, now } = o
+  const d = sky.date, hour = d.getHours() + d.getMinutes() / 60, m = d.getMonth()
+  // Deer: two of them wander across the yard at dawn or dusk, stopping to graze
+  if ((sun.e > -0.08 && sun.e < 0.22 && (wx.rain || 0) < 0.6) || forced('deer')) {
+    const f = surprise('deer', now, 25 * 60e3, 60e3, 0.55)
+    if (f != null) {
+      const walk = f < 0.4 ? f / 0.4 * 0.45 : f < 0.62 ? 0.45 : 0.45 + (f - 0.62) / 0.38 * 0.55
+      const x = -30 * u + walk * (W + 60 * u), grazing = f >= 0.4 && f < 0.62
+      deer(g, D, x, fy + 2 * u, u, grazing, now, 1)
+      deer(g, D, x - 18 * u, fy + 5 * u, u * 0.75, grazing, now + 400, 1)
+    }
+  }
+  // An owl in the yard tree at night, blinking and turning its head
+  if (glow > 0.75 || forced('owl')) {
+    const f = surprise('owl', now, 12 * 60e3, 5 * 60e3, 0.7)
+    if (f != null) {
+      const ox = X(-104), oy = gy - 56 * u, k = u * 1.1
+      g.fillStyle = D([110, 86, 64]); g.beginPath(); g.ellipse(ox, oy, 3.2 * k, 4.4 * k, 0, 0, 6.283); g.fill()
+      g.beginPath(); g.arc(ox, oy - 4.4 * k, 2.8 * k, 0, 6.283); g.fill()
+      poly(g, [[ox - 2.6 * k, oy - 6 * k], [ox - 1.6 * k, oy - 8 * k], [ox - 1 * k, oy - 6.2 * k]]); g.fill()
+      poly(g, [[ox + 2.6 * k, oy - 6 * k], [ox + 1.6 * k, oy - 8 * k], [ox + 1 * k, oy - 6.2 * k]]); g.fill()
+      const blink = (now % 4200) < 180, turn = Math.sin(now / 2600) * 0.5 * k
+      g.fillStyle = blink ? D([110, 86, 64]) : 'rgba(255,214,90,0.95)'
+      for (const sx of [-1, 1]) { g.beginPath(); g.arc(ox + sx * 1.1 * k + turn, oy - 4.6 * k, 0.8 * k, 0, 6.283); g.fill() }
+    }
+  }
+  // A delivery van stops out front on a weekday; the driver runs a box up to the porch
+  if ((d.getDay() >= 1 && d.getDay() <= 5 && hour >= 10 && hour <= 17 && (wx.snow || 0) < 0.6) || forced('delivery')) {
+    const f = surprise('delivery', now, 50 * 60e3, 70e3, 0.55)
+    if (f != null) {
+      const stopX = X(-20), startX = W + 60 * u
+      const vx = f < 0.25 ? startX + (stopX - startX) * (f / 0.25) : f < 0.8 ? stopX : stopX - (f - 0.8) / 0.2 * (stopX + 80 * u)
+      const vy = road + (lanes - road) * 0.42
+      van(g, D, vx, vy, u * 1.1, glow)
+      if (f > 0.3 && f < 0.75) {
+        const p = f < 0.52 ? (f - 0.3) / 0.22 : 1 - (f - 0.52) / 0.23
+        const px = stopX + (X(0) - stopX) * p, py = s.curb + (gy - s.curb) * p
+        g.fillStyle = D([110, 84, 60]); g.fillRect(px - 2 * u, py - 18 * u, 4 * u, 10 * u)
+        g.fillStyle = D(SKIN); g.beginPath(); g.arc(px, py - 20 * u, 2 * u, 0, 6.283); g.fill()
+        g.strokeStyle = D([60, 60, 70]); g.lineWidth = 1.4 * u; g.beginPath(); g.moveTo(px - 1 * u, py - 8 * u); g.lineTo(px - 1.4 * u, py); g.moveTo(px + 1 * u, py - 8 * u); g.lineTo(px + 1.4 * u, py); g.stroke()
+        if (f < 0.52) { g.fillStyle = D([196, 150, 96]); g.fillRect(px + 1.5 * u, py - 15 * u, 5 * u, 4 * u) }
+      }
+      if (f >= 0.52) { g.fillStyle = D([196, 150, 96]); g.fillRect(X(8), gy - 4 * u, 5 * u, 4 * u) }
+    }
+  }
+  // Fireflies on summer evenings
+  if ((m >= 5 && m <= 7 && glow > 0.35 && hour >= 20 && hour <= 23.5 && !wx.rain && !snowGround) || forced('fireflies')) {
+    const r = mulberry(77)
+    for (let i = 0; i < 26; i++) {
+      const bx = r() * W, by = gy - r() * 24 * u + (fy - gy) * r(), ph = r() * 6.28
+      const x = bx + Math.sin(now / 1900 + ph) * 8 * u, y = by + Math.cos(now / 2300 + ph) * 4 * u
+      const a = Math.max(0, Math.sin(now / 700 + ph * 3)) ** 3
+      if (a < 0.05) continue
+      lightGlow(g, x, y, 4 * u, '220,255,140', 0.6 * a)
+      g.fillStyle = `rgba(230,255,160,${a})`; g.beginPath(); g.arc(x, y, 0.7 * Math.max(0.8, u), 0, 6.283); g.fill()
+    }
+  }
+  void season
+}
+
+function drawRoadSurprises(g, D, s, o) {
+  const { W, u, road, lanes } = s, { sky, wx, season, snowGround, now } = o
+  const hour = sky.date.getHours()
+  // Snowplow after a snowfall (or while it's snowing), now and then
+  if ((snowGround && ((wx.snow || 0) > 0 || (hour >= 5 && hour <= 10))) || forced('plow')) {
+    const f = surprise('plow', now, 6 * 60e3, 22e3, 0.8)
+    if (f != null) {
+      const x = -60 * u + f * (W + 120 * u), y = road + (lanes - road) * 0.86, k = u * 1.2
+      g.fillStyle = D([240, 150, 40]); g.fillRect(x - 16 * k, y - 13 * k, 22 * k, 9 * k); g.fillRect(x + 6 * k, y - 18 * k, 9 * k, 14 * k)
+      g.fillStyle = D([150, 182, 204]); g.fillRect(x + 8 * k, y - 16 * k, 6 * k, 5 * k)
+      g.fillStyle = D([90, 96, 110]); poly(g, [[x + 16 * k, y - 10 * k], [x + 23 * k, y - 13 * k], [x + 23 * k, y], [x + 16 * k, y - 2 * k]]); g.fill()
+      for (const wx2 of [-10, 9]) { g.fillStyle = D([26, 26, 30]); g.beginPath(); g.arc(x + wx2 * k, y - 3 * k, 3 * k, 0, 6.283); g.fill() }
+      const blink = (now % 800) < 400
+      lightGlow(g, x + 10 * k, y - 19 * k, 8 * k, '255,180,60', blink ? 0.8 : 0.2)
+      g.fillStyle = 'rgba(248,250,255,0.85)'
+      for (let i = 0; i < 7; i++) { const sx = x + (24 + i * 2.4) * k, sy = y - (4 + Math.sin(now / 90 + i) * 3 + i * 0.8) * k; g.beginPath(); g.arc(sx, sy, 1.3 * k, 0, 6.283); g.fill() }
+    }
+  }
+  // Leaves blowing across the street in autumn (more often when it's windy)
+  if ((season === 'fall' && !snowGround) || forced('leaves')) {
+    const f = surprise('leaves', now, 70e3, 9e3, (wx.wind || 0) > 0 ? 0.9 : 0.45)
+    if (f != null) {
+      const r = mulberry(31)
+      for (let i = 0; i < 12; i++) {
+        const off = r(), y0 = s.curb + r() * (lanes - s.curb), col = TREE.fall[i % 5]
+        const x = (f * 1.25 - off * 0.3) * (W + 40) - 20, y = y0 + Math.sin(now / 150 + i) * 3 * u - Math.abs(Math.sin(now / 300 + i)) * 4 * u
+        g.save(); g.translate(x, y); g.rotate(now / 160 + i)
+        g.fillStyle = D(col); g.beginPath(); g.ellipse(0, 0, 1.8 * Math.max(0.8, u), 1 * Math.max(0.8, u), 0, 0, 6.283); g.fill(); g.restore()
+      }
+    }
+  }
+}
+
+function deer(g, D, x, y, u, grazing, now, dir) {
+  const k = u * 1.15, coat = [150, 104, 66], bob = Math.sin(now / 160) * 0.4 * k
+  g.save(); g.translate(x, y); g.scale(dir, 1)
+  shadow(g, 0, 0, 9 * k, 1.2 * k)
+  g.strokeStyle = D([110, 76, 48]); g.lineWidth = 1.3 * k; g.lineCap = 'round'
+  const step = grazing ? 0 : Math.sin(now / 160) * 2 * k
+  g.beginPath(); for (const [lx, sw] of [[-6, step], [-4, -step], [5, -step], [7, step]]) { g.moveTo(lx * k, -8 * k); g.lineTo(lx * k + sw, 0) } g.stroke()
+  g.fillStyle = D(coat); g.beginPath(); g.ellipse(0, -10 * k + bob, 8.5 * k, 3.6 * k, 0, 0, 6.283); g.fill()
+  g.fillStyle = D([236, 226, 210]); g.beginPath(); g.ellipse(-8.2 * k, -11 * k + bob, 1.4 * k, 1.8 * k, 0, 0, 6.283); g.fill()
+  // Neck and head: up and watchful, or down grazing
+  const hx = grazing ? 10 * k : 9 * k, hy = grazing ? -3 * k : -19 * k
+  g.strokeStyle = D(coat); g.lineWidth = 3 * k; g.beginPath(); g.moveTo(6 * k, -11 * k + bob); g.lineTo(hx, hy + 2 * k); g.stroke()
+  g.fillStyle = D(coat); g.beginPath(); g.ellipse(hx + 1.5 * k, hy, 2.6 * k, 1.6 * k, grazing ? 0.6 : 0.2, 0, 6.283); g.fill()
+  g.beginPath(); g.ellipse(hx - 0.6 * k, hy - 2 * k, 0.8 * k, 1.6 * k, -0.5, 0, 6.283); g.fill()
+  g.lineCap = 'butt'; g.restore()
+}
+
+function van(g, D, x, y, u, glow) {
+  g.save(); g.translate(x, y); g.scale(-1, 1)
+  shadow(g, 0, 0.5 * u, 17 * u, 1.4 * u)
+  g.fillStyle = D([236, 236, 232]); RR(g, -17 * u, -17 * u, 30 * u, 15 * u, 2 * u); g.fill()
+  poly(g, [[13 * u, -12 * u], [18 * u, -10 * u], [18 * u, -2 * u], [13 * u, -2 * u]]); g.fill()
+  g.fillStyle = D([150, 182, 204]); poly(g, [[13 * u, -11.5 * u], [17 * u, -10 * u], [17 * u, -7 * u], [13 * u, -7 * u]]); g.fill()
+  g.fillStyle = D([60, 110, 170]); g.fillRect(-15 * u, -9 * u, 26 * u, 2 * u)
+  for (const wx of [-10, 11]) { g.fillStyle = D([26, 26, 30]); g.beginPath(); g.arc(wx * u, -2 * u, 2.6 * u, 0, 6.283); g.fill() }
+  if (glow > 0.2) lightGlow(g, 19 * u, -5 * u, 12 * u, '255,236,180', 0.5 * glow)
+  g.restore()
+}
+
+// ── Tap targets in the header scene ─────────────────────────────────────
+// Where the truck, the windows, the mailbox, the bags and the house are on
+// screen, so a tap can go somewhere useful (see SceneCanvas). In CSS
+// pixels, most specific first. No labels are drawn for them.
+export function sceneHotspots(s, moments = {}) {
+  if (!s) return []
+  const { u, gy, hx } = s
+  const X = v => hx + v * u, Y = v => gy + v * u
+  const truckY = gy + Math.min((s.curb - gy) * 0.3, 12 * u)
+  const fy = s.front
+  const spots = []
+  if (moments.bags) spots.push({ id: 'bags', x: X(-34), y: Y(-10), w: 14 * u, h: 11 * u }, { id: 'bags', x: X(15), y: Y(-10), w: 14 * u, h: 11 * u })
+  spots.push({ id: 'mailbox', x: X(-52), y: fy + 6 * u - 18 * u, w: 12 * u, h: 20 * u })
+  if (moments.trip?.state !== 'active') spots.push({ id: 'truck', x: X(62), y: truckY - 33 * u, w: 60 * u, h: 34 * u })
+  spots.push({ id: 'kitchen', x: X(24), y: Y(-48), w: 26 * u, h: 30 * u })
+  spots.push({ id: moments.december ? 'tree' : 'tv', x: X(-50), y: Y(-48), w: 26 * u, h: 30 * u })
+  spots.push({ id: 'house', x: X(-70), y: Y(-118), w: 196 * u, h: 118 * u })
+  return spots
+}
+
 // ── The moon in its phase ───────────────────────────────────────────────
 // The lit part is a half disc on the sunward side plus (gibbous) or minus
 // (crescent) a half ellipse whose width follows the phase. Waxing moons
@@ -929,6 +1188,33 @@ function drawHouse(g, D, s, o) {
       g.fillStyle = `rgba(${LIGHTS[i % 4]},${0.3 + 0.7 * tw})`; g.beginPath(); g.arc(bx, by, 0.95 * u, 0, 6.283); g.fill()
     }
   }
+  // Movie night: the TV's flicker in the living-room window, popcorn on the sill
+  if (moments.movie && glow > 0.15) {
+    const fl = 0.45 + 0.25 * Math.sin(t / 170) + 0.15 * Math.sin(t / 53)
+    g.fillStyle = `rgba(150,190,255,${0.32 * fl * glow})`; g.fillRect(X(-48), Y(-46), 22 * u, 26 * u)
+    g.fillStyle = D([60, 64, 80]); g.fillRect(X(-45), Y(-40), 10 * u, 7 * u)
+    g.fillStyle = `rgba(190,220,255,${0.7 * fl})`; g.fillRect(X(-44.2), Y(-39.2), 8.4 * u, 5.4 * u)
+    g.fillStyle = D([220, 60, 60]); poly(g, [[X(-33), Y(-21)], [X(-27), Y(-21)], [X(-28), Y(-25)], [X(-32), Y(-25)]]); g.fill()
+    g.fillStyle = D([250, 244, 220]); for (const k of [0, 1, 2, 3]) { g.beginPath(); g.arc(X(-32 + k * 1.4), Y(-25.6 - (k % 2) * 0.6), 1 * u, 0, 6.283); g.fill() }
+  }
+  // Game night: the family round the table in the kitchen window
+  if (moments.gamenight && glow > 0.15) {
+    g.fillStyle = D([120, 80, 52]); g.fillRect(X(27), Y(-27), 20 * u, 2 * u)
+    g.fillStyle = D([200, 60, 60]); g.fillRect(X(33), Y(-28), 6 * u, 1 * u)
+    for (const [hx2, col] of [[30, PERSON.Tori], [37, PERSON.Mom], [44, PERSON.Nova]]) {
+      g.fillStyle = D(col); g.fillRect(X(hx2 - 2), Y(-32), 4 * u, 5 * u)
+      g.fillStyle = D(SKIN); g.beginPath(); g.arc(X(hx2), Y(-34.5), 1.8 * u, 0, 6.283); g.fill()
+    }
+  }
+  // Presents piling up under the tree through December
+  if (moments.december && moments.presents) {
+    const cols = [[200, 50, 60], [60, 120, 190], [236, 190, 70], [90, 160, 100]]
+    for (let i = 0; i < Math.min(8, moments.presents); i++) {
+      const px = X(-46 + (i % 4) * 5.2 + (i >= 4 ? 2.4 : 0)), py = Y(-21 - (i >= 4 ? 3.2 : 0)), w = 4 * u, h = (2.6 + (i % 3) * 0.6) * u
+      g.fillStyle = D(cols[i % 4]); g.fillRect(px, py - h, w, h)
+      g.fillStyle = D([250, 244, 230]); g.fillRect(px + w / 2 - 0.3 * u, py - h, 0.6 * u, h)
+    }
+  }
   // Flower boxes when the family's been tending the house
   if (show.has('nest')) for (const x0 of [-48, 26]) {
     g.fillStyle = D([138, 98, 64]); g.fillRect(X(x0 - 1), Y(-18), 24 * u, 5 * u)
@@ -989,6 +1275,15 @@ function drawHouse(g, D, s, o) {
       lightGlow(g, x, y + 1.5 * u, 4 * u, LIGHTS[i % 4], a * glow)
       g.fillStyle = `rgba(${LIGHTS[i % 4]},${0.65 + 0.35 * a})`; g.beginPath(); g.arc(x, y + 1.5 * u, 0.9 * u, 0, 6.283); g.fill()
     })
+  }
+  // Celebration (a birthday or a party today): bunting across the front
+  if (moments.bunting) {
+    const cols = [[230, 80, 90], [240, 200, 70], [80, 170, 210], [120, 200, 120], [200, 130, 220]]
+    g.strokeStyle = D([240, 240, 240]); g.lineWidth = 0.6 * u; g.beginPath(); g.moveTo(X(-58), Y(-60)); g.quadraticCurveTo(X(0), Y(-50), X(58), Y(-60)); g.stroke()
+    for (let i = 0; i < 13; i++) {
+      const f = (i + 0.5) / 13, bx = X(-58 + 116 * f), by = Y(-60) + (1 - Math.pow(2 * f - 1, 2)) * 5 * u
+      g.fillStyle = D(cols[i % 5]); poly(g, [[bx - 3 * u, by], [bx + 3 * u, by], [bx, by + 5 * u + Math.sin(t / 400 + i) * 0.4 * u]]); g.fill()
+    }
   }
   // Cook in winter: a pie cooling on the kitchen sill, steaming
   if (show.has('cook') && snowGround) {
@@ -1127,6 +1422,10 @@ function drawTruck(g, D, x, y, u, o) {
   shadow(g, x, y + 0.5 * u, 30 * u, 2 * u)
   // Bed contents first so the bed walls overlap them
   if (o.kayak) { g.fillStyle = D([236, 120, 52]); g.beginPath(); g.ellipse(x + 16 * u, y - 23 * u, 22 * u, 2.6 * u, -0.05, 0, 6.283); g.fill() }
+  // Paddleboards strapped on the rack, over cab and bed
+  if (o.paddle) for (const [dy, col] of [[0, [70, 170, 200]], [-2.6, [240, 200, 80]]]) {
+    g.fillStyle = D(col); g.beginPath(); g.ellipse(x + 2 * u, y - 34 * u + dy * u, 31 * u, 1.5 * u, -0.02, 0, 6.283); g.fill()
+  }
   if (o.loaded) {
     duffel(g, D, x + 9 * u, y - 19 * u, u * 0.9, PERSON.Tori)
     duffel(g, D, x + 20 * u, y - 19 * u, u * 0.9, PERSON.Nova)

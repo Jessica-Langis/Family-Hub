@@ -30,7 +30,8 @@
 //                     Meal ID column is added and filled in automatically.
 //    DinnerPlan       A=Date(yyyy-MM-dd text)  B=Recipe  C=Recipe Row  D=Set At  E=Meal ID
 //                     (created automatically the first time a dinner is set)
-//    Bulletin         A=Note  B=Who  C=Date  D=Color
+//    Bulletin         A=Note  B=Who  C=Date  D=Color  E=Type  F=Pinned  G=Expires
+//                     H=Dismissed  (E–H are optional; older rows leave them blank)
 //    FamilyReminders  A=Name  B=Date  (home tab reminders)
 //    WhereAmI         A=Name  B=Location  C=Date(start)  D=Time(note)  E=EndDate  F=Phone
 //    ToriWishlist     A=Item
@@ -54,7 +55,10 @@
 //                     Notes, Added By, Map Search
 //    SundayPlans      Date, Plan, Note
 //    CraftRequests    Item, Who, Machine, Details, Needed By, Status,
-//                     Requested
+//                     Requested  (no longer shown in the app; kept as-is)
+//    Polls            Question, Kind, Options, Votes, Status, Created By,
+//                     Created, Closes  (family votes — Options are
+//                     |-separated, Votes are Name=option;… )
 //
 //  Calendar events (upcoming/weekend) are read via the Calendar advanced
 //  service with singleEvents:true, so recurring events are expanded by
@@ -461,6 +465,10 @@ var HUB_TABLES = {
   crafts: { sheet: 'CraftRequests', fields: {
     item: 'Item', who: 'Who', machine: 'Machine', details: 'Details',
     neededBy: 'Needed By', status: 'Status', requested: 'Requested'
+  } },
+  polls: { sheet: 'Polls', fields: {
+    question: 'Question', kind: 'Kind', options: 'Options', votes: 'Votes',
+    status: 'Status', createdBy: 'Created By', created: 'Created', closes: 'Closes'
   } }
 };
 
@@ -854,12 +862,17 @@ function doGet(e) {
           ? (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear()
           : String(dateVal);
       }
+      var expires = rows[i][6];
       result.push({
         row:   i + 1,
         text:  rows[i][0] || '',
         who:   rows[i][1] || '',
         date:  dateStr,
-        color: rows[i][3] || 'amber'
+        color: rows[i][3] || 'amber',
+        kind:  rows[i][4] || '',
+        pinned: rows[i][5] === true ? 'Yes' : String(rows[i][5] || ''),
+        expires: expires instanceof Date ? Utilities.formatDate(expires, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(expires || ''),
+        dismissed: rows[i][7] === true ? 'Yes' : String(rows[i][7] || '')
       });
     }
     return json(result.reverse());
@@ -1337,7 +1350,23 @@ function doPost(e) {
     var sheet = getSheet('Bulletin');
     if (action === 'add') {
       var dateStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d/yyyy');
-      sheet.appendRow([p.text || '', p.who || 'Someone', dateStr, p.color || 'amber']);
+      sheet.appendRow([p.text || '', p.who || 'Someone', dateStr, p.color || 'amber',
+        p.kind || 'Note', p.pinned || '', p.expires || '', '']);
+      return json({ status: 'ok' });
+    }
+    // Edit a note (only the fields sent change), or dismiss it: a dismissed
+    // note stays in the sheet but leaves the board
+    if (action === 'update' || action === 'dismiss') {
+      var bRow = parseInt(p.id || p.row);
+      if (!(bRow > 0)) return json({ error: 'bad row' });
+      // The app sends the note's text as it last saw it, so a row that's
+      // moved (someone deleted one above) isn't the one changed
+      if (p.expectText !== undefined && String(sheet.getRange(bRow, 1).getValue()) !== String(p.expectText)) {
+        return json({ error: 'note changed — reload and try again' });
+      }
+      if (action === 'dismiss') { sheet.getRange(bRow, 8).setValue('Yes'); return json({ status: 'ok' }); }
+      var bCols = { text: 1, who: 2, kind: 5, pinned: 6, expires: 7 };
+      for (var bk in bCols) if (p[bk] !== undefined) sheet.getRange(bRow, bCols[bk]).setNumberFormat('@').setValue(String(p[bk]));
       return json({ status: 'ok' });
     }
     if (action === 'delete') {

@@ -6,6 +6,7 @@ import PersonTag from '../PersonTag/PersonTag'
 import EmptyState from '../EmptyState/EmptyState'
 import { SCRIPTS, apiFetch, toArr } from '../../api/scripts'
 import { getDayDiff, formatDateShort } from '../../utils/calendar'
+import { useIntent } from '../../utils/intents'
 
 // ── To Do panel (And Stuff) ───────────────────────────────────────
 // The family's shared to-do list, backed by the Chores sheet: add, edit,
@@ -95,6 +96,9 @@ export default function ChoresList({
       setChores(chores)
     }
   }
+
+  // "Add a Task" from At a Glance's quick actions
+  useIntent('unwind', intent => { if (intent === 'add-task') openAdd() })
 
   function openAdd() {
     setEditChore(null)

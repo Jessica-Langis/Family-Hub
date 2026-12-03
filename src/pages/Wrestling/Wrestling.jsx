@@ -1,4 +1,5 @@
 import { useState, useMemo, useRef } from 'react'
+import { useIntent } from '../../utils/intents'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import FitList from '../../components/FitList/FitList'
 import EmptyState from '../../components/EmptyState/EmptyState'
@@ -505,6 +506,14 @@ export default function Wrestling() {
   const [editing, setEditing] = useState(false)
   const [listName, setListName] = useState(null)
   const detailRef = useRef(null)
+
+  // "Tournament Prep" from At a Glance: that tournament's board
+  useIntent('wrestling', intent => {
+    if (!intent.startsWith('prep')) return
+    const key = intent.split(':').slice(1).join(':')
+    if (key) setSelKey(key)
+    setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+  })
 
   const t = tournaments.find(x => x.key === selKey) || tournaments[0] || null
   const d = findDetails(details.rows, t)

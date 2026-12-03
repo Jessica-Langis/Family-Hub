@@ -4,6 +4,8 @@ import PersonTag from '../PersonTag/PersonTag'
 import { useClock } from '../../hooks/useClock'
 import { useWeather } from '../../hooks/useWeather'
 import useFamilyScene, { moodLine } from '../../scene/useFamilyScene'
+import useFamilyContext from '../../family/useFamilyContext'
+import { saverMessages } from '../../family/context'
 import { getSky, sunLine, setSaverOpen, preview } from '../../scene/sky'
 import { classifyEvent, evSummary, shortTime, getDayDiff, timeToMinutes } from '../../utils/calendar'
 import './Screensaver.css'
@@ -19,6 +21,12 @@ import './Screensaver.css'
 // Only on screens wider than a phone (phones lock themselves). Minutes
 // come from VITE_SCREENSAVER_MINUTES (default 5; 0 turns it off).
 // ?idle=20 shows it after 20 seconds, ?saver=1 shows it right away.
+// The scene animates on its own; for someone who's asked their device for
+// reduced motion (or ?still=1) it's a still picture, redrawn each minute.
+// The cards under the chips come from the same reading of the family's
+// data as At a Glance (family/context.js), in short across-the-room form:
+// at most three — departures and urgent things first, then dinner, then
+// one nice-to-know that changes every few minutes.
 const MINUTES = Number(import.meta.env.VITE_SCREENSAVER_MINUTES ?? 5)
 const idleMs = () => {
   const s = parseFloat(preview('idle'))
@@ -29,6 +37,7 @@ const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'
 // More than this and the rest become "+N more": the band is one row, and
 // three keeps each title big enough to read across the room
 const MAX_EVENTS = 3
+const still = () => preview('still') === '1' || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 
 // One day's events, all-day first, then by start time. Calendar payloads
 // can be bare strings; those count as all-day.
@@ -102,7 +111,8 @@ export default function Screensaver() {
 function SaverContent({ shift, onClose }) {
   const { clock, date } = useClock()
   const { days } = useWeather()
-  const { data, mood, moments, dinner } = useFamilyScene()
+  const { data, mood, moments } = useFamilyScene()
+  const { ctx } = useFamilyContext()
   const sky = getSky()
   const sun = sunLine(sky)
   const today = days[0]
@@ -115,6 +125,9 @@ function SaverContent({ shift, onClose }) {
   const { label, events } = eventsToShow(data, new Date())
   const shown = events.slice(0, MAX_EVENTS)
   const more = events.length - shown.length
+  const messages = saverMessages(ctx, events.map(ev => ({ title: classifyEvent(evSummary(ev)).title, date: ctx.todayStr })))
+  // When to leave, next to a tournament's start time in the band
+  const leaveFor = summary => ctx.tournaments.find(x => x.t.summary === summary && x.leave && x.state === 'before')?.leave.time
   const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
   const [dx, dy] = offsets[shift]
 
@@ -122,7 +135,7 @@ function SaverContent({ shift, onClose }) {
     // Closes on click (not pointerdown) so the whole tap lands here and
     // nothing underneath gets pressed
     <div className="saver" role="button" tabIndex={-1} aria-label="Tap to return to the dashboard" onClick={onClose}>
-      <SceneCanvas variant="full" mood={mood} moments={moments} condition={today?.condition} high={today?.high} />
+      <SceneCanvas variant="full" mood={mood} moments={moments} condition={today?.condition} high={today?.high} still={still()} />
       <div className="saver-scrim" />
       <div className="saver-layer" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
         <div className="saver-time">
@@ -136,14 +149,12 @@ function SaverContent({ shift, onClose }) {
             <span className={`saver-chip${sun.night ? ' is-night' : ''}`}><i /> {sun.text}</span>
             {lately && <span className="saver-chip is-mood"><i /> {lately}</span>}
           </div>
-          {dinner && (
-            <div className="saver-card">
-              <span className="saver-label">Tonight's dinner</span>
-              <span className="saver-value">{dinner}</span>
+          {messages.map(m => (
+            <div key={m.id} className={`saver-card is-${m.tone}`}>
+              <span className="saver-value">{m.text}</span>
+              {m.sub && <span className="saver-sub">{m.sub}</span>}
             </div>
-          )}
-          {moments.tournament && <div className="saver-card is-note"><span className="saver-value">Tournament day. The truck's packed.</span></div>}
-          {moments.garbage && <div className="saver-card is-note"><span className="saver-value">Bins out to the curb.</span></div>}
+          ))}
         </div>
 
         <div className="saver-events">
@@ -160,6 +171,7 @@ function SaverContent({ shift, onClose }) {
                 return (
                   <div className="saver-event" key={i}>
                     <span className="saver-event-time">
+                      {leaveFor(evSummary(ev)) && <span className="saver-leave">Leave {shortTime(leaveFor(evSummary(ev)))} ·</span>}
                       {ev.isAllDay ? 'All day' : shortTime(ev.startTime)}
                       {cls.person && <PersonTag name={cls.person} />}
                     </span>

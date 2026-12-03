@@ -1,63 +1,235 @@
 /* ══════════════════════════════════════════
-   AT A GLANCE — Page Layout
-   Three tiles. This screen is visible to guests, not just the family, so
-   it stays purely calendar + bulletin — no chores, no who's-home. Today
-   and the 7-day lookahead share the full-width left column; the bulletin
-   board holds the full-height right column.
+   AT A GLANCE — layout
+   Two columns under the header scene, about two-thirds / one-third:
 
-       ┌─────────────────────┬─────────┐
-       │        today        │         │
-       ├──────────────────── ┤ bulletin│
-       │      lookahead      │         │
-       └─────────────────────┴─────────┘
+       ┌──────────────────────┬──────────────┐
+       │ Today                │ Dinner       │
+       │ quick actions        │ Attention    │
+       ├──────────────────────┤ Coming Up    │
+       │ A Week at a Glance   │ Bulletin     │
+       └──────────────────────┴──────────────┘
+
+   The page never scrolls on a tablet or desktop: each card gets a share
+   of the height and useAutoFit scales its text to fit (lists trim behind
+   "+N more" as a last resort). Phones get one scrolling column instead,
+   in order of importance (see the bottom of this file).
 ══════════════════════════════════════════ */
-
-.glance-content {
+.gl-page {
   display: grid;
-  /* minmax(0, …): column widths must not depend on what's inside the
-     tiles. Otherwise one tile shrinking its text (or trimming a row)
-     changes the other column's width, which refits that tile, which
-     moves the columns back — the two never settle. */
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.43fr);
-  /* The page never scrolls. Today takes the height its content needs,
-     up to 55% of the page (fit-content), and Lookahead fills the rest.
-     If either tile's content is more than its share, useAutoFit scales
-     that tile's text down to fit (see tokens.css); Bulletin spans both. */
-  grid-template-rows: fit-content(55%) minmax(0, 1fr);
-  grid-template-areas:
-    "today     bulletin"
-    "lookahead bulletin";
-  gap: 14px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
   height: 100%;
   padding: 0 4px 4px;
   box-sizing: border-box;
   overflow: hidden;
 }
-
-.glance-col-bulletin {
-  grid-area: bulletin;
-  min-height: 0;
+.gl-main, .gl-side {
   display: flex;
   flex-direction: column;
-  /* The one card that's still a size container — it spans both rows and
-     stays a fixed height (unlike Today/Lookahead below, which now grow
-     with their content), so cqw/cqh can safely measure its own box here
-     instead of falling back to the viewport. Usually the narrowest,
-     tallest tile on the page, so it needs that own container context
-     rather than reacting to viewport width the same way a wide tile
-     would. */
-  container-type: size;
+  gap: 10px;
+  min-height: 0;
+  min-width: 0;
 }
+.gl-main > .gl-today { flex: 0 1 auto; max-height: 48%; }
+.gl-main > .gl-actions { flex: none; }
+.gl-main > .gl-week { flex: 1 1 0; min-height: 160px; }
+.gl-side { gap: 8px; }
+.gl-side > .gl-dinner, .gl-side > .gl-attention { flex: 0 1 auto; }
+/* Coming Up and the Bulletin share what's left, each always showing at
+   least a couple of rows */
+.gl-side > .gl-coming { flex: 1 1 0; min-height: 118px; max-height: 34%; }
+.gl-side > .gl-bulletin { flex: 1.4 1 0; min-height: 150px; }
+.gl-side .gl-card { padding: 9px 12px 10px; gap: 6px; }
+/* "+N more" in a card is a slim line, not a full button */
+.gl-card .fit-more { min-height: 0; margin-top: 2px; padding: 3px 6px; font-size: var(--fs-xs); }
 
-/* Bulletin's header title/badge come from the shared Panel component
-   (used by every page) — scoped to this tile only so other pages' use
-   of Panel/PanelHeader is unaffected. */
-.glance-col-bulletin .section-title {
-  font-size: var(--fs-lg);
+/* ── Card ── */
+.gl-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 11px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  position: relative;
 }
-.glance-col-bulletin .section-badge {
-  font-size: var(--fs-xs);
+.gl-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+.gl-card-head .glance-card-label { display: inline-flex; align-items: center; gap: 6px; }
+.gl-card-actions { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.gl-muted { color: var(--muted); font-size: var(--fs-sm); font-style: italic; }
+.gl-who { font-size: 0.78em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin-right: 6px; color: var(--person, var(--muted)); }
+.gl-leave { color: var(--accent); font-weight: 700; }
+.gl-error { color: #e07070; font-size: var(--fs-sm); }
+.gl-link-btn {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  background: none; border: none; padding: 6px 0; color: var(--accent); font: inherit; font-size: var(--fs-sm); cursor: pointer;
 }
+.gl-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 5px 12px;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer; white-space: nowrap;
+}
+.gl-btn:hover { border-color: var(--accent); }
+.gl-btn.is-primary { background: var(--accent); border-color: var(--accent); color: #0f1117; font-weight: 700; }
+.gl-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* ── Today ── */
+.gl-today-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gl-today-date { display: flex; flex-direction: column; gap: 2px; }
+.gl-today-dateline { font-size: var(--fs-lg); font-weight: 700; color: var(--text); }
+.gl-weather { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-md); color: var(--text); flex-wrap: wrap; }
+.gl-weather-icon { width: 1.6em; height: 1.6em; }
+.gl-weather-lo { color: var(--muted); }
+.gl-weather-cond { color: var(--muted); font-size: var(--fs-sm); }
+.gl-occasion {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 12px; border-radius: 999px;
+  background: rgba(232, 184, 109, 0.14); color: var(--accent); font-weight: 700; font-size: var(--fs-md);
+}
+.gl-headline { font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; color: var(--text); overflow-wrap: break-word; }
+.gl-headline.is-major { color: var(--accent); }
+.gl-headline.is-routine { font-size: var(--fs-lg); font-weight: 700; }
+.gl-headline.is-calm { font-size: var(--fs-lg); font-weight: 600; color: var(--text); opacity: 0.9; }
+.gl-headline[role='button'] { cursor: pointer; }
+.gl-tourney {
+  display: flex; flex-direction: column; gap: 4px;
+  padding: 8px 12px; border-radius: 10px;
+  background: rgba(136, 201, 168, 0.08); border-left: 3px solid var(--accent6);
+}
+.gl-tourney-name { font-weight: 700; font-size: var(--fs-md); color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+.gl-tourney-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); color: var(--muted); }
+.gl-leave-big { color: var(--accent); font-size: var(--fs-md); }
+.gl-prep { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); color: var(--muted); }
+.gl-prep-bar { width: 90px; height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.gl-prep-bar i { display: block; height: 100%; background: var(--accent6); }
+.gl-today-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; min-height: 0; }
+.gl-today-list, .gl-today-focus { display: flex; flex-direction: column; gap: 5px; min-height: 0; min-width: 0; }
+.gl-sub-label { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+.gl-rows { display: flex; flex-direction: column; gap: 3px; min-height: 0; overflow: hidden; }
+.gl-row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.gl-row-time { flex-shrink: 0; width: 4.6em; font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
+.gl-row-title { font-size: var(--fs-md); color: var(--text); overflow-wrap: break-word; min-width: 0; display: inline-flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
+.gl-row.is-major .gl-row-title { font-weight: 700; }
+.gl-row.is-routine .gl-row-title { color: var(--muted); }
+.gl-row.is-now .gl-row-time { color: var(--accent6); }
+.gl-focus { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-sm); color: var(--text); line-height: 1.35; }
+.gl-focus > .icon { flex-shrink: 0; margin-top: 0.15em; color: var(--muted); }
+.gl-focus.is-strong { font-weight: 700; color: var(--accent); }
+.gl-focus.is-strong > .icon { color: var(--accent); }
+.gl-focus.is-soft { color: var(--muted); }
+.gl-focus.is-soft > .icon { color: var(--accent5); }
+.gl-maybe { color: var(--accent5); font-weight: 700; }
+.gl-countdowns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.gl-countdown { font-size: var(--fs-xs); padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--text); background: var(--surface2); }
+
+/* ── Quick actions ── */
+.gl-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.gl-action {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 6px 12px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+}
+.gl-action:hover { border-color: var(--accent); color: var(--accent); }
+.gl-action > .icon { color: var(--accent); }
+
+/* ── Week strip additions ── */
+.gl-week { padding: 11px 14px 12px; }
+.glance-look-day.is-weekend:not(.is-today) { background: rgba(255, 255, 255, 0.045); }
+.glance-look-ev.is-major { background: rgba(232, 184, 109, 0.1); border-left-color: var(--accent) !important; }
+.glance-look-ev.is-major .glance-look-ev-title { font-weight: 700; }
+.glance-look-ev.is-routine .glance-look-ev-title { opacity: 0.85; }
+.glance-look-ev.is-clash { outline: 1px dashed rgba(232, 160, 109, 0.7); outline-offset: -1px; }
+.gl-clash-icon { color: var(--accent); margin-left: 4px; vertical-align: -0.1em; }
+.gl-open-sunday { font-size: var(--fs-xs); color: var(--accent5); display: inline-flex; gap: 4px; align-items: center; }
+.gl-look-extra { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding-top: 4px; border-top: 1px dashed rgba(255, 255, 255, 0.08); }
+.gl-look-dinner, .gl-look-plan { font-size: var(--fs-xs); color: var(--muted); display: flex; gap: 4px; align-items: baseline; overflow-wrap: anywhere; }
+.gl-look-dinner > .icon, .gl-look-plan > .icon { flex-shrink: 0; color: var(--accent); }
+
+/* ── Tonight's Dinner ── */
+.gl-dinner-name { font-size: var(--fs-lg); font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.gl-dinner-icon { display: inline-flex; flex-shrink: 0; }
+.gl-dinner-icon .rc-icon { width: 1.4em; height: 1.4em; }
+.gl-dinner-facts { font-size: var(--fs-sm); color: var(--muted); }
+.gl-dinner-remind { font-size: var(--fs-sm); color: var(--text); display: flex; gap: 6px; align-items: center; }
+.gl-dinner-remind.is-urgent { color: var(--accent); font-weight: 700; }
+.gl-dinner-none { font-size: var(--fs-md); color: var(--muted); font-style: italic; }
+.gl-dinner-hint { font-size: var(--fs-sm); color: var(--muted); }
+.gl-dinner-ideas { display: flex; flex-direction: column; gap: 4px; }
+.gl-idea {
+  display: flex; align-items: center; gap: 8px; text-align: left;
+  padding: 5px 10px; border-radius: 8px; border: 1px dashed var(--border); background: none;
+  color: var(--text); font: inherit; font-size: var(--fs-sm); cursor: pointer;
+}
+.gl-idea:hover { border-color: var(--accent); }
+.gl-idea-time { margin-left: auto; color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
+.gl-dinner-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── Needs Attention ── */
+.gl-attn-list { display: flex; flex-direction: column; gap: 4px; }
+.gl-attn { display: flex; align-items: center; gap: 10px; padding: 4px 8px; border-radius: 8px; background: var(--surface2); }
+.gl-attn-icon { flex-shrink: 0; color: var(--muted); }
+.gl-attn.is-high .gl-attn-icon { color: var(--accent); }
+.gl-attn.is-soft .gl-attn-text { font-weight: 500; color: var(--muted); }
+.gl-attn-body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.gl-attn-text { font-size: var(--fs-sm); font-weight: 700; color: var(--text); overflow-wrap: break-word; }
+.gl-attn-sub { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: break-word; }
+.gl-chev { color: var(--muted); flex-shrink: 0; }
+.gl-caught-up { display: flex; align-items: center; gap: 8px; color: var(--accent6); font-size: var(--fs-sm); }
+
+/* ── Coming Up ── */
+.gl-coming-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
+.gl-coming-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.gl-coming-icon { flex-shrink: 0; color: var(--muted); align-self: center; }
+.gl-coming-row.is-tournament .gl-coming-icon { color: var(--accent6); }
+.gl-coming-row.is-birthday .gl-coming-icon, .gl-coming-row.is-trip .gl-coming-icon { color: var(--accent); }
+.gl-coming-title { flex: 1; min-width: 0; font-size: var(--fs-sm); color: var(--text); overflow-wrap: break-word; }
+.gl-coming-when { flex-shrink: 0; font-size: var(--fs-xs); color: var(--accent2); font-weight: 700; white-space: nowrap; }
+
+/* ── Bulletin ── */
+.gl-board { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden; }
+.gl-note { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: 8px; background: var(--surface2); border-left: 3px solid transparent; }
+.gl-note.is-pinned { border-left-color: var(--accent); }
+.gl-note[data-kind='announcement'] { border-left-color: var(--accent5); }
+.gl-note[data-kind='something-good'] .gl-note-icon { color: #f08a9a; }
+.gl-note.is-poll { border-left-color: var(--accent2); }
+.gl-note.is-closed { opacity: 0.75; }
+.gl-note-icon { flex-shrink: 0; margin-top: 0.2em; color: var(--muted); }
+.gl-note-body { display: flex; flex-direction: column; min-width: 0; }
+.gl-note-text { font-size: var(--fs-sm); color: var(--text); overflow-wrap: break-word; }
+.gl-note-meta { font-size: var(--fs-xs); color: var(--muted); display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.gl-note-meta .person-tag { font-size: 1em; }
+.gl-note-full { font-size: var(--fs-md); color: var(--text); white-space: pre-wrap; overflow-wrap: break-word; margin-bottom: 8px; }
+.gl-form-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.gl-check { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--text); min-height: 40px; }
+.gl-poll-opts { display: flex; flex-direction: column; gap: 6px; }
+.gl-poll-opt {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer;
+}
+.gl-poll-opt:disabled { cursor: default; }
+.gl-poll-opt.is-mine { border-color: var(--accent); background: rgba(232, 184, 109, 0.1); }
+.gl-poll-opt.is-winner { border-color: var(--accent6); }
+.gl-poll-name { flex: 1; font-weight: 600; }
+.gl-poll-voters { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.gl-poll-count { font-weight: 800; color: var(--accent); min-width: 1.5em; text-align: right; }
+
+/* ── Day details pop-up ── */
+.gl-day-modal { max-height: 80vh; overflow-y: auto; }
+.gl-day-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
+.gl-day-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: var(--fs-md); }
+.gl-day-row.is-major .gl-day-title { font-weight: 700; }
+.gl-day-row.is-routine .gl-day-title { color: var(--muted); }
+.gl-day-time { width: 4.6em; flex-shrink: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 700; }
+.gl-day-title { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.gl-day-extra { font-size: var(--fs-md); color: var(--text); display: flex; gap: 6px; align-items: center; margin-top: 4px; }
 
 /* ══════════════════════════════════════════
    SHARED CARD BASE
@@ -98,7 +270,7 @@
   font-size: var(--fs-md);
 }
 
-/* Small uppercase tile label ("TODAY", "FURTHER OUT", "NEXT 7 DAYS") */
+/* Small uppercase tile label ("TODAY", "NEXT UP", "A WEEK AT A GLANCE") */
 .glance-card-label {
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -108,336 +280,12 @@
   flex-shrink: 0;
 }
 
-/* ══════════════════════════════════════════
-   TODAY CARD — today's events (left) + Further Out (right)
-══════════════════════════════════════════ */
-
-.glance-today-card {
-  grid-area: today;
-  flex-direction: row;
-  background: linear-gradient(165deg, var(--surface) 0%, var(--surface2) 100%);
-  /* The one size everything else in the tile ranks off of — the
-     center-stage title. Stack rows and Further Out rows both key their
-     own title size off this (see below) so the tile always reads as
-     "one main event, everything else clearly secondary."
-     cqw/cqh here resolve against the viewport (this card isn't a size
-     container — see the shared rule above), so this scales with the
-     window/screen rather than the card's own box, which can now grow
-     taller to fit its content instead of needing to be measured. */
-  --main-event-title-size: calc(clamp(var(--fs-xl-base), 0.7cqw + 0.7cqh, 2.4rem) * var(--fit, 1));
-}
-
-.glance-today-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 3px;
-  border-radius: 12px 12px 0 0;
-  background: var(--accent);
-}
-
-.glance-today-left,
-.glance-today-right {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 0;
-  min-height: 0;
-  padding: clamp(8px, 2.4cqh, 22px) clamp(18px, 2.5cqw, 40px);
-  gap: 6px;
-  text-align: center;
-}
-
-.glance-today-left  { flex: 1.5; }
-.glance-today-right { flex: 1; }
-
-.glance-today-divider {
-  width: 1px;
-  flex-shrink: 0;
-  margin: 16px 0;
-  background: var(--border);
-}
-
-/* ── All-day banner — sits above everything else in the stack; all-day
-   events (e.g. "Family Movie Night") don't compete for center stage,
-   they just always show, small and out of the way. Fixed ~16pt rather
-   than tied to --main-event-title-size — it's not ranked against the
-   other events, just a constant "also happening today" note. ── */
-
-.glance-today-allday {
-  width: 100%;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding-bottom: 6px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-}
-
-.glance-today-allday-row {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: var(--fs-lg);
-  color: var(--text);
-}
-
-/* ── "Also today" — once the tile has moved on to Tomorrow, today's
-   all-day items (trash night, a birthday) stay up as one small line. ── */
-
-.glance-today-also {
-  width: 100%;
-  flex-shrink: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 4px 12px;
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  padding-bottom: 6px;
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-}
-.glance-today-also-label {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-.glance-today-also-item { display: inline-flex; align-items: baseline; gap: 6px; color: var(--text); }
-
-/* ── Wrestling line — a tournament today (or tomorrow, after 5 PM):
-   when to leave first and biggest, then weigh-in, driver and place ── */
-.glance-wrestle {
-  width: 100%;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent2) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--accent2) 40%, transparent);
-}
-.glance-wrestle-head {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent2);
-}
-.glance-wrestle-facts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: baseline;
-  gap: 2px 0;
-  font-size: var(--fs-md);
-  color: var(--text);
-}
-.glance-wrestle-leave { font-size: var(--fs-lg); color: var(--accent); }
-.glance-wrestle-sep { color: var(--muted); padding: 0 8px; }
-
-/* ── Left: today's stack ── */
-
-.glance-today-stack {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  /* Hard clip, not scroll — TODAY_CAP + the "+N more" row already cap
-     how much this ever has to hold, and a kiosk display isn't something
-     anyone scrolls, so a stray scrollbar here is always a sign the math
-     is off by a hair somewhere, never a thing to actually use. */
-  overflow-y: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 2px;
-}
-
-.glance-today-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
-  /* Close to the center-stage title's own size (not a steep ratio) —
-     a pure fraction of --main-event-title-size collapsed unreadably
-     small whenever the title itself sized down for a tight tile, since
-     40% of a legitimately-small title is smaller still. A floor keeps
-     it legible even then; the ceiling keeps it from rivaling the title
-     on a large screen where the title itself gets big. */
-  font-size: clamp(var(--fs-md), calc(var(--main-event-title-size) * 0.85), 2.4rem);
-  color: var(--text);
-  width: 100%;
-  min-width: 0;
-}
-.glance-today-row:last-child { border-bottom: none; }
-
-/* Already-started-and-past events stay in the stack (per design call —
-   the day's full shape is still worth seeing at a glance) but fade back
-   so the eye goes to what's next instead. */
-.glance-today-row.is-past { opacity: 0.45; }
-
-.glance-today-row-title {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-
-.glance-today-row-time {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-/* An event that has started and is still going reads "Now" */
-.glance-today-row-time.is-now { color: var(--accent); font-weight: 700; }
-
-.glance-today-row-person,
-.glance-today-person {
-  font-weight: 700;
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent6);
-  flex-shrink: 0;
-}
-.glance-today-row-person[data-person],
-.glance-today-person[data-person] { color: var(--person); }  /* person colors: tokens.css */
-
-/* Center-stage row — the one closest still-relevant event (or "NOW"),
-   called out with its own countdown headline instead of the plain
-   list-row shape everything else in the stack uses. */
-.glance-today-row.is-center {
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 4px 0 10px;
-  width: 100%;
-}
-
-.glance-today-center-countdown {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 700;
-  /* See --main-event-title-size above — viewport-scaled, same reasoning. */
-  font-size: calc(clamp(var(--fs-2xl-base), 1.7cqw + 1.7cqh, 4rem) * var(--fit, 1));
-  line-height: 1;
-  color: var(--accent);
-  letter-spacing: -0.01em;
-}
-
-.glance-today-center-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-weight: 700;
-  font-size: var(--main-event-title-size);
-  line-height: 1.25;
-  color: var(--text);
-  max-width: 100%;
-  overflow-wrap: break-word;
-}
-
-.glance-today-person { margin-right: 6px; }
-
-.glance-today-center-time {
-  font-size: var(--fs-sm);
-  color: var(--muted);
-}
-
-/* ── Right: "Further Out" — events after the 7-day strip, each with its
-   countdown, date and start time (when it has one) on the right. ── */
-
-.glance-upcoming-list {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  /* Same reasoning as .glance-today-stack — capped to
-     UPCOMING_BEYOND_COUNT already, so this should never actually need
-     to scroll; hard clip rather than risk a stray scrollbar on a
-     display no one interacts with. */
-  overflow-y: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 2px;
-}
-
-.glance-upcoming-row {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  padding: 7px 0;
-  border-bottom: 1px solid var(--border);
-  /* Same close-to-title sizing as the today stack rows above (see the
-     comment there) — legible on its own instead of a steep fraction of
-     whatever the title happens to be. */
-  font-size: clamp(var(--fs-md), calc(var(--main-event-title-size) * 0.85), 2.4rem);
-  min-width: 0;
-}
-.glance-upcoming-row:last-child { border-bottom: none; }
-
-/* Sports get the same green edge treatment as the Lookahead pills and
-   And Stuff's list, so they're pickable out of Further Out too. */
-.glance-upcoming-row.is-sport {
-  border-left: 2px solid var(--accent6);
-  padding-left: 8px;
-  margin-left: -10px;
-  background: rgba(136, 201, 168, 0.08);
-}
-
-.glance-upcoming-title {
-  flex: 1;
-  min-width: 0;
-  color: var(--text);
-  overflow-wrap: break-word;
-}
-
-/* One line: "7 DAYS · 12/02 · 4 PM" — countdown in the accent,
-   date and time quieter after it. */
-.glance-upcoming-when {
-  font-size: var(--fs-sm);
-  flex-shrink: 0;
-  white-space: nowrap;
-  text-align: right;
-}
-.glance-upcoming-countdown {
-  font-weight: 700;
-  color: var(--accent2);
-}
-.glance-upcoming-time {
-  font-weight: 500;
-  color: var(--text);
-}
-.glance-upcoming-sep {
-  color: var(--muted);
-}
-
-.glance-upcoming-person {
-  font-weight: 700;
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent6);
-  flex-shrink: 0;
-}
-.glance-upcoming-person[data-person] { color: var(--person); }
-
-.glance-upcoming-medal { color: #f5c842; margin-right: 6px; }
-.glance-upcoming-person { margin-right: 8px; }
 
 /* ══════════════════════════════════════════
    LOOKAHEAD CARD — 7-day strip, weather inline in the header
 ══════════════════════════════════════════ */
 
 .glance-lookahead-card {
-  grid-area: lookahead;
   padding: 12px 16px 14px;
   gap: 10px;
 }
@@ -578,138 +426,36 @@
   margin-top: 1px;
 }
 
-/* ══════════════════════════════════════════
-   BULLETIN STRIP — compact, single-line rows
-══════════════════════════════════════════ */
-
-.bulletin-strip-compact {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 4px 14px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.bulletin-line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--border);
-  cursor: pointer;
-  min-width: 0;
-}
-.bulletin-line:last-child { border-bottom: none; }
-.bulletin-line:hover { opacity: 0.8; }
-
-.bulletin-line-who {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent);
-  flex-shrink: 0;
-  white-space: nowrap;
-}
-
-.bulletin-line-who[data-person] { color: var(--person); }
-.bulletin-line-who.dinner {
-  color: var(--accent5);
-}
-
-.bulletin-line-text {
-  font-size: var(--fs-md);
-  color: var(--text);
-  min-width: 0;
-  flex: 1;
-  overflow-wrap: break-word;
-}
-
 
 /* ══════════════════════════════════════════
-   NARROW (tablet portrait, half-width windows, phones) — single column
-   stack. Below ~1000px *in portrait* the two-column kiosk layout leaves
-   Further Out and the Bulletin too thin to read, so everything goes full
-   width. A short landscape screen (a laptop window, a 1024×600 tablet)
-   keeps two columns: stacking three tiles there left each one ~100px
-   tall, too short to show anything.
-   (Between 1000 and 1100px the 7-day strip used to drop days 6-7; that
-   hid real events, and Further Out now assumes all 7 days are on
-   screen, so it keeps all 7 and lets a column widen to fit its longest
-   word instead.)
+   NARROW — tablets in portrait and phones: one column, in order of what
+   matters most. Needs Attention moves up only when something's urgent.
+   Tablets in portrait still fit the screen; phones scroll.
 ══════════════════════════════════════════ */
-
 @media (max-width: 1000px) and (orientation: portrait), (max-width: 640px) {
-  .glance-content {
-    grid-template-columns: 1fr;
-    /* Same no-scroll split as the wide layout, one column: Today up to
-       40%, Lookahead and Bulletin share the rest — Lookahead the larger
-       part, since seven columns of events need more height than the
-       Bulletin's short notes */
-    grid-template-rows: fit-content(40%) minmax(0, 1.5fr) minmax(0, 1fr);
-    grid-template-areas:
-      "today"
-      "lookahead"
-      "bulletin";
-    /* Phones (below) scroll the body instead of fitting the screen */
-    gap: 10px;
-    padding: 0 4px 8px;
-  }
-
-  .glance-content > * {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  /* Bulletin is still the one card that's a size container (see the base
-     rule up top) — Today/Lookahead already aren't, at any width, so they
-     need no mobile-specific override here anymore. */
-  .glance-col-bulletin {
-    container-type: normal;
-  }
-
+  .gl-page { display: flex; flex-direction: column; height: auto; overflow: visible; gap: 10px; padding: 0 4px 12px; }
+  .gl-main, .gl-side { display: contents; }
+  .gl-today     { order: 1; }
+  .gl-attention.is-urgent { order: 2; }
+  .gl-dinner    { order: 3; }
+  .gl-actions   { order: 4; }
+  .gl-week      { order: 5; }
+  .gl-coming    { order: 6; }
+  .gl-attention { order: 7; }
+  .gl-bulletin  { order: 8; }
+  .gl-main > .gl-today, .gl-side > .gl-coming { max-height: none; }
+  .gl-main > .gl-week { flex: none; }
+  .gl-side > .gl-bulletin { flex: none; min-height: 180px; }
+  .gl-today-body { grid-template-columns: 1fr; }
+  .gl-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-/* ── Phone — the 7-day strip becomes a vertical list ── */
 @media (max-width: 640px) {
-  .glance-content { height: auto; overflow: visible; }
-
-  /* Side-by-side left/right doesn't fit a phone width — stack instead,
-     with the divider becoming a horizontal rule between the two.
-     (Tablets keep them side by side: stacking there cost too much of
-     Today's share of a no-scroll screen.) */
-  .glance-today-card { flex-direction: column; }
-  .glance-today-divider { width: auto; height: 1px; margin: 4px 18px; }
-  /* Once stacked, the desktop flex:1.5/1 (0 basis) split would divide the
-     card's fixed height between the halves instead of letting each grow
-     to its content — that squeezed Further Out into an inner scroll. Size
-     both halves (and the list) to their content so the tile grows. */
-  .glance-today-left,
-  .glance-today-right { flex: none; }
-  .glance-upcoming-list { flex: none; overflow: visible; }
-  .glance-today-card    { min-height: 260px; }
-  .glance-lookahead-card{ min-height: 240px; }
-  .glance-col-bulletin  { min-height: 240px; }
-
-  /* Stacked vertical list reads better than 7 thin columns on a phone */
-  .glance-lookahead-grid {
-    grid-template-columns: 1fr;
-    grid-auto-rows: min-content;
-    overflow-y: auto;
-  }
-  .glance-look-day {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 10px;
-  }
-  .glance-look-dayname { width: 68px; flex-shrink: 0; }
-  .glance-look-events {
-    flex-direction: row;
-    flex-wrap: wrap;
-    overflow: visible;
-  }
+  .gl-week .glance-lookahead-grid { grid-template-columns: 1fr; grid-auto-rows: min-content; }
+  .gl-week .glance-look-day { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .gl-week .glance-look-dayname { width: 64px; flex-shrink: 0; }
+  .gl-week .glance-look-events { flex-direction: row; flex-wrap: wrap; overflow: visible; flex: 1; min-width: 0; }
+  .gl-week .gl-look-extra { width: 100%; margin-top: 0; }
+  .gl-headline { font-size: var(--fs-lg); }
 }
 
 /* ── Tappable events + details popup ── */
@@ -740,3 +486,4 @@
   font-size: var(--fs-xs);
   white-space: nowrap;
 }
+
