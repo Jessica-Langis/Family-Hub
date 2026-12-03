@@ -85,9 +85,10 @@ function SundayPlanner({ sundays, plans, adventures, loaded, failed, saveError, 
   const openCount = sundays.filter(s => s.open).length
   // "Plan Sunday" from At a Glance: the next open Sunday's plan form
   useIntent('outings', intent => {
-    if (intent !== 'plan-sunday') return
+    if (intent !== 'plan-sunday') return false
     const s = sundays.find(x => x.open && !plans[x.date]) || sundays[0]
     if (s) setEditing(s)
+    return true
   })
 
   return (

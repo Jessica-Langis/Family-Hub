@@ -310,6 +310,11 @@ export function paintScene(g, s, st, time) {
   if (!away) drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer' && !moments.paddle, paddle: moments.paddle, glow, t, snowGround })
   if (moments.trip?.state === 'upcoming') tripGear(g, D, X, truckY, u, moments.trip.camping)
   if (moments.gearAway) gearBin(g, D, X(124), gy + 1 * u, u)
+  // Paddleboards back from the water, leaning on the garage to dry
+  if (moments.paddleDone) for (const [dx, col] of [[121, [70, 170, 200]], [126, [240, 200, 80]]]) {
+    g.save(); g.translate(X(dx), gy); g.rotate(-0.18)
+    g.fillStyle = D(col); g.beginPath(); g.ellipse(0, -21 * u, 2.2 * u, 22 * u, 0, 0, 6.283); g.fill(); g.restore()
+  }
   if (show.has('play') && !snowGround) ball(g, D, X(104), fy + 6 * u, 3.4 * u)
 
   // At the curb: the mailbox, with balloons for a birthday
@@ -1258,6 +1263,12 @@ function drawHouse(g, D, s, o) {
     g.strokeStyle = D([200, 200, 200]); g.lineWidth = 1 * u; g.beginPath(); g.moveTo(X(-14), Y(-26)); g.lineTo(X(-26), Y(-40)); g.stroke()
     for (let k = 0; k < 5; k++) { g.fillStyle = D(k % 2 ? [250, 250, 250] : [200, 44, 50]); g.fillRect(X(-40), Y(-40 + k * 1.8), 14 * u, 1.8 * u) }
     g.fillStyle = D([40, 60, 130]); g.fillRect(X(-40), Y(-40), 6 * u, 5.4 * u)
+  }
+  // Home from a tournament: bags dropped by the door, a medal on the door
+  if (moments.tourneyDone) {
+    duffel(g, D, X(-24), Y(0), u, PERSON.Tori); duffel(g, D, X(-17), Y(0), u, PERSON.Nova)
+    g.strokeStyle = D([44, 84, 160]); g.lineWidth = 0.8 * u; g.beginPath(); g.moveTo(X(-2), Y(-33)); g.lineTo(X(0), Y(-28)); g.lineTo(X(2), Y(-33)); g.stroke()
+    g.fillStyle = D([236, 190, 70]); g.beginPath(); g.arc(X(0), Y(-26.6), 1.6 * u, 0, 6.283); g.fill()
   }
   // Bags packed by the door the night before a tournament
   if (moments.bags) {

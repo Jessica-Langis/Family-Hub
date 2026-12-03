@@ -25,17 +25,19 @@ export function goTo(tab, intent = null) {
 }
 
 // Calls handler(intent) when an intent for `tab` arrives — right away if
-// one is waiting (the page just mounted), and on later ones. Intents older
-// than a few seconds are dropped, so a stale one never fires by surprise.
+// one is waiting (the page just mounted), and on later ones. A tab can have
+// several listeners (And Stuff's grocery list, to-do list and watch list),
+// so the handler returns true when the intent was for it; only then is it
+// used up. Intents older than a few seconds are dropped, so a stale one
+// never fires by surprise.
 export function useIntent(tab, handler) {
   const ref = useRef(handler)
   ref.current = handler
   useEffect(() => {
     const take = () => {
       if (!pending || pending.tab !== tab) return
-      const p = pending
-      pending = null
-      if (Date.now() - p.at < 8000) ref.current(p.intent)
+      if (Date.now() - pending.at >= 8000) { pending = null; return }
+      if (ref.current(pending.intent)) pending = null
     }
     // After the page's first render, so its dialogs can open
     const id = setTimeout(take, 0)

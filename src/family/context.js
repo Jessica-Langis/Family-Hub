@@ -4,7 +4,8 @@ import {
 import { isTournament, collectTournaments, findDetails, kidsFor, packedFor, leaveBy } from '../utils/wrestling'
 import { str, minutes, isFavorite, isUntested, recipeText } from '../pages/Recipes/recipeFields'
 import { recipeForPlan } from '../pages/Recipes/dinnerPlan'
-import { preview } from '../scene/sky'
+import { recipeIngredients } from '../pages/Recipes/ingredientIndex'
+import { appNow } from '../scene/sky'
 
 // ── What's going on: the family's data, read for meaning ──────────────
 // Plain rules, no AI: these functions read the calendar, the plan, the
@@ -16,11 +17,7 @@ import { preview } from '../scene/sky'
 //
 // Preview: ?now=2026-12-05T08:30 pretends it's that moment.
 
-export const now = () => {
-  const p = preview('now')
-  const d = p ? new Date(p) : null
-  return d && !isNaN(d) ? d : new Date()
-}
+export const now = () => appNow()
 
 const DAY_MS = 864e5
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
@@ -165,6 +162,8 @@ export function tournamentInfo(data, t = now()) {
 
 // ── Dinner: tonight, tomorrow, what it needs ──
 const DINNER_AT_MIN = 18 * 60
+// Pantry basics not worth a reminder
+const STAPLES = /^(flour|sugar|brown sugar|butter|oil|olive oil|vegetable oil|garlic powder|onion powder|baking soda|baking powder|vanilla|vinegar|soy sauce|cornstarch|honey|ketchup|mustard|spices?|paprika|cumin|chili powder|oregano|basil|cinnamon)$/i
 export const isEatingOut = name => /\b(eating out|eat out|takeout|take-out|restaurant|order in|pizza night out)\b/i.test(name || '')
 const isDinnerType = r => /main|dinner|soup|stew|chili|entree|lunch/i.test(str(r.category))
 const isQuickRecipe = r => (minutes(r) > 0 && minutes(r) <= 40) || (!minutes(r) && /quick/i.test(str(r.effort)))
@@ -300,6 +299,8 @@ export function deriveContext(data, weather = [], t = now()) {
     headline = { text: tourney.leave ? `Tournament day — leave by ${tourney.leave.time}` : 'Tournament day', tone: 'major', icon: 'medal' }
   } else if (tourney?.today && tourney.state === 'during') {
     headline = { text: 'Wrestling tournament today', tone: 'major', icon: 'medal' }
+  } else if (tournaments.some(x => x.today && x.state === 'after') && !next) {
+    headline = { text: 'Tournament day complete', tone: 'major', icon: 'medal' }
   } else if (nowOn && nowOn.major) {
     headline = { text: `${nowOn.title} is on now`, tone: 'major' }
   } else if (next && nextIn < 3 * 3600e3) {
@@ -389,6 +390,21 @@ export function deriveContext(data, weather = [], t = now()) {
   }
   for (const r of dinner.reminders) {
     attention.push({ id: `dinner-${r.text}`, icon: 'utensils', text: r.text, sub: r.when === 'tonight' ? 'For tomorrow' : '', urgency: r.urgent ? 85 : 55, link: { tab: 'recipes', intent: r.when === 'today' && dinner.tonight?.mealId ? `open:${dinner.tonight.mealId}` : dinner.tomorrow?.mealId ? `open:${dinner.tomorrow.mealId}` : 'week' } })
+  }
+  // Recipes + the grocery list: the main things a planned dinner needs,
+  // as "worth checking" — the hub can't know what's in the pantry, so it
+  // never says anything's missing. Anything already on the grocery list
+  // is called out as covered. Tonight's before 2 PM (time to shop),
+  // tomorrow's after.
+  const shopFor = tc.hour < 14 ? dinner.tonight : dinner.tomorrow
+  if (shopFor?.recipe && !shopFor.eatingOut) {
+    const names = [...recipeIngredients(shopFor.recipe, recipeText(shopFor.recipe))].filter(n => !STAPLES.test(n))
+    const main = String(shopFor.recipe.ingredient || '').toLowerCase()
+    names.sort((a, b) => (main.includes(b.toLowerCase()) - main.includes(a.toLowerCase())))
+    const list = (data.grocery || []).map(g => g.toLowerCase())
+    const onList = names.filter(n => list.some(g => g.includes(n.toLowerCase()) || n.toLowerCase().includes(g)))
+    const check = names.filter(n => !onList.includes(n)).slice(0, 4)
+    if (check.length) attention.push({ id: 'check-ingredients', icon: 'basket', text: `For ${tc.hour < 14 ? "tonight's" : "tomorrow's"} ${shopFor.name}: check for ${check.map(n => n.toLowerCase()).join(', ')}`, sub: onList.length ? `Already on the grocery list: ${onList.slice(0, 3).map(n => n.toLowerCase()).join(', ')}` : 'Add anything you need to the grocery list', urgency: tc.hour < 14 ? 44 : 40, link: { tab: 'unwind', intent: 'add-grocery' }, soft: true })
   }
   const garbage = events.find(e => RE.garbage.test(e.summary) && (e.date === todayStr ? tc.hour < 20 : e.date === tomorrowStr && tc.hour >= 15))
   if (garbage) attention.push({ id: 'garbage', icon: 'house', text: garbage.date === todayStr ? 'Bins to the curb today' : 'Bins to the curb tonight', sub: '', urgency: tc.part === 'evening' ? 78 : 60, event: garbage })
@@ -488,6 +504,8 @@ export function saverMessages(ctx, bandEvents = []) {
   const fixed = [], rotating = []
   const inBand = new Set(bandEvents.map(e => `${e.title}|${e.date}`.toLowerCase()))
   if (occasion) fixed.push({ id: 'occasion', text: occasion.short, tone: 'occasion' })
+  const doneToday = ctx.tournaments.find(x => x.today && x.state === 'after')
+  if (doneToday && !tourney?.today) fixed.push({ id: 'tourney-done', tone: 'major', text: 'Tournament day complete' })
   if (tourney) {
     const x = tourney
     if (x.today && x.state === 'before') fixed.push({ id: 'tourney', tone: 'major', text: x.name, sub: [x.leave && `Leave by ${x.leave.time}`, x.prep && `Packing ${x.prep.done} of ${x.prep.total}`].filter(Boolean).join(' · ') })

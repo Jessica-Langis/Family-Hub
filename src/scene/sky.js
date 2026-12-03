@@ -128,13 +128,24 @@ export function moonState(d) {
   }
 }
 
+// The app's "now". Normally the real time; with ?now=2026-12-05T08:30 it
+// starts at that moment and runs on from there, so every screen (the
+// clock, the scene, At a Glance, the screensaver) can be previewed at any
+// time of any day.
+const STARTED = Date.now()
+export function appNow() {
+  const p = preview('now')
+  const d = p ? new Date(p) : null
+  return d && !isNaN(d) ? new Date(d.getTime() + (Date.now() - STARTED)) : new Date()
+}
+
 // The sky right now (or at ?hour=), recomputed at most every 20 seconds.
 // evening: golden hour on — the page shifts to its evening colors and
 // lights start to glow; it's not just "after sunset".
 let cached = null
 export function getSky(now = Date.now()) {
   if (cached && now - cached.at < 20000) return cached
-  const d = new Date(now)
+  const d = appNow()
   const ph = parseFloat(preview('hour'))
   if (ph >= 0 && ph < 24) d.setHours(Math.floor(ph), Math.round((ph % 1) * 60), 0, 0)
   const sun = sunState(d)

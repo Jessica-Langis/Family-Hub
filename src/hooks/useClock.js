@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { MONTHS, DAY_NAMES } from '../utils/calendar'
+import { appNow } from '../scene/sky'
 
 function formatTime(now) {
   const h    = now.getHours()
@@ -13,7 +14,7 @@ function formatTime(now) {
 }
 
 export function useClock() {
-  const [time, setTime] = useState(() => formatTime(new Date()))
+  const [time, setTime] = useState(() => formatTime(appNow()))
 
   useEffect(() => {
     // The display only shows hours:minutes, so there's no need to re-render
@@ -24,7 +25,7 @@ export function useClock() {
       const now = new Date()
       const msToNextMinute = 60000 - (now.getSeconds() * 1000 + now.getMilliseconds())
       id = setTimeout(() => {
-        setTime(formatTime(new Date()))
+        setTime(formatTime(appNow()))
         scheduleNext()
       }, msToNextMinute)
     }

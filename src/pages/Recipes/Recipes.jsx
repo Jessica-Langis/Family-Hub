@@ -428,6 +428,8 @@ export default function Recipes() {
     else if (intent === 'spin') setRoulette({ date: null, fromWeek: true })
     else if (intent.startsWith('pick-dinner')) setPickDay(intent.split(':')[1] || todayStr())
     else if (intent.startsWith('open:')) { setWeekOpen(false); setSelectedKey(intent.slice(5)) }
+    else return false
+    return true
   })
 
   const load = useCallback(async () => {

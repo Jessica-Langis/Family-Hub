@@ -96,7 +96,7 @@ export function moodLine(mood, season = seasonOf()) {
 // ── Calendar moments ──
 // Preview: ?moment=garbage,tournament,bags,birthday,december,halloween,
 // pumpkins,july4,bus,walk,recess,movie,gamenight,trip,away,camping,paddle,
-// bbq,bunting,presents,gearaway
+// bbq,bunting,presents,gearaway,tourneydone,paddledone
 export function familyMoments(data, t = ctxNow()) {
   const m = {}
   const force = preview('moment')
@@ -107,6 +107,8 @@ export function familyMoments(data, t = ctxNow()) {
       else if (k === 'away') m.trip = { state: 'active' }
       else if (k === 'camping') m.trip = { state: 'upcoming', camping: true }
       else if (k === 'presents') m.presents = 6
+      else if (k === 'tourneydone') m.tourneyDone = true
+      else if (k === 'paddledone') m.paddleDone = true
       else m[k] = true
     }
     return m
@@ -127,6 +129,12 @@ export function familyMoments(data, t = ctxNow()) {
   const tournaments = collectTournaments(data?.calDays)
   const g = tournamentForGlance(tournaments, t)
   if (g?.when === 'Today') m.tournament = true
+  // After today's tournament has ended: home again, bags dropped by the door
+  const todayT = tournaments.find(x => x.date <= today && x.endDate === today)
+  if (todayT) {
+    const end = minutesOf(todayT.endTime) ?? (minutesOf(todayT.time) ?? 9 * 60) + 8 * 60
+    if (hour * 60 + t.getMinutes() >= end) { m.tourneyDone = true; delete m.tournament }
+  }
   if (g?.when === 'Tomorrow') m.bags = true
 
   // Birthdays in the next three days → balloons on the mailbox, one per
@@ -151,6 +159,8 @@ export function familyMoments(data, t = ctxNow()) {
   else if (active) m.trip = { state: 'upcoming', camping: RE.camping.test(active) }
   // Paddleboards on the truck: a paddle day, from the evening before
   if ((titles(0).some(s => RE.paddle.test(s)) && hour < 15) || (hour >= 17 && titles(1).some(s => RE.paddle.test(s)))) m.paddle = true
+  // …and back home after: the boards lean on the garage to dry
+  else if (titles(0).some(s => RE.paddle.test(s))) m.paddleDone = true
 
   // Holidays by date; presents pile up under the tree through December
   const mo = t.getMonth(), da = t.getDate()

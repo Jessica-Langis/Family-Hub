@@ -130,7 +130,7 @@ function ReadWatchPanel({ movies, books, status, onDelete, onAdd }) {
   const [tab, setTab] = useState('watch')
   const isWatch = tab === 'watch'
   // "Choose a Movie" / the TV in the scene
-  useIntent('unwind', intent => { if (intent === 'watch') setTab('watch') })
+  useIntent('unwind', intent => { if (intent !== 'watch') return false; setTab('watch'); return true })
 
   return (
     <Panel>

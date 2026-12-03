@@ -509,10 +509,11 @@ export default function Wrestling() {
 
   // "Tournament Prep" from At a Glance: that tournament's board
   useIntent('wrestling', intent => {
-    if (!intent.startsWith('prep')) return
+    if (!intent.startsWith('prep')) return false
     const key = intent.split(':').slice(1).join(':')
     if (key) setSelKey(key)
     setTimeout(() => detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50)
+    return true
   })
 
   const t = tournaments.find(x => x.key === selKey) || tournaments[0] || null

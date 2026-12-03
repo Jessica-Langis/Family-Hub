@@ -250,6 +250,7 @@ function mealSheetWithIds() {
 
 // Sheet row (1-based) of the recipe with this Meal ID, or -1
 function mealRowById(m, mealId) {
+  if (!m || !m.cols) return -1; // a helper — nothing to do when run from the editor on its own
   mealId = String(mealId || '').trim();
   if (!mealId || m.cols.mealId == null) return -1;
   for (var i = 1; i < m.rows.length; i++) {
@@ -262,6 +263,7 @@ function mealRowById(m, mealId) {
 // name still matches, otherwise the one recipe with exactly that name.
 // '' when it can't be told for sure.
 function mealIdFor(m, name, row) {
+  if (!m || !m.cols) return ''; // a helper — nothing to do when run from the editor on its own
   if (m.cols.mealId == null || m.cols.name == null) return '';
   var want = String(name || '').trim().toLowerCase();
   if (!want) return '';
