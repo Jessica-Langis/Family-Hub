@@ -173,6 +173,7 @@ export function paintScene(g, s, st, time) {
     g.fillStyle = '#FFFFFF'
     for (const [x, y, r, ph] of s.stars) { g.globalAlpha = a * (0.55 + 0.45 * Math.sin(t / 900 + ph)); g.fillRect(x, y, r, r) }
     g.globalAlpha = 1
+    if (a > 0.3) shootingStar(g, s, t, a)
   }
   // Sun or moon
   if (sun.e > -0.06) {
@@ -230,6 +231,8 @@ export function paintScene(g, s, st, time) {
       g.fill()
     }
   }
+  // Geese going over in a V now and then, by day
+  if (sun.e > 0.02 && !wx.thunder && (wx.fog || 0) < 0.5) drawGeese(g, D, s, t)
 
   // Near hill with pines, then the lawn
   const nearC = mix(p.near, mix(snowGround ? [180, 192, 210] : hillTint, NIGHT, dim), 0.35)
@@ -255,7 +258,7 @@ export function paintScene(g, s, st, time) {
 
   // The neighbors, and the school down the way
   const busTime = moments.bus || schoolBusTime(sky.date)
-  for (const lot of s.lots) drawLot(g, D, s, lot, { snowGround, season, glow, t, moments, wind: wx.wind || 0, bus: busTime })
+  for (const lot of s.lots) drawLot(g, D, s, lot, { snowGround, season, glow, t, moments, wind: wx.wind || 0, bus: busTime, rain: wx.rain || 0, date: sky.date })
 
   // Driveway and front walk, out to the sidewalk
   const cb = s.curb
@@ -266,8 +269,14 @@ export function paintScene(g, s, st, time) {
 
   // Fence
   drawFence(g, D, X(-212), X(-74), gy - 1 * u, u, snowGround)
+  // The squirrel, by day: on the fence it's behind everything in the yard;
+  // going up the tree it's in front of the trunk
+  const sq = glow < 0.5 && squirrelAt(t)
+  const drawSq = () => squirrel(g, D, X(sq.x), gy + sq.y * u, u * 1.1, sq, t)
+  if (sq && sq.pose !== 'climb') drawSq()
   // Yard tree
   drawTree(g, D, s, X(-112), gy, u, season, snowGround, t, wx.wind || 0)
+  if (sq && sq.pose === 'climb') drawSq()
   // The house
   drawHouse(g, D, s, { u, X, gy, glow, snowGround, season, moments, show, t, nf, frost: wx.frost })
 
@@ -305,6 +314,8 @@ export function paintScene(g, s, st, time) {
   drawPets(g, D, { u, X, gy, fy, glow, season, snowGround, t, truckY, full: s.full })
   // Power poles along the sidewalk, and the traffic
   drawPoles(g, D, s, snowGround)
+  // Now and then someone goes by on the sidewalk
+  drawWalkers(g, D, s, t, { glow, rain: wx.rain || 0, winter: snowGround || season === 'winter', reduce, force: moments.walk })
   drawTraffic(g, D, s, t, glow, reduce, snowGround)
 
   // Weather in front of everything
@@ -352,6 +363,48 @@ export function paintScene(g, s, st, time) {
   }
 }
 
+// A V of geese crosses the sky every minute and a half or so, high or low,
+// one way then the other, wings beating out of step
+const GEESE_EVERY = 83000, GEESE_CROSS = 30000
+function drawGeese(g, D, s, t) {
+  const k = t + 41000, m = k % GEESE_EVERY
+  if (m > GEESE_CROSS) return
+  const n = Math.floor(k / GEESE_EVERY), r = mulberry(n * 7 + 5), dir = n % 2 ? -1 : 1
+  const { W, hz, u } = s
+  const sz = Math.max(2.6, u * 3.2), f = m / GEESE_CROSS, run = W + 60 * sz
+  const lead = dir > 0 ? -30 * sz + f * run : W + 30 * sz - f * run
+  const y0 = hz * (0.14 + r() * 0.32) + Math.sin(f * 5) * sz
+  const count = 5 + (n % 3)
+  g.strokeStyle = D([48, 50, 58]); g.fillStyle = D([48, 50, 58]); g.lineWidth = Math.max(1, sz * 0.32); g.lineCap = 'round'
+  for (let i = 0; i < count; i++) {
+    const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1
+    const x = lead - dir * rank * sz * 2.8 + Math.sin(t / 1100 + i) * sz * 0.3
+    const y = y0 + side * rank * sz * 1.4 + Math.sin(t / 900 + i * 2) * sz * 0.25
+    const tip = Math.sin(t / 170 + i * 0.9) * sz * 0.8
+    g.beginPath(); g.moveTo(x - sz, y - tip); g.quadraticCurveTo(x - sz * 0.45, y - sz * 0.35, x, y)
+    g.quadraticCurveTo(x + sz * 0.45, y - sz * 0.35, x + sz, y - tip); g.stroke()
+    g.beginPath(); g.ellipse(x + dir * sz * 0.15, y + sz * 0.05, sz * 0.4, sz * 0.18, 0, 0, 6.283); g.fill()
+  }
+  g.lineCap = 'butt'
+}
+
+// On a clear night, a shooting star every forty seconds or so
+const STAR_EVERY = 37000, STAR_MS = 1100
+function shootingStar(g, s, t, a) {
+  const k = t + 9000, m = k % STAR_EVERY
+  if (m > STAR_MS) return
+  const r = mulberry(Math.floor(k / STAR_EVERY) + 17), { W, H, hz } = s
+  const dir = r() > 0.5 ? 1 : -1, L = Math.min(W, H * 4) * 0.16
+  const x0 = W * (0.12 + r() * 0.76), y0 = hz * (0.06 + r() * 0.3), f = m / STAR_MS
+  const hx = x0 + dir * L * f, hy = y0 + L * 0.4 * f
+  const tx = hx - dir * L * 0.45, ty = hy - L * 0.18
+  const fade = a * Math.sin(Math.PI * f)
+  const gr = g.createLinearGradient(tx, ty, hx, hy)
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(1, `rgba(255,255,255,${0.95 * fade})`)
+  g.strokeStyle = gr; g.lineWidth = Math.max(1, H * (s.full ? 0.0025 : 0.012)); g.lineCap = 'round'
+  g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke(); g.lineCap = 'butt'
+}
+
 // ── The neighborhood ────────────────────────────────────────────────────
 // Lots go out from the family's yard in both directions until they run
 // off the screen: the neighbors (a Tudor with half-timbering, a sage-green
@@ -396,6 +449,12 @@ function buildNeighborhood(s) {
   }
   // Each car comes by, then is gone a while (gap, in ms) before it's back;
   // with three of them, about one passes every half minute
+  // The sidewalk regulars: a neighbor walking their dog and a family with
+  // a stroller, each going by every couple of minutes, in opposite directions
+  s.walkers = [
+    { kind: 'dog', dir: 1, gap: 95000, off: 20000 },
+    { kind: 'stroller', dir: -1, gap: 140000, off: 90000 },
+  ]
   s.cars = [0, 1, 2].map(k => ({ color: CAR_COLORS[(k * 2 + 1) % CAR_COLORS.length], dir: k % 2 ? -1 : 1, speed: 0.05 + k * 0.012, gap: [52000, 77000, 101000][k], off: [6000, 31000, 63000][k] }))
 }
 
@@ -586,11 +645,12 @@ function drawLot(g, D, s, lot, o) {
 function drawSchool(g, D, s, P, Q, o) {
   const { u, curb } = s, { snowGround: snow, glow, t, wind } = o
   // Parking lot and parked cars
-  g.fillStyle = D(snow ? [206, 212, 222] : [128, 128, 132]); g.fillRect(P(-200), Q(1), 400 * u, curb - Q(1))
-  g.fillStyle = D([236, 236, 230], 0.8); for (let dx = -190; dx <= 190; dx += 18) g.fillRect(P(dx), Q(2), 0.8 * u, Math.max(1, (curb - Q(2)) * 0.5))
+  // (the right side, in front of the gym, is a grass field the kids play on)
+  g.fillStyle = D(snow ? [206, 212, 222] : [128, 128, 132]); g.fillRect(P(-200), Q(1), 236 * u, curb - Q(1))
+  g.fillStyle = D([236, 236, 230], 0.8); for (let dx = -190; dx <= 30; dx += 18) g.fillRect(P(dx), Q(2), 0.8 * u, Math.max(1, (curb - Q(2)) * 0.5))
   car(g, D, P(-150), Q(12), u * 0.85, CAR_COLORS[2], 1, 0)
   car(g, D, P(-112), Q(12), u * 0.85, CAR_COLORS[1], 1, 0)
-  car(g, D, P(120), Q(12), u * 0.85, CAR_COLORS[4], -1, 0)
+  car(g, D, P(-60), Q(12), u * 0.85, CAR_COLORS[4], -1, 0)
   const wall = [224, 212, 184], brown = [122, 94, 72]
   // Wings and the gym
   g.fillStyle = D(wall); g.fillRect(P(-170), Q(-24), 130 * u, 24 * u); g.fillRect(P(70), Q(-22), 100 * u, 22 * u)
@@ -622,6 +682,7 @@ function drawSchool(g, D, s, P, Q, o) {
   g.strokeStyle = D([240, 190, 50]); g.lineWidth = 2.4 * u; g.beginPath(); g.moveTo(px + 3 * u, Q(-9)); g.lineTo(px + 14 * u, Q(0)); g.stroke()
   g.strokeStyle = D([90, 90, 96]); g.lineWidth = 1 * u
   g.beginPath(); g.moveTo(P(150), Q(0)); g.lineTo(P(155), Q(-18)); g.lineTo(P(160), Q(0)); g.moveTo(P(158), Q(0)); g.lineTo(P(163), Q(-18)); g.lineTo(P(168), Q(0)); g.moveTo(P(155), Q(-18)); g.lineTo(P(163), Q(-18)); g.stroke()
+  drawSchoolKids(g, D, s, P, Q, o)
   // Stop sign and school-zone sign at the curb
   const sy = curb
   g.fillStyle = D([150, 150, 154]); g.fillRect(P(-206) - 0.5 * u, sy - 20 * u, 1 * u, 20 * u); g.fillRect(P(206) - 0.5 * u, sy - 20 * u, 1 * u, 20 * u)
@@ -645,6 +706,100 @@ function drawSchool(g, D, s, P, Q, o) {
     for (const wx of [-24, 20]) { g.fillStyle = D([26, 26, 30]); g.beginPath(); g.arc(wx * u, -3 * u, 3.6 * u, 0, 6.283); g.fill() }
     g.restore()
   }
+}
+
+// ── Kids at Vale Elementary ─────────────────────────────────────────────
+// By day there's always someone on the swings and someone going down the
+// slide; during the school day (weekdays outside July and August) the
+// whole recess is out: a game of tag and two kids kicking a ball on the
+// field. Nobody's out after dark or in a real downpour.
+const KID_SHIRTS = [[236, 110, 90], [90, 160, 220], [250, 200, 70], [140, 200, 120], [200, 140, 220], [250, 150, 60]]
+const KID_HAIR = [[96, 62, 40], [176, 120, 64], [40, 30, 26], [210, 170, 110], [70, 52, 40], [150, 90, 50]]
+function schoolHours(d) {
+  const day = d.getDay(), m = d.getMonth(), h = d.getHours() + d.getMinutes() / 60
+  return day >= 1 && day <= 5 && m !== 6 && m !== 7 && h >= 8.6 && h <= 15.4
+}
+function drawSchoolKids(g, D, s, P, Q, o) {
+  const { u } = s, { glow, t, rain, snowGround } = o
+  if (glow > 0.45 || rain > 0.5) return
+  const winter = snowGround || o.season === 'winter'
+  const kh = 13 * u
+  const kid = (x, y, i, extra) => person(g, D, x, y, kh, { shirt: KID_SHIRTS[i], hair: KID_HAIR[i], style: ['pony', 'short', 'buns', 'short', 'long', 'short'][i], kid: true, winter, t, phase: i, ...extra })
+  // On the swing, pumping back and forth
+  const a = Math.sin(t / 650) * 0.7, len = 12.5 * u
+  const sx = P(159) + Math.sin(a) * len, sy = Q(-18) + Math.cos(a) * len
+  g.strokeStyle = D([90, 90, 96]); g.lineWidth = Math.max(0.5, 0.4 * u)
+  g.beginPath(); g.moveTo(P(159), Q(-18)); g.lineTo(sx, sy); g.stroke()
+  kid(sx, sy + kh * 0.42, 0, { arms: 'up' })
+  // Up the ladder, down the slide, and run around to go again
+  const px = P(186), f = (t % 5200) / 5200
+  let kx, ky, extra = {}
+  if (f < 0.18) { const k = f / 0.18; kx = px + (2 + 13 * k) * u; ky = Q(-10 + 10 * k); extra = { arms: 'up' } }
+  else if (f < 0.7) { const k = (f - 0.18) / 0.52; kx = px + (16 - 28 * k) * u; ky = Q(0); extra = { walk: t / 70, run: true } }
+  else if (f < 0.88) { const k = (f - 0.7) / 0.18; kx = px - (12 - 6 * k) * u; ky = Q(-10 * k); extra = { walk: t / 120 } }
+  else { kx = px - 3 * u; ky = Q(-10); extra = { wave: true } }
+  kid(kx, ky, 1, extra)
+  if (!schoolHours(o.date) && !o.moments.recess) return
+  // Tag on the field: one chasing, one just ahead, one waiting to be "it"
+  const tx = k => P(112 + Math.sin(t / 1100 - k * 0.55) * 22)
+  const tdir = k => Math.cos(t / 1100 - k * 0.55)
+  for (const k of [0, 1]) kid(tx(k), Q(9 + k * 5), 2 + k, { walk: t / 75 + k, run: true, wave: k === 0 && tdir(k) > 0 })
+  kid(P(140), Q(6), 4, { wave: true })
+  // Two kids kicking a ball back and forth in front of the entrance
+  const kf = (t % 1500) / 1500, back = Math.floor(t / 1500) % 2
+  const b0 = P(52), b1 = P(86), bx = back ? b1 + (b0 - b1) * kf : b0 + (b1 - b0) * kf
+  kid(b0, Q(10), 5, { walk: kf < 0.12 && !back ? kf * 30 : null })
+  kid(b1, Q(10), 3, { walk: kf < 0.12 && back ? kf * 30 : null, shirt: KID_SHIRTS[(3 + 2) % 6] })
+  ball(g, D, bx, Q(9) - Math.sin(Math.PI * kf) * 7 * u, 1.6 * u)
+}
+
+// ── Walkers on the sidewalk ─────────────────────────────────────────────
+// Each comes along every couple of minutes by day, takes its time crossing
+// (a stroll, not a commute), then is gone a while. ?moment=walk keeps them out.
+const WALK_DOG = { coat: [236, 232, 222], ear: [196, 150, 110], chest: [250, 248, 244] }
+function drawWalkers(g, D, s, t, o) {
+  if (o.reduce || o.glow > 0.6 || o.rain > 0.5) return
+  const { W, u, curb, road } = s
+  const y = curb + (road - curb) * 0.6
+  const speed = 0.034 * u, margin = 70 * u, cross = (W + 2 * margin) / speed
+  s.walkers.forEach((w, k) => {
+    let since = (t + w.off) % (cross + w.gap)
+    if (o.force) since = ((W * (k ? 0.72 : 0.3) + margin) / speed + t) % cross
+    if (since > cross) return
+    const p = since * speed - margin, d = w.dir
+    const x = d > 0 ? p : W - p
+    const stride = p / (5.5 * u)
+    if (w.kind === 'dog') {
+      // A neighbor with their dog trotting out front on the leash
+      const ph = 38 * u, px = x - d * 20 * u
+      dog(g, D, x, y, u * 0.95, { ...WALK_DOG, dir: d, phase: p / (3.2 * u), t })
+      const hand = [px + d * ph * 0.24, y - ph * 0.45]
+      person(g, D, px, y, ph, { shirt: [86, 132, 108], hair: [150, 110, 70], style: 'short', winter: o.winter, walk: stride, reach: hand, t, phase: 5 })
+      g.strokeStyle = D([200, 60, 60]); g.lineWidth = Math.max(0.5, 0.45 * u)
+      g.beginPath(); g.moveTo(hand[0], hand[1]); g.quadraticCurveTo((hand[0] + x + d * 6 * u) / 2, y - 6 * u, x + d * 6 * u, y - 10 * u); g.stroke()
+    } else {
+      // A family out for a stroll: one pushing the stroller, one alongside, a kid hopping ahead
+      const ph = 39 * u, pushX = x - d * 18 * u
+      stroller(g, D, x, y, u, d, o.winter)
+      person(g, D, pushX, y, ph, { shirt: [214, 120, 96], hair: [60, 44, 36], style: 'long', winter: o.winter, walk: stride, reach: [x - d * 10 * u, y - 15 * u], both: true, t, phase: 6 })
+      person(g, D, pushX - d * 15 * u, y, ph * 1.05, { shirt: [84, 104, 150], hair: [44, 34, 30], style: 'short', winter: o.winter, walk: stride + 1.4, t, phase: 7 })
+      const hop = Math.abs(Math.sin(t / 260)) * 3 * u
+      person(g, D, x + d * 16 * u, y - hop, 24 * u, { shirt: [246, 196, 80], hair: [176, 120, 64], style: 'pony', kid: true, winter: o.winter, walk: stride * 1.4, t, phase: 8 })
+    }
+  })
+}
+// A stroller facing dir: basket on two wheels, a canopy at the back, the handle behind
+function stroller(g, D, x, y, u, dir, winter) {
+  g.save(); g.translate(x, y); g.scale(dir, 1)
+  shadow(g, 0, 0, 9 * u, 1.2 * u)
+  g.strokeStyle = D([50, 50, 56]); g.lineWidth = 0.9 * u
+  g.beginPath(); g.moveTo(-5 * u, -3 * u); g.lineTo(-8 * u, -9 * u); g.lineTo(-11 * u, -15 * u); g.moveTo(5 * u, -3 * u); g.lineTo(3 * u, -7 * u); g.stroke()
+  for (const wx of [-5, 5]) { g.fillStyle = D([30, 30, 34]); g.beginPath(); g.arc(wx * u, -2.2 * u, 2.2 * u, 0, 6.283); g.fill() }
+  const col = winter ? [120, 60, 70] : [70, 92, 128]
+  g.fillStyle = D(col); RR(g, -8 * u, -12 * u, 15 * u, 6 * u, 2.5 * u); g.fill()
+  g.beginPath(); g.moveTo(-8 * u, -11 * u); g.arc(-4 * u, -11 * u, 4.6 * u, Math.PI, Math.PI * 1.75); g.closePath(); g.fill()
+  g.fillStyle = D(mix(col, [255, 255, 255], 0.35)); g.fillRect(-7 * u, -9.6 * u, 13 * u, 0.9 * u)
+  g.restore()
 }
 
 // ── The moon in its phase ───────────────────────────────────────────────
@@ -994,8 +1149,8 @@ function drawTruck(g, D, x, y, u, o) {
 }
 
 // ── The pets ────────────────────────────────────────────────────────────
-// Two dogs play in the front yard all day (and all night on the
-// screensaver) and, in the top bar, sleep by the porch after dark. The cat finds a lounging spot for the season — the
+// Two dogs play in the front yard, day and night, in the top bar and on
+// the screensaver alike. The cat finds a lounging spot for the season — the
 // fence in spring, the warm truck hood in summer, the porch steps in fall —
 // and on winter days and every night it's up in the lit attic window. Now
 // and then it gets up for a stretch and a turn before settling again.
@@ -1018,11 +1173,8 @@ function romp(ms) {
   ]
 }
 function drawPets(g, D, o) {
-  const { u, X, gy, fy, glow, season, snowGround, t, truckY, full } = o
-  if (glow >= 0.55 && !full) {
-    dog(g, D, X(-42), gy + 2 * u, u, { ...DOGS[0], dir: 1, sleep: true, t })
-    dog(g, D, X(-58), gy + 3 * u, u, { ...DOGS[1], dir: -1, sleep: true, t: t + 1500 })
-  } else {
+  const { u, X, gy, fy, glow, season, snowGround, t, truckY } = o
+  {
     // Both run the same romp, a beat apart; the lags trade places every so
     // often, so the chaser becomes the chased
     const T = t / ROMP_MS * 6.2832
@@ -1054,17 +1206,6 @@ function dog(g, D, x, y, u, o) {
   shadow(g, x, y, 9 * s, 1.5 * s)
   g.save(); g.translate(x, y); g.scale(o.dir, 1)
   g.lineCap = 'round'
-  if (o.sleep) {
-    // Curled up, breathing slowly, tail wrapped round
-    const br = 1 + 0.04 * Math.sin(o.t / 900)
-    g.fillStyle = D(o.coat); g.beginPath(); g.ellipse(0, -3.6 * s, 8.5 * s * br, 3.8 * s * br, 0, 0, 6.283); g.fill()
-    g.strokeStyle = D(o.coat); g.lineWidth = 1.8 * s; g.beginPath(); g.moveTo(-7.5 * s, -2.5 * s); g.quadraticCurveTo(-9 * s, 1 * s, -3 * s, 0.4 * s); g.stroke()
-    g.fillStyle = D(o.coat); g.beginPath(); g.arc(7.4 * s, -2.8 * s, 3.1 * s, 0, 6.283); g.fill()
-    g.fillStyle = D(o.chest); g.beginPath(); g.ellipse(9.8 * s, -2 * s, 2 * s, 1.4 * s, 0, 0, 6.283); g.fill()
-    g.fillStyle = D(o.ear); g.beginPath(); g.ellipse(6.2 * s, -3.2 * s, 1.3 * s, 2.4 * s, 0.5, 0, 6.283); g.fill()
-    g.strokeStyle = D([40, 30, 28]); g.lineWidth = 0.5 * s; g.beginPath(); g.arc(8.4 * s, -3.6 * s, 0.7 * s, 0.2, 2.9); g.stroke()
-    g.restore(); return
-  }
   const bob = Math.abs(Math.sin(o.phase)) * 1.6 * s, by = -8 * s - bob
   // Legs, in a gallop
   const leg = (lx, sw) => { g.beginPath(); g.moveTo(lx, by + 2 * s); g.lineTo(lx + Math.sin(sw) * 3.4 * s, -0.6 * s); g.stroke() }
@@ -1087,6 +1228,63 @@ function dog(g, D, x, y, u, o) {
   // Floppy ear, flapping as it runs
   g.fillStyle = D(o.ear); g.save(); g.translate(hx - 1.2 * s, hy - 1.6 * s); g.rotate(0.5 + Math.sin(o.phase) * 0.35)
   g.beginPath(); g.ellipse(0, 1.8 * s, 1.3 * s, 2.6 * s, 0, 0, 6.283); g.fill(); g.restore()
+  g.lineCap = 'butt'; g.restore()
+}
+
+// About once a minute by day a squirrel comes along the fence tops, stops
+// to sit up and flick its tail, runs on to the yard tree and goes up the
+// trunk into the branches. Every other trip it comes the other way, down
+// the tree and off along the fence. x is in u from the house; y in u from
+// the ground line.
+const SQ_EVERY = 61000
+const SQ_PATH = [ // [ms, x, y, pose]
+  [0, -214, -12.6, 'run'], [900, -198, -12.6, 'sit'], [3400, -198, -12.6, 'run'],
+  [6000, -112, -12.6, 'climb'], [8000, -112, -58, 'climb'], [8500, -112, -62, 'gone'],
+]
+function squirrelAt(t) {
+  const k = t + 12000, n = Math.floor(k / SQ_EVERY)
+  let m = k % SQ_EVERY
+  const end = SQ_PATH[SQ_PATH.length - 1][0]
+  if (m > end) return null
+  const back = n % 2 === 1
+  if (back) m = end - m
+  let i = 0
+  while (i < SQ_PATH.length - 2 && m >= SQ_PATH[i + 1][0]) i++
+  const [m0, x0, y0, pose] = SQ_PATH[i], [m1, x1, y1] = SQ_PATH[i + 1]
+  const f = clamp01((m - m0) / (m1 - m0))
+  const alpha = 1 - clamp01((m - 7600) / 900)
+  return { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f, pose, dir: back ? -1 : 1, up: !back, alpha, step: m / 70 }
+}
+function squirrel(g, D, x, y, s, q, t) {
+  if (q.alpha <= 0) return
+  const coat = [138, 108, 84], belly = [214, 196, 170], tailC = [156, 126, 100]
+  g.save(); g.globalAlpha = q.alpha; g.translate(x, y); g.lineCap = 'round'
+  if (q.pose === 'climb') {
+    // Head up the trunk (or down it, coming back), hugging the bark
+    g.rotate(q.up ? -Math.PI / 2 : Math.PI / 2); g.translate(0, -3 * s)
+  } else g.scale(q.dir, 1)
+  if (q.pose === 'sit') {
+    // Up on its haunches, tail curled up behind and flicking
+    const flick = Math.max(0, Math.sin(t / 140)) * 1.4 * s
+    g.strokeStyle = D(tailC); g.lineWidth = 2.6 * s
+    g.beginPath(); g.moveTo(-1.6 * s, -1 * s); g.quadraticCurveTo(-6 * s, -3 * s, -3.6 * s, -8.5 * s - flick); g.stroke()
+    g.fillStyle = D(coat); g.beginPath(); g.ellipse(0, -3.4 * s, 1.9 * s, 3 * s, 0.15, 0, 6.283); g.fill()
+    g.fillStyle = D(belly); g.beginPath(); g.ellipse(0.8 * s, -3 * s, 0.9 * s, 2 * s, 0.15, 0, 6.283); g.fill()
+    g.fillStyle = D(coat); g.beginPath(); g.arc(0.9 * s, -7 * s, 1.4 * s, 0, 6.283); g.fill()
+    poly(g, [[0.2 * s, -8 * s], [0.5 * s, -9.6 * s], [1.2 * s, -8.2 * s]]); g.fill()
+    g.fillStyle = D([30, 24, 22]); g.beginPath(); g.arc(1.5 * s, -7.3 * s, 0.35 * s, 0, 6.283); g.fill()
+  } else {
+    // Bounding: body bobs, tail streams out behind
+    const bob = Math.abs(Math.sin(q.step)) * 1.1 * s
+    g.strokeStyle = D(tailC); g.lineWidth = 2.6 * s
+    g.beginPath(); g.moveTo(-2.6 * s, -2.4 * s - bob); g.quadraticCurveTo(-6.5 * s, -2.5 * s - bob, -7 * s, -6 * s - bob + Math.sin(q.step * 0.5) * 1.2 * s); g.stroke()
+    g.strokeStyle = D(coat); g.lineWidth = 0.8 * s
+    for (const [lx, ph] of [[1.8, 0], [-1.8, 1.6]]) { g.beginPath(); g.moveTo(lx * s, -2 * s - bob); g.lineTo(lx * s + Math.sin(q.step + ph) * 1.2 * s, 0); g.stroke() }
+    g.fillStyle = D(coat); g.beginPath(); g.ellipse(0, -2.6 * s - bob, 3.2 * s, 1.6 * s, -0.1, 0, 6.283); g.fill()
+    g.beginPath(); g.arc(3.2 * s, -3.6 * s - bob, 1.3 * s, 0, 6.283); g.fill()
+    poly(g, [[2.6 * s, -4.4 * s - bob], [2.8 * s, -6 * s - bob], [3.5 * s, -4.6 * s - bob]]); g.fill()
+    g.fillStyle = D([30, 24, 22]); g.beginPath(); g.arc(3.8 * s, -3.9 * s - bob, 0.32 * s, 0, 6.283); g.fill()
+  }
   g.lineCap = 'butt'; g.restore()
 }
 
@@ -1201,16 +1399,23 @@ function drawFamily(g, D, o) {
   g.restore()
 }
 
+// o.walk: a stride phase (walking, or running with o.run) that swings the
+// legs and arms; o.reach: [x, y] a hand holds (a leash, a stroller handle —
+// both hands with o.both)
 function person(g, D, x, y, h, o) {
-  const pants = o.winter ? [56, 66, 92] : o.kid ? SKIN : [64, 76, 104]
+  const pants = o.pants || (o.winter ? [56, 66, 92] : o.kid ? SKIN : [64, 76, 104])
   const lw = h * 0.1
   shadow(g, x, y, h * 0.2, h * 0.04)
+  const walking = o.walk != null
+  const st = walking ? Math.sin(o.walk) * h * (o.run ? 0.15 : 0.09) : 0
+  const feet = y
+  if (walking) y -= Math.abs(Math.cos(o.walk)) * h * (o.run ? 0.05 : 0.02)
   g.lineCap = 'round'
   // legs
   g.strokeStyle = D(pants); g.lineWidth = lw
-  g.beginPath(); g.moveTo(x - h * 0.06, y - h * 0.42); g.lineTo(x - h * 0.07, y - lw * 0.5); g.moveTo(x + h * 0.06, y - h * 0.42); g.lineTo(x + h * 0.07, y - lw * 0.5); g.stroke()
+  g.beginPath(); g.moveTo(x - h * 0.06, y - h * 0.42); g.lineTo(x - h * 0.07 + st, feet - lw * 0.5); g.moveTo(x + h * 0.06, y - h * 0.42); g.lineTo(x + h * 0.07 - st, feet - lw * 0.5); g.stroke()
   if (!o.winter && o.kid) { g.fillStyle = D([64, 76, 104]); g.fillRect(x - h * 0.13, y - h * 0.46, h * 0.26, h * 0.14) }
-  g.fillStyle = D(o.winter ? [60, 50, 44] : [240, 240, 240]); for (const dx of [-0.07, 0.07]) { g.beginPath(); g.ellipse(x + dx * h + dx * h * 0.3, y - lw * 0.3, h * 0.06, h * 0.03, 0, 0, 6.283); g.fill() }
+  g.fillStyle = D(o.winter ? [60, 50, 44] : [240, 240, 240]); for (const dx of [-0.07, 0.07]) { g.beginPath(); g.ellipse(x + dx * h + dx * h * 0.3 + (dx < 0 ? st : -st), feet - lw * 0.3, h * 0.06, h * 0.03, 0, 0, 6.283); g.fill() }
   // body
   g.fillStyle = D(o.shirt); RR(g, x - h * 0.15, y - h * 0.76, h * 0.3, h * 0.36, h * (o.winter ? 0.1 : 0.06)); g.fill()
   // arms
@@ -1223,6 +1428,17 @@ function person(g, D, x, y, h, o) {
     g.stroke()
   }
   if (o.arms === 'up') { arm(-1, true); arm(1, true) }
+  else if (o.reach) {
+    const rs = Math.sign(o.reach[0] - x) || 1
+    g.beginPath(); g.moveTo(x + rs * h * 0.14, sh); g.lineTo(o.reach[0], o.reach[1])
+    if (o.both) { g.moveTo(x - rs * h * 0.14, sh); g.lineTo(o.reach[0], o.reach[1] + h * 0.03) }
+    g.stroke()
+    if (!o.both) arm(-rs, false)
+  } else if (walking) {
+    g.beginPath()
+    for (const sd of [-1, 1]) { g.moveTo(x + sd * h * 0.14, sh); g.lineTo(x + sd * h * 0.19 + (sd < 0 ? -st : st) * 0.7, y - h * 0.45) }
+    g.stroke()
+  }
   else { arm(-1, false); arm(1, !!o.wave && wave > -0.2) }
   // held things
   const hx = x + h * 0.2, hy = y - h * 0.45

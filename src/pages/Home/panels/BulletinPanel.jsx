@@ -4,18 +4,14 @@ import { SCRIPTS, apiFetch } from '../../../api/scripts'
 import Icon from '../../../components/Icon/Icon'
 import FitList from '../../../components/FitList/FitList'
 import { personKey } from '../../../components/PersonTag/PersonTag'
-import { DAY_NAMES, dateParts } from '../../../utils/calendar'
+import { dateParts } from '../../../utils/calendar'
 
-// Tonight's dinner: the DinnerPlan tab (set from Recipe Roulette) first,
-// then the older meal-planner script's entry for today's weekday.
+// Tonight's dinner, from the DinnerPlan tab (the week planner on the
+// Recipes tab, or Recipe Roulette)
 async function loadTonightsDinner() {
   try {
     const plan = await (await apiFetch(SCRIPTS.CHORES + '?type=dinner&date=' + dateParts(new Date()))).json()
-    if (plan && plan.name) return plan.name
-  } catch { /* fall through to the meal planner */ }
-  try {
-    const meals = await (await apiFetch(SCRIPTS.MEAL)).json()
-    return meals[DAY_NAMES[new Date().getDay()]] || null
+    return plan && plan.name ? plan.name : null
   } catch {
     return null
   }

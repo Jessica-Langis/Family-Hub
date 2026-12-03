@@ -25,9 +25,10 @@
 //    Books            A=Title  B=Author  C=Category
 //    MealIdeas        header row: Name, Category, Main Ingredient, Description,
 //                     Time (min), Method, Effort, Meal Prep, Status, Servings,
-//                     Kid Pick, Contains, Recipe — matched by header text, any
-//                     order (see MEAL_FIELDS)
-//    DinnerPlan       A=Date(yyyy-MM-dd text)  B=Recipe  C=Recipe Row  D=Set At
+//                     Family Favorite (or Kid Pick), Contains, Recipe, Meal ID —
+//                     matched by header text, any order (see MEAL_FIELDS). The
+//                     Meal ID column is added and filled in automatically.
+//    DinnerPlan       A=Date(yyyy-MM-dd text)  B=Recipe  C=Recipe Row  D=Set At  E=Meal ID
 //                     (created automatically the first time a dinner is set)
 //    Bulletin         A=Note  B=Who  C=Date  D=Color
 //    FamilyReminders  A=Name  B=Date  (home tab reminders)
@@ -86,10 +87,6 @@
 //       its property isn't set:
 //         WEATHER_LAT / WEATHER_LON  home coordinates for the weather line
 //                                    (same as VITE_WEATHER_LAT/LON in .env)
-//         MEAL_SCRIPT_URL            meal-planner web app URL — fallback for
-//                                    tonight's dinner when the DinnerPlan tab
-//                                    has nothing for today (same as
-//                                    VITE_SCRIPT_MEAL in .env)
 // ═══════════════════════════════════════════════════════════════
 
 var SESSION_DAYS = 30;
@@ -121,8 +118,7 @@ function setupProperties() {
     ALLOWED_EMAILS:    '',  // comma-separated emails, run once, then clear
     DIGEST_RECIPIENTS: '',  // comma-separated emails for the daily digest, run once, then clear
     WEATHER_LAT:       '',  // optional — digest weather line (see header)
-    WEATHER_LON:       '',  // optional
-    MEAL_SCRIPT_URL:   ''   // optional — digest dinner line (see header)
+    WEATHER_LON:       ''   // optional
   };
   var toSave = {};
   Object.keys(values).forEach(function (k) { if (String(values[k]).trim()) toSave[k] = values[k]; });
@@ -153,9 +149,10 @@ var MEAL_FIELDS = {
   mealPrep:    ['Meal Prep'],
   status:      ['Status'],
   servings:    ['Servings'],
-  kidPick:     ['Kid Pick'],
+  kidPick:     ['Family Favorite', 'Kid Pick'],
   contains:    ['Contains'],
-  recipe:      ['Recipe', 'Link']
+  recipe:      ['Recipe', 'Link'],
+  mealId:      ['Meal ID', 'Recipe ID', 'ID']
 };
 
 // { key: zero-based column index } for each field whose header exists.
@@ -179,24 +176,163 @@ function mealApplyParams(row, cols, p) {
   p = p || {};
   if (p.recipe === undefined && p.link !== undefined) p.recipe = p.link;
   for (var key in MEAL_FIELDS) {
+    if (key === 'mealId') continue; // only the script assigns IDs
     if (p[key] !== undefined && cols[key] != null) row[cols[key]] = p[key];
   }
 }
 
+// ── Meal IDs — a permanent ID for each recipe ──────────────────────────
+// A recipe's row number changes when rows are sorted, inserted or deleted,
+// so anything that points at a recipe (DinnerPlan) uses its Meal ID. IDs
+// look like M7K2QF: a letter first so they're never mistaken for a row
+// number. The column is added (as "Meal ID") if the sheet doesn't have one
+// yet, and every recipe without an ID gets one whenever recipes are read
+// — so recipes pasted into the sheet by hand are covered automatically.
+// A row copied in the sheet carries its ID along; when two rows share an
+// ID, the first one keeps it and the later one gets a new one.
+// Paste new recipes into empty rows, not over an existing recipe — the ID
+// stays with the row, so the old recipe's plans would follow the new one.
+var MEAL_ID_HEADER = 'Meal ID';
+var MEAL_ID_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+
+function newMealId(taken) {
+  var id;
+  do {
+    id = 'M';
+    for (var k = 0; k < 5; k++) id += MEAL_ID_CHARS.charAt(Math.floor(Math.random() * MEAL_ID_CHARS.length));
+  } while (taken[id]);
+  taken[id] = true;
+  return id;
+}
+
+// The MealIdeas tab with every recipe row given a Meal ID (writing only if
+// something was missing). Returns { sheet, rows, cols, taken }.
+function mealSheetWithIds() {
+  var sheet = getSheet('MealIdeas');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var rows = sheet.getDataRange().getValues();
+    var cols = mealColumns(rows[0] || []);
+    if (cols.name == null || rows.length < 1) return { sheet: sheet, rows: rows, cols: cols, taken: {} };
+    if (cols.mealId == null) {
+      var c = rows[0].length; // first empty column, zero-based
+      sheet.getRange(1, c + 1).setValue(MEAL_ID_HEADER);
+      rows.forEach(function (r, i) { r.push(i === 0 ? MEAL_ID_HEADER : ''); });
+      cols.mealId = c;
+    }
+    var taken = {}, i, id;
+    for (i = 1; i < rows.length; i++) {
+      id = String(rows[i][cols.mealId] || '').trim();
+      if (id) taken[id] = true;
+    }
+    var seen = {}, changed = false;
+    for (i = 1; i < rows.length; i++) {
+      id = String(rows[i][cols.mealId] || '').trim();
+      if (!String(rows[i][cols.name] || '').trim()) continue;
+      if (!id || seen[id]) { id = newMealId(taken); rows[i][cols.mealId] = id; changed = true; }
+      seen[id] = true;
+    }
+    if (changed && rows.length > 1) {
+      var range = sheet.getRange(2, cols.mealId + 1, rows.length - 1, 1);
+      range.setNumberFormat('@');
+      range.setValues(rows.slice(1).map(function (r) { return [r[cols.mealId]]; }));
+    }
+    return { sheet: sheet, rows: rows, cols: cols, taken: taken };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// Sheet row (1-based) of the recipe with this Meal ID, or -1
+function mealRowById(m, mealId) {
+  mealId = String(mealId || '').trim();
+  if (!mealId || m.cols.mealId == null) return -1;
+  for (var i = 1; i < m.rows.length; i++) {
+    if (String(m.rows[i][m.cols.mealId] || '').trim() === mealId) return i + 1;
+  }
+  return -1;
+}
+
+// The Meal ID for an old-style reference: the recipe at that row if its
+// name still matches, otherwise the one recipe with exactly that name.
+// '' when it can't be told for sure.
+function mealIdFor(m, name, row) {
+  if (m.cols.mealId == null || m.cols.name == null) return '';
+  var want = String(name || '').trim().toLowerCase();
+  if (!want) return '';
+  var r = parseInt(row, 10);
+  if (r > 1 && m.rows[r - 1] && String(m.rows[r - 1][m.cols.name] || '').trim().toLowerCase() === want) {
+    return String(m.rows[r - 1][m.cols.mealId] || '').trim();
+  }
+  var hits = [];
+  for (var i = 1; i < m.rows.length; i++) {
+    if (String(m.rows[i][m.cols.name] || '').trim().toLowerCase() === want) hits.push(String(m.rows[i][m.cols.mealId] || '').trim());
+  }
+  return hits.length === 1 ? hits[0] : '';
+}
+
+// ── One-time setup, run from the editor (Run ▸ pick the function) ──
+// 1. assignMealIds          adds the Meal ID column and fills in every recipe
+// 2. previewDinnerPlanIds   shows (in the log) how each DinnerPlan row would
+//                           be matched to a recipe — changes nothing
+// 3. migrateDinnerPlanIds   writes those Meal IDs into DinnerPlan column E
+// Safe to run again; rows that already have a Meal ID are left alone.
+// Don't sort or delete MealIdeas rows before step 3: old plans are matched
+// by row number first.
+function assignMealIds() {
+  var m = mealSheetWithIds();
+  var n = 0;
+  for (var i = 1; i < m.rows.length; i++) if (String(m.rows[i][m.cols.mealId] || '').trim()) n++;
+  Logger.log('MealIdeas: ' + n + ' recipes have a Meal ID (column "' + String(m.rows[0][m.cols.mealId]) + '").');
+}
+function previewDinnerPlanIds() { migrateDinnerPlanIds_(true); }
+function migrateDinnerPlanIds() { migrateDinnerPlanIds_(false); }
+function migrateDinnerPlanIds_(dry) {
+  var m = mealSheetWithIds();
+  var sheet = dinnerSheet(false);
+  if (!sheet) { Logger.log('No DinnerPlan tab yet — nothing to migrate.'); return; }
+  if (!dry) dinnerIdHeader(sheet);
+  var rows = sheet.getDataRange().getValues();
+  var had = 0, matched = 0, missed = [];
+  for (var i = 1; i < rows.length; i++) {
+    var name = String(rows[i][1] || '').trim();
+    if (!name) continue;
+    if (String(rows[i][4] || '').trim()) { had++; continue; }
+    var id = mealIdFor(m, name, rows[i][2]);
+    if (id) {
+      matched++;
+      Logger.log((dry ? 'Would set ' : 'Set ') + dinnerDateKey(rows[i][0]) + ' "' + name + '" → ' + id);
+      if (!dry) sheet.getRange(i + 1, 5).setValue(id);
+    } else {
+      missed.push(dinnerDateKey(rows[i][0]) + ' "' + name + '"');
+    }
+  }
+  Logger.log((dry ? 'PREVIEW — nothing changed. ' : 'Done. ') + matched + ' matched, ' + had + ' already had a Meal ID, ' +
+    missed.length + ' not matched (they still show by name): ' + (missed.join(', ') || 'none'));
+}
+
 // ── DinnerPlan — "tonight's dinner", set from the app's Recipe Roulette ──
 // A=Date (yyyy-MM-dd, stored as plain text)  B=Recipe name  C=Recipe row in
-// MealIdeas (so the app can open it)  D=Set at. One row per date; setting a
-// date again replaces it. The tab is created on first use. Read by the
-// Bulletin's "Tonight's Dinner" line and the morning email.
+// MealIdeas (older app builds; kept up to date for them)  D=Set at
+// E=Meal ID (which recipe — what the app opens). One row per date; setting
+// a date again replaces it. The tab is created on first use. Read by the
+// week planner on the Recipes tab, the Bulletin's "Tonight's Dinner" line
+// and the morning email.
 function dinnerSheet(create) {
   var ss = SpreadsheetApp.openById(SS_ID);
   var sheet = ss.getSheetByName('DinnerPlan');
   if (!sheet && create) {
     sheet = ss.insertSheet('DinnerPlan');
-    sheet.getRange(1, 1, 1, 4).setValues([['Date', 'Recipe', 'Recipe Row', 'Set At']]);
+    sheet.getRange(1, 1, 1, 5).setValues([['Date', 'Recipe', 'Recipe Row', 'Set At', 'Meal ID']]);
     sheet.getRange('A:A').setNumberFormat('@'); // keep dates as text, no timezone shifts
   }
   return sheet;
+}
+
+// Column E's header, for a DinnerPlan tab made before Meal IDs
+function dinnerIdHeader(sheet) {
+  if (!String(sheet.getRange(1, 5).getValue() || '').trim()) sheet.getRange(1, 5).setValue('Meal ID');
 }
 
 function dinnerDateKey(v) {
@@ -204,30 +340,56 @@ function dinnerDateKey(v) {
   return String(v || '').trim();
 }
 
-// { date, name, recipeId } for dateStr, or null if nothing's planned
+// { date, name, recipeId, mealId } for dateStr, or null if nothing's planned
 function getDinnerPlan(dateStr) {
-  var sheet = dinnerSheet(false);
-  if (!sheet) return null;
-  var rows = sheet.getDataRange().getValues();
-  for (var i = 1; i < rows.length; i++) {
-    if (dinnerDateKey(rows[i][0]) === dateStr && String(rows[i][1] || '').trim()) {
-      return { date: dateStr, name: String(rows[i][1]).trim(), recipeId: rows[i][2] || '' };
-    }
-  }
-  return null;
+  return getDinnerPlans([dateStr])[dateStr] || null;
 }
 
-function setDinnerPlan(dateStr, name, recipeId) {
-  var sheet = dinnerSheet(true);
+// { 'yyyy-MM-dd': { date, name, recipeId, mealId } } for the dates given
+function getDinnerPlans(dates) {
+  var out = {};
+  var sheet = dinnerSheet(false);
+  if (!sheet) return out;
+  var want = {};
+  dates.forEach(function (d) { want[d] = true; });
   var rows = sheet.getDataRange().getValues();
-  var values = [[dateStr, name, recipeId || '', new Date()]];
+  for (var i = 1; i < rows.length; i++) {
+    var d = dinnerDateKey(rows[i][0]);
+    if (want[d] && !out[d] && String(rows[i][1] || '').trim()) {
+      out[d] = { date: d, name: String(rows[i][1]).trim(), recipeId: rows[i][2] || '', mealId: String(rows[i][4] || '').trim() };
+    }
+  }
+  return out;
+}
+
+// `days` dates from `start` (yyyy-MM-dd), in the script's time zone
+function dinnerDates(start, days) {
+  var p = String(start).split('-');
+  var out = [];
+  for (var k = 0; k < days; k++) {
+    out.push(Utilities.formatDate(new Date(+p[0], +p[1] - 1, +p[2] + k, 12), Session.getScriptTimeZone(), 'yyyy-MM-dd'));
+  }
+  return out;
+}
+
+// recipeRow is the recipe's row number (for older app builds); mealId is
+// what's used to open it. Either may be blank — an older app build sends
+// only the row, and the Meal ID is looked up from it (name checked).
+function setDinnerPlan(dateStr, name, recipeRow, mealId) {
+  if (!mealId) {
+    try { mealId = mealIdFor(mealSheetWithIds(), name, recipeRow); } catch (e) { mealId = ''; }
+  }
+  var sheet = dinnerSheet(true);
+  dinnerIdHeader(sheet);
+  var rows = sheet.getDataRange().getValues();
+  var values = [[dateStr, name, recipeRow || '', new Date(), mealId || '']];
   for (var i = 1; i < rows.length; i++) {
     if (dinnerDateKey(rows[i][0]) === dateStr) {
-      sheet.getRange(i + 1, 1, 1, 4).setValues(values);
+      sheet.getRange(i + 1, 1, 1, 5).setValues(values);
       return;
     }
   }
-  sheet.getRange(sheet.getLastRow() + 1, 1, 1, 4).setValues(values);
+  sheet.getRange(sheet.getLastRow() + 1, 1, 1, 5).setValues(values);
 }
 
 function clearDinnerPlan(dateStr) {
@@ -646,9 +808,9 @@ function doGet(e) {
 
   // ── MEAL IDEAS ──
   if (type === 'mealideas') {
-    var sheet = getSheet('MealIdeas');
-    var rows = sheet.getDataRange().getValues();
-    var cols = mealColumns(rows[0] || []);
+    var m = mealSheetWithIds(); // fills in any missing Meal IDs first
+    var rows = m.rows;
+    var cols = m.cols;
     var result = [];
     for (var i = 1; i < rows.length; i++) {
       var r = rows[i];
@@ -664,8 +826,15 @@ function doGet(e) {
   }
 
   // ── TONIGHT'S DINNER (DinnerPlan tab) ──
-  // ?type=dinner[&date=yyyy-MM-dd] → { date, name, recipeId } or { date }
+  // ?type=dinner[&date=yyyy-MM-dd] → { date, name, recipeId, mealId } or { date }
+  // ?type=dinner&start=yyyy-MM-dd&days=7 → one of those per day, in order
   if (type === 'dinner') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(e.parameter.start || '')) {
+      var nDays = Math.min(Math.max(parseInt(e.parameter.days, 10) || 7, 1), 31);
+      var dList = dinnerDates(e.parameter.start, nDays);
+      var plans = getDinnerPlans(dList);
+      return json(dList.map(function (d) { return plans[d] || { date: d }; }));
+    }
     var dDate = e.parameter.date || Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
     return json(getDinnerPlan(dDate) || { date: dDate });
   }
@@ -1064,18 +1233,27 @@ function doPost(e) {
 
   // ── MEAL IDEAS ──
   if (type === 'mealideas') {
-    var sheet = getSheet('MealIdeas');
+    var m = mealSheetWithIds();
+    var sheet = m.sheet;
     var width = sheet.getLastColumn();
-    var cols = mealColumns(sheet.getRange(1, 1, 1, width).getValues()[0]);
+    var cols = m.cols;
+    // Which row: by Meal ID (the app sends it), else the row number older
+    // app builds send
+    var targetRow = function () {
+      if (String(p.mealId || '').trim()) return mealRowById(m, p.mealId);
+      return parseInt(p.idx);
+    };
     if (action === 'add') {
       var newRow = [];
       for (var c = 0; c < width; c++) newRow.push('');
       mealApplyParams(newRow, cols, p);
+      var newId = cols.mealId != null ? newMealId(m.taken) : '';
+      if (newId) newRow[cols.mealId] = newId;
       sheet.appendRow(newRow);
-      return json({ status: 'ok' });
+      return json({ status: 'ok', mealId: newId });
     }
     if (action === 'update') {
-      var row = parseInt(p.idx);
+      var row = targetRow();
       if (row > 1) {
         // Read-modify-write: only the fields the app sent change, so
         // columns the app doesn't edit are never blanked.
@@ -1087,8 +1265,8 @@ function doPost(e) {
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
-      var row = parseInt(p.idx);
-      if (row > 0) sheet.deleteRow(row);
+      var row = targetRow();
+      if (row > 1) sheet.deleteRow(row);
       return json({ status: 'ok' });
     }
   }
@@ -1132,13 +1310,14 @@ function doPost(e) {
   }
 
   // ── TONIGHT'S DINNER (DinnerPlan tab) ──
-  // action=set: date, name, recipeId   action=clear: date
+  // action=set: date, name, mealId (+ recipeId = row, for older builds)
+  // action=clear: date
   if (type === 'dinner') {
     var dDate = String(p.date || '').trim() ||
       Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dDate)) return json({ error: 'bad date' });
     if (action === 'set' && String(p.name || '').trim()) {
-      setDinnerPlan(dDate, String(p.name).trim(), p.recipeId || '');
+      setDinnerPlan(dDate, String(p.name).trim(), p.recipeId || '', String(p.mealId || '').trim());
       return json({ status: 'ok' });
     }
     if (action === 'clear') {
@@ -1341,27 +1520,14 @@ function getDigestWeather(dateStr) {
 }
 
 // ── Tonight's dinner (the Bulletin board's "Tonight's Dinner" line) ──
-// First choice is the DinnerPlan tab (set from the app's Recipe Roulette).
-// Otherwise falls back to the older separate meal-planner script, via its
-// web app URL in the MEAL_SCRIPT_URL script property (the same value as
-// VITE_SCRIPT_MEAL in the app's .env), which answers { Monday: 'Tacos', … }.
-// Returns the meal name, or null (line left out).
+// From the DinnerPlan tab (the week planner on the Recipes tab). Returns
+// the meal name, or null (line left out).
 function getDigestDinner(dateStr) {
   try {
     var planned = getDinnerPlan(dateStr);
-    if (planned) return planned.name;
+    return planned ? planned.name : null;
   } catch (e) {
     Logger.log('getDigestDinner (DinnerPlan): ' + e);
-  }
-  var url = _props.getProperty('MEAL_SCRIPT_URL');
-  if (!url) return null;
-  try {
-    var data = JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText());
-    var dayName = Utilities.formatDate(new Date(dateStr + 'T00:00:00'), Session.getScriptTimeZone(), 'EEEE');
-    var meal = data && typeof data === 'object' ? String(data[dayName] || '').trim() : '';
-    return meal || null;
-  } catch (e) {
-    Logger.log('getDigestDinner: ' + e);
     return null;
   }
 }

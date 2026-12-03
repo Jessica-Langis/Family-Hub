@@ -1,6 +1,6 @@
 // ── Local-only mock backend (VITE_SKIP_AUTH dev mode) ────────────────
 // Stands in for every Google Apps Script endpoint the app normally talks
-// to (chores, bulletin, movies/books, wishlists, recipes, meals, grocery,
+// to (chores, bulletin, movies/books, wishlists, recipes, grocery,
 // and the calendar's "upcoming" feed), so
 // layout/framework work can happen fully offline with data that looks
 // real instead of empty panels. Everything below lives in memory only —
@@ -84,16 +84,6 @@ const wishlistStores = {
     { id: 1, text: 'Cozy reading blanket' },
   ],
   dad_wishlist: [],
-}
-
-const mealStore = {
-  Sunday:    'Roast chicken & veggies',
-  Monday:    'Tacos',
-  Tuesday:   'Spaghetti & meatballs',
-  Wednesday: 'Stir fry',
-  Thursday:  'Leftovers',
-  Friday:    'Homemade pizza',
-  Saturday:  'Grilled burgers',
 }
 
 // Ids start at 2 to match the real sheet, where row 1 is the header row.
@@ -217,13 +207,22 @@ Steps:
   { id: 10, name: 'Sheet Pan Chicken Fajitas', category: 'Dinner', ingredient: 'Chicken',
     recipe: 'https://example.com/sheet-pan-fajitas' },
 ]
-// Every field the sheet has (see MEAL_FIELDS in chores_gas_script.gs)
+// Every field the sheet has (see MEAL_FIELDS in chores_gas_script.gs).
+// mealId is assigned by the script, never written by the app.
 const MEAL_KEYS = ['name', 'category', 'ingredient', 'description', 'time', 'method', 'effort',
   'mealPrep', 'status', 'servings', 'kidPick', 'contains', 'recipe']
+// Like the script: every recipe gets a permanent Meal ID
+let mealIdSeq = 100
+const nextMealId = () => `M${(mealIdSeq++).toString(36).toUpperCase().padStart(5, '0')}`
+mealIdeasStore.forEach(r => { r.mealId = nextMealId() })
 
 // DinnerPlan tab: { 'yyyy-MM-dd': { name, recipeId } } — starts empty so
-// the Bulletin falls back to the meal planner until a dinner is set
-let dinnerPlanStore = { [daysFromToday(0)]: { name: 'Chili', recipeId: '' } }
+// tonight and the day after tomorrow have something planned
+let dinnerPlanStore = {
+  [daysFromToday(0)]: { name: 'Chili', recipeId: '', mealId: '' },
+  [daysFromToday(2)]: { name: 'Hearty Crockpot Chicken Tortilla Soup', recipeId: 3, mealId: mealIdeasStore.find(r => r.id === 3)?.mealId || '' },
+}
+const isoDay = (start, k) => { const [y, m, d] = start.split('-').map(Number); const t = new Date(y, m - 1, d + k); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` }
 
 let groceryStore = ['Milk', 'Eggs', 'Bread', 'Bananas', 'Chicken breast', 'Coffee', 'Paper towels']
 
@@ -351,6 +350,11 @@ function handleGet(base, params) {
     if (wishlistStores[type]) return [...wishlistStores[type]]
     if (type === 'mealideas')     return [...mealIdeasStore]
     if (type === 'dinner') {
+      const start = params.get('start')
+      if (start) {
+        const days = Math.min(Math.max(Number(params.get('days')) || 7, 1), 31)
+        return Array.from({ length: days }, (_, k) => isoDay(start, k)).map(d => dinnerPlanStore[d] ? { date: d, ...dinnerPlanStore[d] } : { date: d })
+      }
       const date = params.get('date') || daysFromToday(0)
       return dinnerPlanStore[date] ? { date, ...dinnerPlanStore[date] } : { date }
     }
@@ -359,7 +363,6 @@ function handleGet(base, params) {
     return { error: 'unknown mock type: ' + type }
   }
 
-  if (base === 'mock://meal')    return { ...mealStore }
   if (base === 'mock://grocery') return [...groceryStore]
 
   return { error: 'unknown mock endpoint: ' + base }
@@ -448,7 +451,7 @@ function handlePost(base, fields) {
     if (type === 'dinner') {
       const date = fields.date || daysFromToday(0)
       if (action === 'set' && fields.name) {
-        dinnerPlanStore[date] = { name: fields.name, recipeId: fields.recipeId || '' }
+        dinnerPlanStore[date] = { name: fields.name, recipeId: fields.recipeId || '', mealId: fields.mealId || '' }
         return { status: 'ok' }
       }
       if (action === 'clear') {
@@ -460,18 +463,18 @@ function handlePost(base, fields) {
     if (type === 'mealideas') {
       // Mirrors the GAS script: only fields actually sent are written
       if (action === 'add') {
-        const r = { id: Math.max(nextIdFor(mealIdeasStore), 2) }
+        const r = { id: Math.max(nextIdFor(mealIdeasStore), 2), mealId: nextMealId() }
         MEAL_KEYS.forEach(k => { r[k] = fields[k] ?? '' })
         mealIdeasStore.push(r)
-        return { status: 'ok' }
+        return { status: 'ok', mealId: r.mealId }
       }
       if (action === 'update') {
-        const r = mealIdeasStore.find(r => r.id === Number(fields.idx))
+        const r = fields.mealId ? mealIdeasStore.find(r => r.mealId === fields.mealId) : mealIdeasStore.find(r => r.id === Number(fields.idx))
         if (r) MEAL_KEYS.forEach(k => { if (fields[k] !== undefined) r[k] = fields[k] })
         return { status: 'ok' }
       }
       if (action === 'delete') {
-        mealIdeasStore =mealIdeasStore.filter(r => r.id !== Number(fields.idx))
+        mealIdeasStore = mealIdeasStore.filter(r => fields.mealId ? r.mealId !== fields.mealId : r.id !== Number(fields.idx))
         return { status: 'ok' }
       }
     }
