@@ -2,7 +2,7 @@ import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import EmptyState from '../../components/EmptyState/EmptyState'
 import Icon from '../../components/Icon/Icon'
 import { personKey } from '../../components/PersonTag/PersonTag'
-import { CATEGORIES, FAMILY, bestSeasons, driveOf, interestOf, isSaved } from '../../utils/adventures'
+import { CATEGORIES, COSTS, EFFORTS, FAMILY, bestSeasons, driveOf, interestOf, isSaved, costOf, effortOf, dogsOf } from '../../utils/adventures'
 import { hoursText } from '../../family/freeTime'
 
 // ── Discovery Board: four places worth doing, each with a reason ──────
@@ -10,6 +10,14 @@ import { hoursText } from '../../family/freeTime'
 
 export const driveText = a => (driveOf(a) != null ? `${driveOf(a)} min drive` : 'Drive time not set')
 export const seasonsText = a => (bestSeasons(a).length ? bestSeasons(a).join(', ') : 'Any season')
+
+// The filters people can set (utils/outingRanking.js applies them)
+export const FILTER_LABELS = {
+  cost: i => (i === 0 ? 'Free only' : `${COSTS[i]} or less`),
+  effort: i => (i === 0 ? 'Easy only' : `Up to ${EFFORTS[i].toLowerCase()}`),
+  dogs: () => 'Dogs welcome',
+}
+export const activeFilters = f => Object.entries(f).filter(([, v]) => v != null && v !== false)
 
 // Who wants to go: one initial per person, in their color. Tap your own
 // to say you're in (or out). No "who's tapping?" step: on a shared
@@ -34,7 +42,8 @@ export function InterestDots({ a, onToggle, size = '' }) {
 }
 
 function AdventureCard({ card, onOpen, onPlan, onInterest, onSave, onNotToday }) {
-  const { a, category, commitment, theme, why, fit } = card
+  const { a, category, commitment, theme, why, notes } = card
+  const extras = [costOf(a), effortOf(a) && `${effortOf(a)} effort`, dogsOf(a) && 'Dogs OK'].filter(Boolean)
   const saved = isSaved(a)
   return (
     <div className="out-card" style={{ '--tint': category.tint }}>
@@ -49,10 +58,11 @@ function AdventureCard({ card, onOpen, onPlan, onInterest, onSave, onNotToday })
         <span className="out-card-meta">
           <span className={driveOf(a) == null ? 'is-unknown' : ''}>{driveText(a)}</span>
           {' · '}{commitment.level.label}{' · '}{seasonsText(a)}
+          {extras.map(t => ` · ${t}`)}
         </span>
         <span className="out-card-why">
           <Icon name="sparkle" size="1em" /> {why}
-          {fit === 'unknown' && <span className="out-card-unknown"> · add a drive time to check it fits</span>}
+          {notes.length > 0 && <span className="out-card-unknown"> · {notes.join(', ')}</span>}
         </span>
       </button>
       <button type="button" className="out-card-skip" onClick={() => onNotToday(a)} title="Not today (back tomorrow)" aria-label={`Not today: ${a.name}`}>
@@ -71,7 +81,7 @@ function AdventureCard({ card, onOpen, onPlan, onInterest, onSave, onNotToday })
 }
 
 export default function DiscoveryBoard({
-  board, opp, category, onCategory, present, only, onOnly, onShuffle, onVote, onOpen, onPlan, onInterest, onSave, onNotToday,
+  board, opp, category, onCategory, present, only, onOnly, filters, onFilters, onClearFilter, onShuffle, onVote, onOpen, onPlan, onInterest, onSave, onNotToday,
   loading, isEmpty, starterCount, onAddStarters, onAdd, saveError,
 }) {
   const cats = CATEGORIES.filter(c => present.has(c.id))
@@ -83,6 +93,9 @@ export default function DiscoveryBoard({
           ? <span className="hub-save-error"><Icon name="alert" size="1em" /> Not saved</span>
           : opp ? `${opp.label} · ${opp.minutes ? `${hoursText(opp.minutes)} free` : 'busy'}` : null}
         actions={<>
+          <button className={`add-btn${activeFilters(filters).length ? ' active' : ''}`} onClick={onFilters} title="Cost, effort, dogs">
+            <Icon name="search" size="1em" /> Filters
+          </button>
           {board.cards.length >= 2 && (
             <button className="add-btn" onClick={onVote} title="Start a family vote on these"><Icon name="vote" size="1em" /> Vote</button>
           )}
@@ -91,8 +104,13 @@ export default function DiscoveryBoard({
           )}
         </>}
       />
-      {(cats.length > 1 || only) && (
+      {(cats.length > 1 || only || activeFilters(filters).length > 0) && (
         <div className="out-cats" role="group" aria-label="Kind of outing">
+          {activeFilters(filters).map(([k, v]) => (
+            <button key={k} type="button" className="out-cat is-filter" aria-pressed onClick={() => onClearFilter(k)} title="Remove this filter">
+              {FILTER_LABELS[k](v)} <Icon name="x" size="0.9em" />
+            </button>
+          ))}
           {only && (
             <button type="button" className="out-cat is-only" data-person={personKey(only)} aria-pressed onClick={() => onOnly('')}>
               {only}’s picks <Icon name="x" size="0.9em" />
@@ -121,7 +139,7 @@ export default function DiscoveryBoard({
         <div className="out-board-empty">
           <EmptyState icon="mountain">
             {only ? `Nothing ${only} has picked fits right now. Tap the ${only[0]} on any card to add some.`
-              : opp && board.tooLong ? `Nothing on the list fits in ${hoursText(opp.minutes)}. Try another day, or add something close by.`
+              : board.leftOff ? `Nothing fits${opp ? ` ${opp.label.toLowerCase()}` : ''}${category ? ' in this category' : ''}. Left off: ${board.leftOffWhy}.`
               : category ? 'Nothing in this category yet.' : 'Everything on the list is planned or put off for today.'}
           </EmptyState>
           <div className="out-board-empty-actions">

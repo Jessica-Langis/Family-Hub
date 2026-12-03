@@ -12,23 +12,24 @@ import { driveText } from './OutingsBoard'
 //   Anything goes   any place that fits the free time picked (or any time)
 //   Let's go now    fits the time free right now (or later today)
 //   Something new   somewhere nobody's been
-// Same rules as the board (surprisePool in discover.js): nothing planned,
-// "not for us", or put off today.
+// Same rules as the board (surprisePool in discover.js): only places that
+// are eligible for that free time (weather, daylight, hours, filters),
+// and nothing planned, "not for us", or put off today.
 const MODES = [
   { id: 'any', label: 'Anything goes', icon: 'dice' },
   { id: 'now', label: 'Let’s go now', icon: 'car' },
   { id: 'new', label: 'Something new', icon: 'sparkle' },
 ]
 
-export default function SurpriseUs({ adventures, opp, opps, planned, hidden, onPlan, onOpen, onClose }) {
+export default function SurpriseUs({ adventures, opp, opps, ctxFor, onPlan, onOpen, onClose }) {
   const [mode, setMode] = useState(opp && ['now', 'later'].includes(opp.kind) ? 'now' : 'any')
   const [spinKey, setSpinKey] = useState(0)
   const [winner, setWinner] = useState(null)
   const nowOpp = opps.find(o => o.kind === 'now') || opps.find(o => o.kind === 'later') || null
   const span = mode === 'now' ? nowOpp : opp
   const pool = useMemo(
-    () => (mode === 'now' && !nowOpp ? [] : surprisePool(adventures, { opp: span, planned, hidden, mode })),
-    [adventures, span, planned, hidden, mode, nowOpp]
+    () => (mode === 'now' && !nowOpp ? [] : surprisePool(adventures, ctxFor(span), mode)),
+    [adventures, span, mode, nowOpp]
   )
   const icon = a => <img src={categoryOf(a).icon} alt="" className="out-reel-icon" />
 

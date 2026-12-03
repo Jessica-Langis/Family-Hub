@@ -15,7 +15,9 @@ import { PollForm } from '../Glance/Bulletin'
 import { curateBoard } from './discover'
 import DiscoveryBoard from './OutingsBoard'
 import { UpcomingPanel, BucketPanel, CollectionModal } from './OutingsSide'
-import { PlanForm, AdventureDetail, AdventureForm, PickDay } from './OutingsForms'
+import { PlanForm, AdventureDetail, AdventureForm, PickDay, FiltersModal } from './OutingsForms'
+import { readSky, assess } from '../../utils/outingRanking'
+import { sunTimes } from '../../scene/sky'
 import SurpriseUs from './OutingsSurprise'
 import './Outings.css'
 
@@ -47,6 +49,9 @@ const NOT_TODAY_KEY = 'out_not_today'
 // Who picks next takes turns with every outing that's happened; "Pass"
 // moves it along here until the next outing resets the turn
 const PASS_KEY = 'out_chooser_pass'
+// Cost / effort / dogs filters
+const FILTERS_KEY = 'out_filters'
+const NO_FILTERS = { cost: null, effort: null, dogs: false }
 
 function OppChip({ o, active, weather, onClick }) {
   return (
@@ -86,6 +91,9 @@ export default function Outings() {
   const [voting, setVoting] = useState(null)         // initial PollForm fields
   const [collection, setCollection] = useState(false)
   const [note, setNote] = useState('')               // a short "done" message
+  const [filters, setFiltersState] = useState(() => ({ ...NO_FILTERS, ...readJson(FILTERS_KEY, {}) }))
+  const [editingFilters, setEditingFilters] = useState(false)
+  const setFilters = f => { setFiltersState(f); writeJson(FILTERS_KEY, f); setShuffle(0) }
   const [notToday, setNotToday] = useState(() => readJson(NOT_TODAY_KEY, { date: '', names: [] }))
   const [pass, setPass] = useState(() => readJson(PASS_KEY, { count: -1, skips: 0 }))
   const polls = useHubTable('polls', { identity: ['question', 'created'] })
@@ -115,7 +123,24 @@ export default function Outings() {
     [upcoming]
   )
   const hidden = useMemo(() => new Set(notToday.date === todayStr ? notToday.names : []), [notToday, todayStr])
-  const board = curateBoard(adventures.rows, { opp, category, planned, hidden, only, season, seed: todayStr, shuffle })
+  // What the ranking needs to know (utils/outingRanking.js): the free time
+  // picked, its forecast and daylight, the last few outings, the filters
+  const recent = useMemo(() => planRows.filter(r => r.date < todayStr).map(r => {
+    const name = r.adventure || r.plan
+    const place = adventures.rows.find(a => a.name.toLowerCase() === name.toLowerCase())
+    return { date: r.date, name, category: place ? categoryOf(place).id : null }
+  }), [planRows, adventures.rows, todayStr])
+  const ctxFor = o => {
+    const sun = o ? sunTimes(localDate(o.date)) : null
+    return {
+      opp: o, season: seasonOf(o ? localDate(o.date) : t), todayStr,
+      sky: o ? readSky(forecast[o.date]) : null,
+      sun: sun ? { rise: sun.rise * 60, set: sun.set * 60 } : null,
+      recent, filters, planned, hidden, only,
+    }
+  }
+  const ctx = ctxFor(opp)
+  const board = curateBoard(adventures.rows, { ...ctx, category, shuffle })
 
   // Whose turn to pick: one turn per outing that's happened
   const pastCount = planRows.filter(r => r.date < todayStr).length
@@ -231,6 +256,9 @@ export default function Outings() {
           starterCount={starters.length}
           onAddStarters={addStarters}
           onAdd={() => setEditing({})}
+          filters={filters}
+          onFilters={() => setEditingFilters(true)}
+          onClearFilter={k => setFilters({ ...filters, [k]: NO_FILTERS[k] })}
           saveError={adventures.saveError || planTable.saveError}
         />
         <div className="out-side">
@@ -262,6 +290,7 @@ export default function Outings() {
       {detailRow && (
         <AdventureDetail
           a={detailRow}
+          check={opp ? { label: opp.label, x: assess(detailRow, ctx) } : null}
           onPlan={() => planPlace(detailRow)}
           onEdit={() => { setEditing(detailRow); setDetail(null) }}
           onBeen={() => been(detailRow, !/^(yes|true|y|1)$/i.test(detailRow.been || ''))}
@@ -284,7 +313,7 @@ export default function Outings() {
         />
       )}
       {surprise && (
-        <SurpriseUs adventures={adventures.rows} opp={opp} opps={opps} planned={planned} hidden={hidden}
+        <SurpriseUs adventures={adventures.rows} opp={opp} opps={opps} ctxFor={ctxFor}
           onPlan={(a, when) => planPlace(a, when)} onOpen={a => { setSurprise(false); setDetail(a.id) }} onClose={() => setSurprise(false)} />
       )}
       {collection && (
@@ -299,6 +328,7 @@ export default function Outings() {
           }} />
       )}
       {note && <div className="out-toast" role="status">{note}</div>}
+      {editingFilters && <FiltersModal filters={filters} onChange={setFilters} onClose={() => setEditingFilters(false)} />}
       {pickingDay && (
         <PickDay todayStr={todayStr} lastDay={addDays(todayStr, PLAN_DAYS - 1)} freeOn={freeOn} onPick={pickDay} onClose={() => setPickingDay(false)} />
       )}

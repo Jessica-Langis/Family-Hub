@@ -5,9 +5,9 @@ import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
 import { EVENT_PEOPLE } from '../../utils/calendar'
 import { directionsUrl } from '../../utils/wrestling'
-import { CATEGORIES, SEASONS, categoryOf, commitmentOf, isBeen, inSeason, seasonOf, isSaved, isSkipped } from '../../utils/adventures'
+import { CATEGORIES, SEASONS, COSTS, EFFORTS, categoryOf, commitmentOf, isBeen, inSeason, seasonOf, isSaved, isSkipped, costOf, effortOf, dogsOf } from '../../utils/adventures'
 import { hoursText } from '../../family/freeTime'
-import { driveText, seasonsText, InterestDots } from './OutingsBoard'
+import { driveText, seasonsText, InterestDots, FILTER_LABELS } from './OutingsBoard'
 
 // ── Pop-ups for the Outings tab ──
 
@@ -74,7 +74,8 @@ export function PlanForm({ initial, origDate, adventures, todayStr, freeOn, plan
 }
 
 // Everything about one place, and what the family thinks of it
-export function AdventureDetail({ a, onPlan, onEdit, onBeen, onSave, onSkip, onNotToday, onInterest, onClose }) {
+//   check  how it looks for the free time picked: { label, x } (assess())
+export function AdventureDetail({ a, check, onPlan, onEdit, onBeen, onSave, onSkip, onNotToday, onInterest, onClose }) {
   const cat = categoryOf(a)
   const c = commitmentOf(a)
   const been = isBeen(a)
@@ -85,6 +86,10 @@ export function AdventureDetail({ a, onPlan, onEdit, onBeen, onSave, onSkip, onN
     ['Time there', `About ${hoursText(c.minutes)}${c.estimated ? ' (typical for this kind of outing)' : ''}`],
     ['Commitment', c.level.label],
     ['Best season', seasonsText(a)],
+    ['Cost', costOf(a) || 'Not set'],
+    ['Effort', effortOf(a) || 'Not set'],
+    ['Dogs', dogsOf(a) == null ? 'Not set' : dogsOf(a) ? 'Welcome' : 'No dogs'],
+    ['Hours', a.hours || 'Not set'],
   ]
   return (
     <Modal
@@ -102,6 +107,14 @@ export function AdventureDetail({ a, onPlan, onEdit, onBeen, onSave, onSkip, onN
         {a.addedBy && <PersonTag name={a.addedBy} />}
       </div>
       {a.about && <p className="out-detail-about">{a.about}</p>}
+      {check && (
+        <div className={`out-detail-check${check.x.eligible ? '' : ' is-out'}`}>
+          <b>{check.label}:</b>{' '}
+          {check.x.eligible
+            ? [check.x.reasons.slice(0, 2).map(r => r.text).join(' · ') || 'Fits', ...check.x.notes].join(' · ')
+            : check.x.out}
+        </div>
+      )}
       <dl className="out-detail-facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
@@ -144,13 +157,18 @@ export function AdventureForm({ adventure, starters, onAddStarters, onSave, onDe
     place: adventure.place || '',
     notes: adventure.notes || '',
     addedBy: adventure.addedBy || '',
+    minutes: adventure.minutes || '',
+    cost: costOf(adventure) || '',
+    effort: effortOf(adventure) || '',
+    dogs: dogsOf(adventure) == null ? '' : dogsOf(adventure) ? 'Yes' : 'No',
+    hours: adventure.hours || '',
   })
   const set = k => e => setF(s => ({ ...s, [k]: e.target.value }))
   const pick = k => v => setF(s => ({ ...s, [k]: v }))
 
   function save() {
     if (!f.name.trim()) return
-    onSave({ ...f, name: f.name.trim(), drive: String(f.drive).replace(/\D/g, '') })
+    onSave({ ...f, name: f.name.trim(), drive: String(f.drive).replace(/\D/g, ''), minutes: String(f.minutes).replace(/\D/g, '') })
     onClose()
   }
 
@@ -188,6 +206,21 @@ export function AdventureForm({ adventure, starters, onAddStarters, onSave, onDe
           <input className="overlay-input" value={f.place} onChange={set('place')} placeholder="Trailhead or address" />
         </Field>
       </div>
+      <details className="out-more-fields" open={!!(f.minutes || f.cost || f.effort || f.dogs || f.hours)}>
+        <summary>More details (all optional)</summary>
+        <div className="hub-field-row">
+          <Field label="Time there (minutes)" hint="Not counting the drive">
+            <input type="number" inputMode="numeric" min="0" className="overlay-input" value={f.minutes} onChange={set('minutes')}
+              placeholder={String(categoryOf({ category: f.category }).minutes)} />
+          </Field>
+          <Field label="Hours" hint="e.g. Wed–Sun 10–4">
+            <input className="overlay-input" value={f.hours} onChange={set('hours')} placeholder="Daily 9am–5pm" />
+          </Field>
+        </div>
+        <Field label="Cost" group><Chips label="Cost" options={COSTS} value={f.cost} onChange={pick('cost')} /></Field>
+        <Field label="Effort" group><Chips label="Effort" options={EFFORTS} value={f.effort} onChange={pick('effort')} /></Field>
+        <Field label="Dogs" group><Chips label="Dogs" options={['Yes', 'No']} value={f.dogs} onChange={pick('dogs')} /></Field>
+      </details>
       <Field label="Notes">
         <textarea className="overlay-input hub-textarea" rows={2} value={f.notes} onChange={set('notes')}
           placeholder="Parking pass, bring bug spray, best picnic table…" />
@@ -219,6 +252,35 @@ export function PickDay({ todayStr, lastDay, freeOn, onPick, onClose }) {
       <Field label="Day" hint={date ? freeOn(date) : 'See what fits the free time that day'}>
         <input type="date" className="overlay-input" value={date} min={todayStr} max={lastDay} autoFocus onChange={e => setDate(e.target.value)} />
       </Field>
+    </Modal>
+  )
+}
+
+// Narrow the board: cost, effort, dogs. Remembered on this screen. A
+// place with that detail not filled in is left off while a filter's on
+// (it isn't known to match).
+export function FiltersModal({ filters, onChange, onClose }) {
+  const set = (k, v) => onChange({ ...filters, [k]: v })
+  const costOpts = COSTS.slice(0, 3).map((_, i) => FILTER_LABELS.cost(i))
+  const effortOpts = EFFORTS.slice(0, 2).map((_, i) => FILTER_LABELS.effort(i))
+  return (
+    <Modal title="Filters" onClose={onClose}
+      actions={<>
+        <button className="overlay-btn cancel" onClick={() => onChange({ cost: null, effort: null, dogs: false })}>Clear all</button>
+        <button className="overlay-btn submit" onClick={onClose}>Done</button>
+      </>}>
+      <Field label="Cost" group>
+        <Chips label="Cost" options={costOpts} value={filters.cost != null ? costOpts[filters.cost] : ''}
+          onChange={v => set('cost', v ? costOpts.indexOf(v) : null)} />
+      </Field>
+      <Field label="Effort" group>
+        <Chips label="Effort" options={effortOpts} value={filters.effort != null ? effortOpts[filters.effort] : ''}
+          onChange={v => set('effort', v ? effortOpts.indexOf(v) : null)} />
+      </Field>
+      <Field label="Dogs" group>
+        <Chips label="Dogs" options={['Dogs welcome']} value={filters.dogs ? 'Dogs welcome' : ''} onChange={v => set('dogs', !!v)} />
+      </Field>
+      <div className="out-quiet">Places without that detail filled in are left off while a filter is on.</div>
     </Modal>
   )
 }

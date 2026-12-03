@@ -292,6 +292,17 @@ const hubStores = {
     // Who wants to go; the last three are ideas added lately (Anjou saved)
     interested: { 1: 'Nova;Dad', 4: 'Tori;Nova', 9: 'Mom;Dad;Tori;Nova', 13: 'Mom;Dad', 7: 'Tori' }[i] || '',
     ...(i >= 13 ? { added: daysFromToday(-3), saved: i === 13 ? 'Yes' : '' } : {}),
+    // A few with the optional details filled in (cost, effort, dogs, hours)
+    ...({
+      0: { cost: 'Free', effort: 'Hard', dogs: 'Yes', minutes: '120' },
+      2: { cost: '$$$', effort: 'Moderate', dogs: 'No', hours: 'Daily 9am-4pm' },
+      4: { cost: '$', effort: 'Easy', dogs: 'No', hours: 'Daily 8am-8pm' },
+      6: { cost: 'Free', effort: 'Easy', dogs: 'Yes' },
+      10: { cost: '$', effort: 'Easy', dogs: 'No', hours: 'Fri-Sun 10-4' },
+      11: { cost: '$', effort: 'Easy', dogs: 'No', hours: 'Tue-Sat 10-4' },
+      12: { cost: 'Free', effort: 'Easy', dogs: 'Yes', minutes: '60' },
+      13: { cost: '$', effort: 'Easy', dogs: 'Yes', hours: 'Wed-Sun 7-3', minutes: '45' },
+    }[i] || {}),
   })),
   sunday_plans: [
     { id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' },

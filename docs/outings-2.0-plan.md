@@ -1,6 +1,6 @@
 # Outings 2.0 — Phase 0: architecture review and plan
 
-Status: Phases 0–2 done. Phases 1–2 wait on one Apps Script paste: 8 new columns and the `toggle_member` action. Everything works without it; the new fields just don't save until then.
+Status: Phases 0–3 done. The Apps Script changes are collected in the local `chores_gas_script.gs`; the whole file gets pasted once at the end of the project (13 new columns and the `toggle_member` action). Until then everything works, but the new fields don't save.
 Spec: "Home Base — Outings 2.0" (sections 1–17).
 
 ---
@@ -250,12 +250,29 @@ Legend: ✅ done · 🔶 current · ⬜ to do · ⏸ deferred
 - 🔶 Apps Script paste: Adventures `Interested`, `Saved`, `Not For Us`, `Added`, plus the `toggle_member` action
 
 ### Phase 3 — Contextual intelligence
-- ⬜ Eligibility (time incl. round-trip drive, weather, temperature, daylight, season, hours, budget) with explicit "unknown" results
-- ⬜ Weighted ranking from one config (spec weights); seasonal table as data
-- ⬜ Themes chosen per card; no two cards with the same category+theme
-- ⬜ "Why now" explanations from the same scoring inputs
-- ⬜ Cost / effort / dog-friendly filters
-- ⬜ Stable board: seeded by day + inputs hash; changes only on the spec's refresh triggers or Shuffle
+- ✅ `utils/outingRanking.js`: one module, two steps.
+  - **Eligibility** (`assess`), each "no" with its reason:
+    - the round trip plus time there fits the window;
+    - opening hours that day (from free text such as "Wed–Sun 10–4", "Daily 9am-5pm", "Mon-Fri 7-3, Sat 8-2", "Closed Tue");
+    - daylight for outdoor, water, snow and scenic places (sunrise/sunset from `sky.js`);
+    - weather: thunder, too cold for water, too warm for snow;
+    - season: out of the family's season and a poor season for that kind of outing;
+    - the cost / effort / dogs filters.
+  - **Unknowns never pass as known.** No drive time, no forecast, no hours, or unreadable hours stay eligible but carry a note ("drive time not set", "hours not set", "check the hours"). A filter leaves off places missing that detail.
+  - **Ranking:** the spec's weights in `RANKING.weights`; every threshold sits in the `RANKING` config.
+    - Weather is scored by the category's `sky` type (outdoor, water, snow, drive, mixed, indoor), so rain lifts indoor picks.
+    - Variety counts outings in the last 60 days, using the plan's place link.
+  - **Reasons:** each factor that scores well adds one; the two strongest by weighted contribution become the "why" line.
+- ✅ `discover.js` assembles the board from `assess`:
+  - categories take turns;
+  - each theme at most twice: Everyone's interested, Family favorite, Perfect conditions, Let's just go, Something new, Something different, Cheap thrills, Rainy-day pick, Seasonal find, Never been, Rediscover. Hidden Gem needs data the sheet doesn't have yet (possible with Phase 4 sources);
+  - the empty state counts what was left out and why;
+  - Surprise us spins only from eligible places.
+- ✅ Stable board: it changes only when an input changes (day, window, forecast, calendar, interest, season, places, been-there) or with Shuffle. A tiny per-day tiebreak keeps equal scores steady.
+- ✅ New optional fields: Time Needed (min), Cost (Free/$/$$/$$$), Effort (Easy/Moderate/Hard), Dogs, Hours. They're under "More details" in the place form and shown on the card, in the details, and in a "For Sunday: …" check line in the details.
+- ✅ Filters (remembered per screen): Free only / $ or less / $$ or less, Easy only / Up to moderate, Dogs welcome. Shown as removable chips.
+- ✅ Checked by clicking through: Anytime, Later today, Sunday, Wed evening, filters, the add form on a phone. No console errors.
+- 🔶 Apps Script columns (in the local file, pasted at the end): Time Needed (min), Cost, Effort, Dogs, Hours
 
 ### Phase 4 — External discovery
 - ⬜ Source evaluation (cost, limits, terms) — see Q4

@@ -24,25 +24,27 @@ const VH = 4, H = 3, M = 2, C = 1.5, L = 1
 // Categories. `kinds` are the older Type values (and other words people
 // type) that file under each one, so existing places need no editing.
 // `minutes` is a typical time there, not counting the drive: an estimate
-// until a place has its own.
+// until a place has its own. `sky` is how much the weather matters:
+// outdoor · water (wants warm) · snow (wants cold or snow) · drive
+// (scenic: wants clear and daylight) · mixed · indoor (a rainy-day pick).
 export const CATEGORIES = [
-  { id: 'outside',     label: 'Get Outside',           short: 'Outside',     icon: outsideIcon,     tint: 'var(--accent6)', minutes: 150,
+  { id: 'outside',     label: 'Get Outside',           short: 'Outside',     icon: outsideIcon,     tint: 'var(--accent6)', minutes: 150, sky: 'outdoor',
     kinds: ['hike', 'hiking', 'picnic', 'park', 'swim', 'bike', 'walk', 'trail'], season: { Spring: H, Summer: VH, Fall: H, Winter: C } },
-  { id: 'water',       label: 'Get on the Water',      short: 'Water',       icon: waterIcon,       tint: 'var(--accent3)', minutes: 180,
+  { id: 'water',       label: 'Get on the Water',      short: 'Water',       icon: waterIcon,       tint: 'var(--accent3)', minutes: 180, sky: 'water',
     kinds: ['paddle', 'kayak', 'boat', 'canoe', 'beach', 'lake'], season: { Spring: M, Summer: VH, Fall: M, Winter: L } },
-  { id: 'food',        label: 'Worth the Drive',       short: 'Food',        icon: driveIcon,       tint: 'var(--accent)',  minutes: 75,
+  { id: 'food',        label: 'Worth the Drive',       short: 'Food',        icon: driveIcon,       tint: 'var(--accent)',  minutes: 75, sky: 'indoor',
     kinds: ['cafe', 'café', 'coffee', 'restaurant', 'bakery', 'food', 'eat'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
-  { id: 'explore',     label: 'Explore Somewhere',     short: 'Explore',     icon: exploreIcon,     tint: 'var(--accent4)', minutes: 150,
+  { id: 'explore',     label: 'Explore Somewhere',     short: 'Explore',     icon: exploreIcon,     tint: 'var(--accent4)', minutes: 150, sky: 'mixed',
     kinds: ['town', 'shop', 'shopping', 'market', 'museum', 'indoors'], season: { Spring: H, Summer: H, Fall: H, Winter: C } },
-  { id: 'play',        label: 'Play Together',         short: 'Play',        icon: playIcon,        tint: 'var(--person-mom)', minutes: 120,
+  { id: 'play',        label: 'Play Together',         short: 'Play',        icon: playIcon,        tint: 'var(--person-mom)', minutes: 120, sky: 'indoor',
     kinds: ['bowling', 'escape room', 'mini golf', 'arcade', 'skating', 'games'], season: { Spring: M, Summer: L, Fall: M, Winter: H } },
-  { id: 'scenic',      label: 'Take the Scenic Route', short: 'Scenic',      icon: scenicIcon,      tint: 'var(--person-dad)', minutes: 120,
+  { id: 'scenic',      label: 'Take the Scenic Route', short: 'Scenic',      icon: scenicIcon,      tint: 'var(--person-dad)', minutes: 120, sky: 'drive',
     kinds: ['drive', 'scenic', 'viewpoint', 'lookout'], season: { Spring: H, Summer: H, Fall: VH, Winter: C } },
-  { id: 'different',   label: 'Something Different',   short: 'Different',   icon: differentIcon,   tint: 'var(--accent5)', minutes: 120,
+  { id: 'different',   label: 'Something Different',   short: 'Different',   icon: differentIcon,   tint: 'var(--accent5)', minutes: 120, sky: 'mixed',
     kinds: ['different', 'unusual', 'tour'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
-  { id: 'spontaneous', label: 'Spontaneous',           short: 'Spontaneous', icon: spontaneousIcon, tint: '#f2d36b',        minutes: 60,
+  { id: 'spontaneous', label: 'Spontaneous',           short: 'Spontaneous', icon: spontaneousIcon, tint: '#f2d36b',        minutes: 60, sky: 'mixed',
     kinds: ['spontaneous', 'quick'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
-  { id: 'winter',      label: 'Winter Adventures',     short: 'Winter',      icon: winterIcon,      tint: '#b9dcf5',        minutes: 240,
+  { id: 'winter',      label: 'Winter Adventures',     short: 'Winter',      icon: winterIcon,      tint: '#b9dcf5',        minutes: 240, sky: 'snow',
     kinds: ['snow', 'ski', 'sled', 'sledding', 'snowshoe', 'tubing'], season: { Spring: C, Summer: L, Fall: C, Winter: VH } },
 ]
 const BY_ID = Object.fromEntries(CATEGORIES.map(c => [c.id, c]))
@@ -131,6 +133,73 @@ export function seasonFit(a, season) {
 export function driveOf(a) {
   const n = parseInt(a.drive, 10)
   return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+// ── More about a place (all optional; blank means nobody's said) ──
+export const COSTS = ['Free', '$', '$$', '$$$']
+export const EFFORTS = ['Easy', 'Moderate', 'Hard']
+const oneOf = (list, v) => list.find(x => x.toLowerCase() === String(v || '').trim().toLowerCase()) || null
+export const costOf = a => oneOf(COSTS, a.cost)
+export const effortOf = a => oneOf(EFFORTS, a.effort)
+// true · false · null (not known)
+export const dogsOf = a => (/^(yes|y|true|1)$/i.test(String(a.dogs || '').trim()) ? true : /^(no|n|false|0)$/i.test(String(a.dogs || '').trim()) ? false : null)
+
+// Opening hours, typed the way people write them: "Wed–Sun 10–4",
+// "Daily 9am-5pm", "Mon-Fri 7-3, Sat 8-2", "Closed Tue". Anything it
+// can't read counts as unknown (never as open).
+// → [{ days: Set(0–6), open, close }] in minutes, or null
+const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+function dayIndex(w) { const i = DAY_KEYS.indexOf(w.slice(0, 3).toLowerCase()); return i }
+function readTime(h, m, ap) {
+  let hh = Number(h) % 12
+  if (ap) { if (/p/i.test(ap)) hh += 12 } else if (Number(h) === 12) hh = 12
+  return hh * 60 + (m ? Number(m) : 0)
+}
+export function parseHours(text) {
+  const src = String(text || '').trim()
+  if (!src) return null
+  const out = []
+  for (const part of src.split(/[,;]|\band\b(?=\s*(?:mon|tue|wed|thu|fri|sat|sun|daily))/i).map(x => x.trim()).filter(Boolean)) {
+    if (/^closed/i.test(part)) continue
+    let days = null
+    const lc = part.toLowerCase()
+    if (/\b(daily|every ?day|7 days)\b/.test(lc)) days = new Set([0, 1, 2, 3, 4, 5, 6])
+    else if (/\bweekends?\b/.test(lc)) days = new Set([0, 6])
+    else if (/\bweekdays?\b/.test(lc)) days = new Set([1, 2, 3, 4, 5])
+    else {
+      const range = lc.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\.?\s*(?:-|–|to|thru|through)\s*(sun|mon|tue|wed|thu|fri|sat)[a-z]*/)
+      if (range) {
+        days = new Set()
+        for (let i = dayIndex(range[1]), n = 0; n < 7; i = (i + 1) % 7, n++) { days.add(i); if (i === dayIndex(range[2])) break }
+      } else {
+        const list = [...lc.matchAll(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*/g)].map(m => dayIndex(m[1]))
+        if (list.length) days = new Set(list)
+      }
+    }
+    const tm = part.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?/i)
+    let open = 0, close = 24 * 60
+    if (tm) {
+      open = readTime(tm[1], tm[2], tm[3] || (tm[6] && Number(tm[1]) > Number(tm[4]) ? 'am' : tm[6]))
+      close = readTime(tm[4], tm[5], tm[6] || 'pm')
+      if (!tm[3] && open >= 12 * 60 && open > close) open -= 12 * 60
+      if (close <= open) close += 12 * 60
+    } else if (!days) continue
+    out.push({ days: days || new Set([0, 1, 2, 3, 4, 5, 6]), open, close })
+  }
+  // "Closed Tue" on its own: open every other day, hours unknown
+  const closed = src.match(/closed\s+(?:on\s+)?(sun|mon|tue|wed|thu|fri|sat)/i)
+  if (!out.length && closed) return [{ days: new Set([0, 1, 2, 3, 4, 5, 6].filter(d => d !== dayIndex(closed[1]))), open: 0, close: 24 * 60, roughly: true }]
+  return out.length ? out : null
+}
+// Open hours on one day: { open, close } · false (closed) · null (unknown)
+export function hoursOn(a, ds) {
+  const spans = parseHours(a.hours)
+  if (!spans) return null
+  const [y, m, d] = ds.split('-').map(Number)
+  const dow = new Date(y, m - 1, d).getDay()
+  const today = spans.filter(sp => sp.days.has(dow))
+  if (!today.length) return false
+  return { open: Math.min(...today.map(sp => sp.open)), close: Math.max(...today.map(sp => sp.close)) }
 }
 
 // ── Commitment: the whole outing, drive there and back included ──

@@ -315,6 +315,24 @@
   font-weight: 700;
 }
 
+.out-cat.is-filter {
+  background: color-mix(in srgb, var(--accent2) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent2) 60%, transparent);
+  color: var(--accent2);
+  font-weight: 700;
+}
+.out-detail-check {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border-left: 4px solid var(--accent6);
+  background: color-mix(in srgb, var(--accent6) 10%, transparent);
+  font-size: var(--fs-sm);
+}
+.out-detail-check.is-out { border-left-color: var(--accent5); background: color-mix(in srgb, var(--accent5) 10%, transparent); }
+.out-more-fields { display: flex; flex-direction: column; gap: 10px; }
+.out-more-fields > summary { cursor: pointer; font-size: var(--fs-sm); color: var(--accent2); min-height: 32px; display: flex; align-items: center; }
+.out-more-fields[open] > summary { margin-bottom: 6px; }
+
 /* Who picks next */
 .out-chooser { display: flex; align-items: center; gap: 8px; padding: 8px 14px 0; font-size: var(--fs-sm); color: var(--muted); }
 .out-chooser-name {
