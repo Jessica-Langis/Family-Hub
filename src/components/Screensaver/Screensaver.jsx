@@ -25,8 +25,10 @@ import './Screensaver.css'
 // The scene always animates, whatever the device's motion setting: it's
 // a kiosk, and a still screensaver defeats the point.
 // Reminders (chores, departures, nice-to-knows) stay off it; only the
-// dinner line from the shared reading of the family's data
-// (family/context.js) shows, at the right end of the band.
+// dinner line and the family's big things (a tournament, a birthday, what's
+// coming up) show, from the shared reading of the family's data
+// (family/context.js): dinner at the band's right end, the rest under
+// "Today".
 const MINUTES = Number(import.meta.env.VITE_SCREENSAVER_MINUTES ?? 5)
 const idleMs = () => {
   const s = parseFloat(preview('idle'))
@@ -113,7 +115,10 @@ function SaverContent({ shift, onClose }) {
   const { label, events } = eventsToShow(ctx)
   const shown = events.slice(0, MAX_EVENTS)
   const more = events.length - shown.length
-  const dinner = saverMessages(ctx, events).find(m => m.tone === 'dinner')
+  // No chores, nudges or the next-event line (the band already has it)
+  const lines = saverMessages({ ...ctx, attention: [], next: null, opportunities: [], sundayOpen: false }, events)
+  const dinner = lines.find(m => m.tone === 'dinner')
+  const notes = lines.filter(m => m.tone !== 'dinner').slice(0, 2)
   // When to leave, next to a tournament's start time in the band
   const leaveFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.leave && x.state === 'before')?.leave.time
   const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
@@ -134,6 +139,11 @@ function SaverContent({ shift, onClose }) {
         <div className="saver-events">
           <div className="saver-events-head">
             <span className="saver-events-label">{label}</span>
+            {notes.map(m => (
+              <span key={m.id} className={`saver-note is-${m.tone}`}>
+                {m.text}{m.sub && <small>{m.sub}</small>}
+              </span>
+            ))}
             <span className="saver-hint">Tap anywhere to go back</span>
           </div>
           {shown.length === 0 ? (

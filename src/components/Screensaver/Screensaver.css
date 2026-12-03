@@ -87,7 +87,7 @@
   backdrop-filter: blur(10px);
   font-size: min(5.2vh, 3.4vw);
 }
-.saver-events-head { display: flex; flex-direction: column; gap: 0.3em; flex-shrink: 0; max-width: 22%; }
+.saver-events-head { display: flex; flex-direction: column; gap: 0.3em; flex-shrink: 0; max-width: 24%; }
 .saver-events-label {
   font-size: 0.7em;
   font-weight: 700;
@@ -95,6 +95,20 @@
   text-transform: uppercase;
   color: #FFD27A;
 }
+/* Big things (a tournament, a birthday, what's coming up) under "Today" */
+.saver-note {
+  display: flex;
+  flex-direction: column;
+  padding-left: 0.5em;
+  border-left: 0.15em solid #c3a6f0;
+  font-size: 0.5em;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.saver-note.is-major, .saver-note.is-occasion { border-left-color: #FFD27A; }
+.saver-note.is-occasion { color: #FFD27A; }
+.saver-note small { font-size: 0.8em; font-weight: 500; color: #dfe4ee; }
 .saver-hint { font-size: 0.36em; color: rgba(255, 255, 255, 0.65); }
 .saver-events-empty { flex: 1; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
 
@@ -164,7 +178,8 @@
   .saver-clock { font-size: 17vw; }
   .saver-date { font-size: 3.6vw; }
   .saver-events { font-size: 4.6vw; flex-direction: column; align-items: stretch; gap: 0.35em; }
-  .saver-events-head { flex-direction: row; align-items: baseline; justify-content: space-between; max-width: none; }
+  .saver-events-head { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.8em; max-width: none; }
+  .saver-hint { margin-left: auto; }
   .saver-events-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .saver-sky { flex-direction: row; justify-content: space-between; max-width: none; padding: 0.35em 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.2); }
 }
