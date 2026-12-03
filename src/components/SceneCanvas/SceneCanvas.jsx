@@ -12,8 +12,8 @@ import { getSky, isSaverOpen, onSaverChange, preview } from '../../scene/sky'
 //   variant   'strip' (top bar) or 'full' (screensaver)
 //   mood, moments   from useFamilyScene
 //   condition, high today's forecast words ("Light Rain") and high (°F)
-//   still      draw a still picture, refreshed once a minute (the
-//              screensaver, for someone who's asked for reduced motion)
+//   still      draw a still picture, refreshed once a minute (nothing
+//              passes it now; both the top bar and screensaver animate)
 //   onHotspot  id → called when a part of the scene is tapped (the truck,
 //              the kitchen window…; see sceneHotspots). The top bar only.
 const FRAME_MS = 48
