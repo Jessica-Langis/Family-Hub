@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { buildScene, paintScene, readWeather } from '../../scene/paint'
+import { buildScene, paintScene, readWeather, sceneHotspots } from '../../scene/paint'
 import { getSky, isSaverOpen, onSaverChange, preview } from '../../scene/sky'
 
 // ── The family scene on a canvas ──────────────────────────────────────
@@ -12,14 +12,20 @@ import { getSky, isSaverOpen, onSaverChange, preview } from '../../scene/sky'
 //   variant   'strip' (top bar) or 'full' (screensaver)
 //   mood, moments   from useFamilyScene
 //   condition, high today's forecast words ("Light Rain") and high (°F)
+//   still      draw a still picture, refreshed once a minute (the
+//              screensaver, for someone who's asked for reduced motion)
+//   onHotspot  id → called when a part of the scene is tapped (the truck,
+//              the kitchen window…; see sceneHotspots). The top bar only.
 const FRAME_MS = 48
+const STILL_MS = 60000
 const PREVIEW_WEATHER = { snow: 'Snow', rain: 'Rain', cloudy: 'Cloudy', clear: 'Sunny', fog: 'Fog', partly: 'Partly Cloudy', windy: 'Sunny and Windy', storm: 'Thunderstorms', freezing: 'Sunny' }
 
-export default function SceneCanvas({ variant = 'strip', mood, moments, condition, high, className = '' }) {
+export default function SceneCanvas({ variant = 'strip', mood, moments, condition, high, still = false, onHotspot, className = '' }) {
   const ref = useRef(null)
   const state = useRef({})
+  const sceneRef = useRef(null)
   const forced = PREVIEW_WEATHER[preview('weather')]
-  state.current = { mood, moments, weather: readWeather(forced || condition, preview('weather') === 'freezing' ? 20 : high) }
+  state.current = { mood, moments, reduce: still, weather: readWeather(forced || condition, preview('weather') === 'freezing' ? 20 : high) }
   const repaint = useRef(() => {})
 
   useEffect(() => {
@@ -33,6 +39,7 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
       canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr)
       ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       scene = buildScene(r.width, r.height, variant)
+      sceneRef.current = scene
     }
     const paused = () => document.hidden || (variant === 'strip' && isSaverOpen())
     const paint = now => {
@@ -42,7 +49,7 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
     const frame = now => {
       raf = 0
       if (!alive || paused()) return
-      if (now - last >= FRAME_MS) { last = now; paint(now) }
+      if (now - last >= (state.current.reduce ? STILL_MS : FRAME_MS)) { last = now; paint(now) }
       raf = requestAnimationFrame(frame)
     }
     const kick = () => { if (alive && !raf && !paused()) raf = requestAnimationFrame(frame) }
@@ -64,5 +71,16 @@ export default function SceneCanvas({ variant = 'strip', mood, moments, conditio
   // New data (a finished chore, tonight's dinner) shows right away
   useEffect(() => { repaint.current() }, [mood, moments, condition, high])
 
-  return <canvas ref={ref} className={`scene-canvas ${className}`} aria-hidden="true" />
+  // Taps on the scene: find what's under the pointer
+  const hit = e => {
+    const r = ref.current.getBoundingClientRect()
+    const x = e.clientX - r.left, y = e.clientY - r.top
+    return sceneHotspots(sceneRef.current, state.current.moments).find(h => x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h)
+  }
+  const interactive = !!onHotspot
+  return (
+    <canvas ref={ref} className={`scene-canvas ${className}`} aria-hidden="true"
+      onClick={interactive ? e => { const h = hit(e); if (h) onHotspot(h.id) } : undefined}
+      onMouseMove={interactive ? e => { e.currentTarget.style.cursor = hit(e) ? 'pointer' : '' } : undefined} />
+  )
 }

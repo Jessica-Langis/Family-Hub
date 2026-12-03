@@ -15,6 +15,7 @@ import { todayStr, dayName, dinnerFor, loadPlans, planDinner } from './dinnerPla
 //   pool       recipes to pick from (already filtered by the caller)
 //   poolLabel  "dinners", "Desserts"… for the "Spinning from 12 …" line
 //   date       the day it's spinning for (yyyy-MM-dd); default today
+//   preferQuick  start with "Under 45 min" on (a busy evening)
 //   iconFor    recipe → category icon element
 //   subFor     recipe → short "Main Dish · 1 hr · Weeknight" line
 //   onOpen     recipe → show it in the recipe view
@@ -37,9 +38,10 @@ function readNarrow() {
   catch { return { fav: false, tested: false, quick: false } }
 }
 
-export default function RecipeRoulette({ pool: basePool, poolLabel, date, iconFor, subFor, onOpen, onPlanned, onClose }) {
+export default function RecipeRoulette({ pool: basePool, poolLabel, date, preferQuick, iconFor, subFor, onOpen, onPlanned, onClose }) {
   const day = date || todayStr()
-  const [narrow, setNarrow] = useState(readNarrow)
+  // preferQuick (a busy evening, from At a Glance) starts with "Under 45 min" on
+  const [narrow, setNarrow] = useState(() => ({ ...readNarrow(), ...(preferQuick ? { quick: true } : {}) }))
   const pool = useMemo(() => basePool.filter(r =>
     (!narrow.fav || isFavorite(r)) &&
     (!narrow.tested || !isUntested(r)) &&

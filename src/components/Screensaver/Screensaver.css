@@ -123,6 +123,16 @@
 }
 .saver-value { font-size: 1.15em; font-weight: 600; overflow-wrap: break-word; }
 .saver-card.is-note .saver-value { font-size: 1em; font-weight: 500; }
+.saver-sub { font-size: 0.85em; color: #dfe4ee; }
+/* Contextual cards: a colored edge says what kind of message it is */
+.saver-card.is-major, .saver-card.is-occasion { border-left: 0.25em solid #FFD27A; }
+.saver-card.is-soon, .saver-card.is-attention { border-left: 0.25em solid #ffb38a; }
+.saver-card.is-dinner { border-left: 0.25em solid #9fd0f0; }
+.saver-card.is-upcoming { border-left: 0.25em solid #c3a6f0; }
+.saver-card.is-opportunity { border-left: 0.25em solid #8fd6a8; }
+.saver-card.is-opportunity .saver-value, .saver-card.is-upcoming .saver-value { font-weight: 500; }
+.saver-card.is-occasion .saver-value { font-size: 1.35em; color: #FFD27A; }
+.saver-leave { color: #fff; margin-right: 0.3em; }
 
 /* ── Today's events, across the bottom over the street ──
    The label sits in a column on the left so the band stays one row high
@@ -200,6 +210,8 @@
   .saver-clock { font-size: 17vw; }
   .saver-date { font-size: 3.6vw; }
   .saver-text { top: 25vw; max-width: 75%; font-size: 3vw; }
+  /* Two cards at most, so the house stays in view */
+  .saver-text > .saver-card ~ .saver-card ~ .saver-card { display: none; }
   .saver-events { font-size: 4.6vw; flex-direction: column; align-items: stretch; gap: 0.35em; }
   .saver-events-head { flex-direction: row; align-items: baseline; justify-content: space-between; max-width: none; }
   .saver-events-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }

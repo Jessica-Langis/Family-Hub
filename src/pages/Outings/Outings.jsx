@@ -10,6 +10,7 @@ import useHubTable from '../../api/useHubTable'
 import useCalendarDays from '../../hooks/useCalendarDays'
 import { countdownLabel, evSummary, normalizeDate, EVENT_PEOPLE } from '../../utils/calendar'
 import { collectTournaments, isTournament, directionsUrl } from '../../utils/wrestling'
+import { useIntent } from '../../utils/intents'
 import {
   ADVENTURE_KINDS, ADVENTURE_STARTERS, SEASONS, MAX_DRIVE_MIN, seasonOf, inSeason, isBeen, suggestFor,
 } from '../../utils/adventures'
@@ -82,6 +83,12 @@ function SundayPlanner({ sundays, plans, adventures, loaded, failed, saveError, 
   const [editing, setEditing] = useState(null) // Sunday being planned by hand
   const suggestions = useMemo(() => suggestFor(sundays, adventures, plans, shuffle), [sundays, adventures, plans, shuffle])
   const openCount = sundays.filter(s => s.open).length
+  // "Plan Sunday" from At a Glance: the next open Sunday's plan form
+  useIntent('outings', intent => {
+    if (intent !== 'plan-sunday') return
+    const s = sundays.find(x => x.open && !plans[x.date]) || sundays[0]
+    if (s) setEditing(s)
+  })
 
   return (
     <Panel className="sun-panel">

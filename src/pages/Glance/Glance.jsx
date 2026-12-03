@@ -1,202 +1,67 @@
-import { useState, useEffect, useCallback, useMemo, Component } from 'react'
-import { SCRIPTS, apiFetch } from '../../api/scripts'
-import useHubTable from '../../api/useHubTable'
-import { useWeather } from '../../hooks/useWeather'
-import useAutoFit from '../../hooks/useAutoFit'
-import WeatherIcon from '../../components/WeatherIcon/WeatherIcon'
-import {
-  getNextUSHolidays, evSummary, dateParts, classifyEvent, countdownLabel, isStale,
-  centerStageCountdown, isCenterStageStale, byDateThenTime, shortTime, countdownWhen, DAY_ABBR, timeToMinutes,
-} from '../../utils/calendar'
-import { collectTournaments, tournamentForGlance, findDetails, leaveBy, clock } from '../../utils/wrestling'
-import BulletinPanel from '../Home/panels/BulletinPanel'
-import './Glance.css'
+import { useState, useMemo, Component } from 'react'
+import useFamilyContext from '../../family/useFamilyContext'
 import Icon from '../../components/Icon/Icon'
-import FitList from '../../components/FitList/FitList'
+import { goTo } from '../../utils/intents'
+import TodayPanel from './TodayPanel'
+import QuickActions from './QuickActions'
+import WeekStrip, { weekDays } from './WeekStrip'
+import DinnerCard from './DinnerCard'
+import { AttentionCard, ComingUpCard } from './SideCards'
+import Bulletin from './Bulletin'
+import { EventDetailModal, DayModal } from './glanceShared'
+import './Glance.css'
 
-// ── At a Glance — walk-by kiosk screen near the front door ──────────
-// Visible to guests, not just the family, so it stays calendar + bulletin
-// only (no chores, nothing personal). Three tiles, nothing rotating:
-//   • Today (top-left)   all-day events in a small banner on top; timed
-//                        events stack below, the next one gets a big
-//                        center-stage countdown and finished ones dim.
-//                        Once today's timed events are over (by their end
-//                        times), it spotlights Tomorrow instead, keeping
-//                        today's all-day items as an "Also today" line.
-//                        The right half, "Further Out", lists the next few
-//                        events after the 7-day strip, skipping anything
-//                        recurring that the strip already shows.
-//   • Next 7 days        one column per day with that day's forecast
-//     (bottom)           and events; sports get a green edge.
-//   • Bulletin (right)   notes plus tonight's dinner.
-// On a tournament day (and from 5 PM the night before) the Today tile
-// opens with a wrestling line: when to leave, weigh-in, who's driving and
-// where — from the Wrestling tab. Packing lists stay on that tab.
-// Every event opens a details pop-up on tap. The calendar refreshes every
-// 15 minutes and when the screen wakes; the strip's "Updated 4:12 PM" note
-// turns into a warning if loads fail or the data is over 2 hours old, and a
-// failed load keeps the last good calendar on screen.
-// History of how the page got here: design-session-log.md.
+// ── At a Glance — the kiosk screen by the front door ──────────────────
+// What the family needs to know and decide, worked out from the hub's own
+// data (family/context.js) so it changes with the day:
+//   Main column   Today (date, weather, a headline, the tournament, what's
+//                 left, a few time-of-day lines) · quick actions · the week
+//   Side column   Tonight's Dinner · Needs Attention · Coming Up · Bulletin
+// Family opportunities (an open Sunday, a movie night) and open votes show
+// up inside these, not as panels of their own. On a tablet or desktop the
+// page fits the screen (each card scales its text to its share); on a
+// phone it's one scrolling column, most important first.
+// The calendar and everything else reload every 15 minutes and when the
+// screen wakes; the clock-driven parts update every minute.
 
-const LOOKAHEAD_DAYS = 7
-
-// Capped so the tile's height stays predictable even on a packed day —
-// same "+N more" pattern Bulletin already uses.
-const TODAY_CAP = 5
-// "Further Out" (right side) — just enough to keep the tile from ever
-// reading empty, without turning into its own scrollable list.
-const FURTHER_OUT_COUNT = 3
-
-// Calendar refresh cadence. 15 min keeps a new event from a phone showing
-// up quickly; at ~100 calls a day it's far inside Apps Script's quotas.
-const REFRESH_MS = 15 * 60 * 1000
-// Older than this and the status note turns into a warning
-const STALE_MS = 2 * 60 * 60 * 1000
-
-
-// True once a timed event has finished. Uses its end time when the
-// calendar gives one (an event running past midnight ends the next day);
-// otherwise falls back to isStale's 2h-after-start rule.
-function isOver(e) {
-  if (!e.time) return false
-  if (!e.endTime) return isStale(e.date, e.time)
-  const start = new Date(`${e.date} ${e.time}`)
-  const end   = new Date(`${e.date} ${e.endTime}`)
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) return isStale(e.date, e.time)
-  if (end < start) end.setDate(end.getDate() + 1)
-  return new Date() >= end
-}
-const isInProgress = e => !!e.time && isCenterStageStale(e.date, e.time) && !isOver(e)
-
-// One day's timed events → the stack TodayTile draws, with the closest
-// still-relevant one flagged as center stage — "relevant" meaning not yet
-// 20 min past its start (see isCenterStageStale). On a packed day, events
-// that are already over drop off the front first, so the next one can't
-// end up hidden behind "+N more".
-function buildStack(timed) {
-  let visible = timed
-  while (visible.length > TODAY_CAP && isOver(visible[0])) visible = visible.slice(1)
-  const centerIdx = visible.findIndex(e => !isCenterStageStale(e.date, e.time))
-  return {
-    events: visible.slice(0, TODAY_CAP).map((e, i) => {
-      let countdown = i === centerIdx ? centerStageCountdown(e.date, e.time) : null
-      // More than a day out, the hours count stops meaning much — show
-      // the start time big instead ("5:00 PM" under a "Tomorrow" label)
-      const timeAsCountdown = countdown === 'TOMORROW'
-      if (timeAsCountdown) countdown = e.time
-      return {
-        ...e,
-        isCenterStage: i === centerIdx,
-        isPast: isOver(e),
-        inProgress: isInProgress(e),
-        countdown,
-        timeAsCountdown,
-      }
-    }),
-    overflow: Math.max(0, visible.length - TODAY_CAP),
-    // Past the cap — only shown in the "+N more" popup
-    rest: visible.slice(TODAY_CAP).map(e => ({ ...e, isPast: isOver(e), inProgress: isInProgress(e) })),
+export default function Glance() {
+  const { ctx, data, status } = useFamilyContext()
+  const [event, setEvent] = useState(null)
+  const [dayOpen, setDayOpen] = useState(null)
+  const days = useMemo(() => weekDays({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
+  const loaded = !!status.loadedAt || !!data.calDays
+  const openDay = date => {
+    const d = days.find(x => x.date === date)
+    if (d) setDayOpen(d)
+    else {
+      const evs = ctx.events.filter(e => e.date === date)
+      setDayOpen({ date, events: evs, weather: ctx.forecast[date] })
+    }
   }
+
+  return (
+    <GlanceErrorBoundary>
+      <div className="gl-page">
+        <div className="gl-main">
+          <TodayPanel ctx={ctx} loaded={loaded} failed={status.calendarFailed} onOpen={setEvent} onDay={openDay} />
+          <QuickActions ctx={ctx} polls={data.polls || []} onDay={openDay}
+            onPost={() => goTo('glance', 'post-note')} onVote={() => goTo('glance', 'start-vote')} />
+          <WeekStrip days={days} status={status} onOpen={setEvent} onDay={openDay} />
+        </div>
+        <div className="gl-side">
+          <DinnerCard ctx={ctx} recipes={data.recipes || []} />
+          <AttentionCard ctx={ctx} onOpen={setEvent} />
+          <ComingUpCard ctx={ctx} onOpen={setEvent} />
+          <Bulletin />
+        </div>
+      </div>
+      {event && <EventDetailModal ev={event} onClose={() => setEvent(null)} />}
+      {dayOpen && <DayModal day={dayOpen} onOpenEvent={ev => { setDayOpen(null); setEvent(ev) }} onClose={() => setDayOpen(null)} />}
+    </GlanceErrorBoundary>
+  )
 }
 
-// ── Flatten calendar days → one sorted, classified event list ───────
-// `tick` isn't read below — it's a plain re-render trigger (see Glance())
-// so the Today tile's minute-level countdown keeps advancing between the
-// calendar refetches instead of sitting frozen.
-function useGlanceEvents(calDays, loaded, tick) {
-  return useMemo(() => {
-    const today    = new Date(); today.setHours(0, 0, 0, 0)
-    const todayStr = dateParts(today)
-    const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate() + 1)
-    const tomorrowStr = dateParts(tomorrow)
-    const cutoff   = new Date(today); cutoff.setDate(cutoff.getDate() + LOOKAHEAD_DAYS)
-    const cutoffStr = dateParts(cutoff)
-
-    const all = []
-    calDays.filter(d => d.date >= todayStr).forEach(d => {
-      ;(d.events || []).forEach(ev => {
-        const time = ev.isAllDay === false && ev.startTime ? ev.startTime : null
-        const endTime = ev.isAllDay === false && ev.endTime ? ev.endTime : null
-        // Drop a timed event 2h after its start — unless it's still
-        // going (a 3-hour meet stays up until it ends)
-        if (isStale(d.date, time) && isOver({ date: d.date, time, endTime })) return
-        const { isSports, person, title } = classifyEvent(evSummary(ev))
-        const location = typeof ev === 'string' ? '' : (ev.location || '')
-        all.push({ date: d.date, time, endTime, title, person, isSports, location })
-      })
-    })
-
-    all.sort(byDateThenTime)
-
-    const todayRaw    = all.filter(e => e.date === todayStr)
-    const tomorrowRaw = all.filter(e => e.date === tomorrowStr)
-
-    // All-day events don't compete for the center-stage spot — they get
-    // their own small banner above everything instead (see TodayTile),
-    // so a same-day all-day entry (e.g. "Family Movie Night") can never
-    // bump a still-upcoming timed event out of the spotlight.
-    const todayAllDay = todayRaw.filter(e => !e.time)
-
-    // Spotlight today while something timed is still to come or still
-    // going; once today's timed events are all over, move on to tomorrow
-    // (if it has anything). A day with no timed events at all stays on
-    // today until noon, so the morning doesn't open on tomorrow.
-    const todayTimed = todayRaw.filter(e => e.time)
-    const todayLeft  = todayTimed.some(e => !isOver(e))
-    const dayIsDone  = todayTimed.length > 0 || new Date().getHours() >= 12
-    const isTomorrow = !todayLeft && dayIsDone && tomorrowRaw.length > 0
-    const spotRaw    = isTomorrow ? tomorrowRaw : todayRaw
-    const stack      = buildStack(spotRaw.filter(e => e.time))
-    const spotlight  = {
-      label:     isTomorrow ? 'Tomorrow' : 'Today',
-      allDay:    spotRaw.filter(e => !e.time),
-      events:    stack.events,
-      overflow:  stack.overflow,
-      rest:      stack.rest,
-      // Today's all-day items ("Garbage to street") still matter tonight
-      alsoToday: isTomorrow ? todayAllDay : [],
-    }
-
-    // "Further Out" — the next few events after the 7-day strip, one per
-    // title. A title that already shows in the strip is a recurring event
-    // the family can already see, so it's skipped. The person is part of
-    // the key — "Tori - Tournament" and "Nova - Tournament" both have the
-    // title "Tournament" but aren't the same event.
-    const key = e => `${e.person || ''}|${e.title}`.toLowerCase()
-    const inStrip = new Set(all.filter(e => e.date < cutoffStr).map(key))
-    const seen = new Set()
-    let furtherOut = all.filter(e => {
-      if (e.date < cutoffStr || inStrip.has(key(e)) || seen.has(key(e))) return false
-      seen.add(key(e))
-      return true
-    }).slice(0, FURTHER_OUT_COUNT)
-    // Holiday fallback only once the calendar has loaded — before that,
-    // an empty list just means "not here yet"
-    if (furtherOut.length === 0 && loaded) {
-      const h = getNextUSHolidays(4).find(h => dateParts(h.date) >= cutoffStr)
-      if (h) furtherOut = [{ date: dateParts(h.date), time: null, title: h.name, person: null, isSports: false, location: '' }]
-    }
-
-    // 7-day strip — every day gets a column whether or not it has events.
-    const lookahead = Array.from({ length: LOOKAHEAD_DAYS }, (_, i) => {
-      const d = new Date(today)
-      d.setDate(d.getDate() + i)
-      const ds = dateParts(d)
-      return {
-        dateStr: ds,
-        label:   i === 0 ? 'Today' : DAY_ABBR[d.getDay()],
-        dayNum:  d.getDate(),
-        isToday: i === 0,
-        events:  all.filter(e => e.date === ds),
-      }
-    })
-
-    return { spotlight, furtherOut, lookahead }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calDays, loaded, tick])
-}
-
-// ── Error Boundary ────────────────────────────────────────────
+// A broken card shows a message and a Retry, not a blank kiosk
 class GlanceErrorBoundary extends Component {
   constructor(props) { super(props); this.state = { error: null } }
   static getDerivedStateFromError(e) { return { error: e } }
@@ -205,372 +70,12 @@ class GlanceErrorBoundary extends Component {
       return (
         <div style={{ padding: '40px 24px', textAlign: 'center', color: 'var(--muted)' }}>
           <div style={{ color: '#e07070', marginBottom: 8 }}><Icon name="alert" size="1em" /> Something went wrong</div>
-          <div style={{ fontFamily: 'monospace', fontSize: 'var(--fs-xs)', wordBreak: 'break-all',
-            marginBottom: 20 }}>{this.state.error?.message}</div>
-          <button
-            style={{ padding: '6px 18px', background: 'var(--surface2)', border: '1px solid var(--border)',
-              borderRadius: 8, color: 'var(--text)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}
-            onClick={() => this.setState({ error: null })}
-          >Retry</button>
+          <div style={{ fontFamily: 'monospace', fontSize: 'var(--fs-xs)', wordBreak: 'break-all', marginBottom: 20 }}>{this.state.error?.message}</div>
+          <button style={{ padding: '6px 18px', background: 'var(--surface2)', border: '1px solid var(--border)', borderRadius: 8, color: 'var(--text)', cursor: 'pointer', fontSize: 'var(--fs-md)' }}
+            onClick={() => this.setState({ error: null })}>Retry</button>
         </div>
       )
     }
     return this.props.children
   }
-}
-
-// ── Today tile. Left side stacks
-// everything happening today (or tomorrow, once today is done — closest
-// still-relevant one gets center stage, already-passed ones stay in the
-// stack but dim out); right side shows what's coming after the 7-day
-// strip, so the two tiles never repeat each other.
-// The wrestling line at the top of the Today tile (see the header note)
-function WrestleLine({ w }) {
-  const facts = [
-    w.leave && <b key="leave" className="glance-wrestle-leave">Leave {w.leave.estimated ? '~' : ''}{w.leave.time}</b>,
-    w.weighIn && <span key="weigh">Weigh-in {w.weighIn}</span>,
-    w.driver && <span key="drive">{w.driver} driving</span>,
-    w.t.location && <span key="where">{w.t.location}</span>,
-  ].filter(Boolean)
-  return (
-    <div className="glance-wrestle">
-      <span className="glance-wrestle-head">
-        <Icon name="medal" size="1em" /> {w.when === 'Tomorrow' ? 'Tomorrow · ' : ''}{w.t.title}
-      </span>
-      <span className="glance-wrestle-facts">
-        {facts.map((f, i) => <span key={i}>{i > 0 && <span className="glance-wrestle-sep">·</span>}{f}</span>)}
-      </span>
-    </div>
-  )
-}
-
-function TodayTile({ spotlight, furtherOut, wrestle, loaded, loadFailed, onOpen }) {
-  const { label, allDay, events, overflow, rest, alsoToday } = spotlight
-  // Before the first load lands, "Nothing today" would be a lie
-  const emptyMsg = msg => loaded ? msg : loadFailed ? "Couldn't load the calendar" : 'Loading calendar…'
-  const hasTimed = events.length > 0
-  const fitRef = useAutoFit()
-
-  // One event row in the stack (center stage gets the big countdown)
-  const todayRow = (ev, i) => (
-    <div
-      key={i}
-      className={`glance-today-row glance-tappable${ev.isCenterStage ? ' is-center' : ''}${ev.isPast ? ' is-past' : ''}`}
-      {...tapProps(() => onOpen(ev))}
-    >
-      {ev.isCenterStage ? (
-        <>
-          <div className="glance-today-center-countdown">{ev.countdown}</div>
-          <div className="glance-today-center-title">
-            {ev.person && (
-              <span className="glance-today-person" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-            )}
-            {ev.title}
-          </div>
-          {ev.time && !ev.timeAsCountdown && <div className="glance-today-center-time">{ev.time}</div>}
-        </>
-      ) : (
-        <>
-          {ev.person && (
-            <span className="glance-today-row-person" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-          )}
-          <span className="glance-today-row-title">{ev.title}</span>
-          <span className={`glance-today-row-time${ev.inProgress ? ' is-now' : ''}`}>
-            {ev.inProgress ? 'Now' : (ev.time || 'All day')}
-          </span>
-        </>
-      )}
-    </div>
-  )
-
-  return (
-    <div ref={fitRef} className="glance-today-card fit-scope">
-      <div className="glance-today-left">
-        <span className="glance-card-label">{label}</span>
-        {wrestle && <WrestleLine w={wrestle} />}
-        {alsoToday.length > 0 && (
-          <div className="glance-today-also">
-            <span className="glance-today-also-label">Also today</span>
-            {alsoToday.map((ev, i) => (
-              <span key={i} className="glance-today-also-item glance-tappable" {...tapProps(() => onOpen(ev))}>
-                {ev.person && (
-                  <span className="glance-today-row-person" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-                )}
-                {ev.title}
-              </span>
-            ))}
-          </div>
-        )}
-        {allDay.length > 0 && (
-          <div className="glance-today-allday">
-            {allDay.map((ev, i) => (
-              <div key={i} className="glance-today-allday-row glance-tappable" {...tapProps(() => onOpen(ev))}>
-                {ev.person && (
-                  <span className="glance-today-row-person" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-                )}
-                <span>{ev.title}</span>
-              </div>
-            ))}
-          </div>
-        )}
-        {!hasTimed && allDay.length === 0 ? (
-          <div className="glance-card-empty"><span className="glance-empty-msg">{emptyMsg(`Nothing ${label.toLowerCase()}`)}</span></div>
-        ) : !hasTimed ? null : (
-          <FitList
-            className="glance-today-stack"
-            title={label}
-            extra={overflow}
-            moreLabel={n => `+${n} more ${label.toLowerCase()}`}
-            // The popup lists every event as a plain row — no countdown
-            allChildren={[...events, ...rest].map((ev, i) => todayRow({ ...ev, isCenterStage: false }, i))}
-          >
-            {events.map((ev, i) => todayRow(ev, i))}
-          </FitList>
-        )}
-      </div>
-
-      <div className="glance-today-divider" />
-
-      <div className="glance-today-right">
-        <span className="glance-card-label">Further Out</span>
-        {furtherOut.length === 0 ? (
-          <div className="glance-card-empty"><span className="glance-empty-msg">{emptyMsg('Nothing else on the calendar')}</span></div>
-        ) : (
-          <FitList className="glance-upcoming-list" title="Further Out">
-            {furtherOut.map((ev, i) => (
-              <div
-                key={i}
-                className={`glance-upcoming-row glance-tappable${ev.isSports ? ' is-sport' : ''}`}
-                {...tapProps(() => onOpen(ev))}
-              >
-                {/* Medal and name ride inside the title so only title and
-                    date share the row — the date stays put on the right. */}
-                <span className="glance-upcoming-title">
-                  {ev.isSports && <span className="glance-upcoming-medal"><Icon name="medal" size="1em" /></span>}
-                  {ev.person && (
-                    <span className="glance-upcoming-person" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-                  )}
-                  {ev.title}
-                </span>
-                <span className="glance-upcoming-when">
-                  {countdownWhen(ev.date, ev.time).map((part, j) => (
-                    <span key={j} className={j === 0 ? 'glance-upcoming-countdown' : 'glance-upcoming-time'}>
-                      {j > 0 && <span className="glance-upcoming-sep"> · </span>}{part}
-                    </span>
-                  ))}
-                </span>
-              </div>
-            ))}
-          </FitList>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Event details ─────────────────────────────────────────────
-// Every event row on this page (Today, Further Out, Next 7 Days) opens
-// this on tap, so the full title, time range and location are one touch
-// away even when the tile itself has had to shrink or clip them.
-function tapProps(open) {
-  return {
-    role: 'button',
-    tabIndex: 0,
-    onClick: open,
-    onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open() } },
-  }
-}
-
-function EventDetailModal({ ev, onClose }) {
-  useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  const d = new Date(ev.date + 'T00:00:00')
-  const dateStr = !isNaN(d.getTime())
-    ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
-    : ev.date
-  const timeStr = ev.time ? `${ev.time}${ev.endTime ? ` – ${ev.endTime}` : ''}` : 'All day'
-
-  return (
-    <div className="fun-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
-      <div className="fun-overlay-box glance-event-modal" role="dialog" aria-modal="true" aria-label="Event details">
-        <button className="overlay-close" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
-        <div className="glance-event-modal-kicker">
-          <Icon name={ev.isSports ? 'medal' : 'calendar'} size="1em" /> {countdownLabel(ev.date)}
-        </div>
-        <div className="glance-event-modal-title">
-          {ev.person && (
-            <span className="glance-today-person" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-          )}
-          {ev.title}
-        </div>
-        <div className="glance-event-modal-line">{dateStr}</div>
-        <div className="glance-event-modal-line">{timeStr}</div>
-        {ev.location && (
-          <div className="glance-event-modal-line">
-            <Icon name="pin" size="1em" /> {ev.location}
-          </div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ── Per-day forecast — sits under each day's name in the 7-day strip.
-// The NWS forecast covers about a week, so the last day can come up empty.
-function DayWeather({ day }) {
-  if (!day) return null
-  return (
-    <span className="glance-look-weather" title={day.condition}>
-      <WeatherIcon emoji={day.icon} className="glance-look-weather-icon" />
-      <span className="glance-look-weather-hi">{day.high != null ? `${day.high}°` : '—'}</span>
-      {day.low != null && <span className="glance-look-weather-lo">{day.low}°</span>}
-    </span>
-  )
-}
-
-// ── Calendar status — "Updated 4:12 PM", or a warning when the calendar
-// can't be reached. A kiosk viewer has no other way to tell that what
-// they're reading is out of date.
-function CalendarStatus({ lastUpdated, loadFailed }) {
-  const time = lastUpdated?.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  const stale = lastUpdated && Date.now() - lastUpdated.getTime() > STALE_MS
-  if (!lastUpdated && !loadFailed) return null
-  if (!lastUpdated) {
-    return <span className="glance-cal-status is-warn"><Icon name="alert" size="1em" /> Couldn't load the calendar</span>
-  }
-  if (loadFailed || stale) {
-    return <span className="glance-cal-status is-warn"><Icon name="alert" size="1em" /> Calendar not updating · last {time}</span>
-  }
-  return <span className="glance-cal-status">Updated {time}</span>
-}
-
-// ── Lookahead card — 7-day strip of everything ──────────────────────
-function LookaheadCard({ days, status, onOpen }) {
-  const fitRef = useAutoFit()
-  const { days: forecast } = useWeather()
-  const forecastByDate = Object.fromEntries(forecast.filter(f => f.date).map(f => [f.date, f]))
-  return (
-    <div ref={fitRef} className="glance-lookahead-card fit-scope">
-      <div className="glance-lookahead-head">
-        <span className="glance-card-label">Next {LOOKAHEAD_DAYS} Days</span>
-        <CalendarStatus {...status} />
-      </div>
-      <div className="glance-lookahead-grid">
-        {days.map(d => (
-          <div key={d.dateStr} className={`glance-look-day${d.isToday ? ' is-today' : ''}`}>
-            <div className="glance-look-dayname">
-              {d.label} <span className="glance-look-daynum">{d.dayNum}</span>
-            </div>
-            <DayWeather day={forecastByDate[d.dateStr]} />
-            <FitList className="glance-look-events" title={d.isToday ? 'Today' : `${d.label} ${d.dayNum}`}>
-              {d.events.length === 0
-                ? <span className="glance-look-none">—</span>
-                : d.events.map((ev, i) => (
-                    <span key={i} className={`glance-look-ev glance-tappable${ev.isSports ? ' is-sport' : ''}`} {...tapProps(() => onOpen(ev))}>
-                      {/* Show the name whenever we have one, sports or not —
-                          a "Tori - Dentist" shouldn't render as just "Dentist".
-                          Its own line, so the title gets the full width. */}
-                      {ev.person && (
-                        <span className="glance-look-ev-who" data-person={ev.person.toLowerCase()}>{ev.person}</span>
-                      )}
-                      <span className="glance-look-ev-title">{ev.title}</span>
-                      {/* Start time only — the full range is one tap away in
-                          the details popup. All-day events have none. */}
-                      {ev.time && (
-                        <span className="glance-look-ev-time">{shortTime(ev.time)}</span>
-                      )}
-                    </span>
-                  ))
-              }
-            </FitList>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-// ── Main page ─────────────────────────────────────────────────
-export default function Glance() {
-  const [calDays, setCalDays] = useState([])
-  // Pure re-render trigger — see useGlanceEvents' comment on why this
-  // needs to tick faster than the calendar refetch below.
-  const [tick, setTick] = useState(0)
-  const [selected, setSelected] = useState(null)
-  const [lastUpdated, setLastUpdated] = useState(null)  // Date of last good load
-  const [loadFailed, setLoadFailed] = useState(false)   // most recent load failed
-
-  // A failed load (network error, or the script answering with an error
-  // object instead of the day list) keeps the last good calendar on screen
-  // and flags it, rather than replacing it with an empty one.
-  const loadAll = useCallback(async () => {
-    try {
-      const data = await apiFetch(SCRIPTS.CHORES + '?type=upcoming&days=60').then(r => r.json())
-      if (!Array.isArray(data)) throw new Error(data?.error || 'unexpected calendar response')
-      setCalDays(data)
-      setLastUpdated(new Date())
-      setLoadFailed(false)
-    } catch (e) {
-      console.error('glance calendar load', e)
-      setLoadFailed(true)
-    }
-  }, [])
-
-  useEffect(() => {
-    loadAll()
-    const id = setInterval(loadAll, REFRESH_MS)
-    return () => clearInterval(id)
-  }, [loadAll])
-
-  // Tablets pause timers while the screen is asleep — catch up as soon
-  // as it wakes instead of waiting out the rest of the interval.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState !== 'visible') return
-      if (!lastUpdated || Date.now() - lastUpdated.getTime() > REFRESH_MS) loadAll()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [loadAll, lastUpdated])
-
-  useEffect(() => {
-    const id = setInterval(() => setTick(t => t + 1), 30 * 1000)
-    return () => clearInterval(id)
-  }, [])
-
-  const { spotlight, furtherOut, lookahead } = useGlanceEvents(calDays, !!lastUpdated, tick)
-
-  // Tournament-day line: needs at least one detail filled in on the
-  // Wrestling tab, and goes away once the tournament has started
-  const wrestleDetails = useHubTable('wrestling', { key: 'key', refreshMs: REFRESH_MS })
-  const wrestle = useMemo(() => {
-    const pick = tournamentForGlance(collectTournaments(calDays))
-    if (!pick) return null
-    const now = new Date()
-    const started = pick.t.time
-      ? now.getHours() * 60 + now.getMinutes() >= timeToMinutes(pick.t.time)
-      : now.getHours() >= 12
-    if (pick.when === 'Today' && started) return null
-    const d = findDetails(wrestleDetails.rows, pick.t)
-    const w = { ...pick, leave: leaveBy(pick.t, d), weighIn: clock(d?.weighIn), driver: (d?.driver || '').split(',').join(' & ') }
-    return w.leave || w.weighIn || w.driver ? w : null
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [calDays, wrestleDetails.rows, tick])
-
-  return (
-    <GlanceErrorBoundary>
-      <div className="glance-content">
-        <TodayTile spotlight={spotlight} furtherOut={furtherOut} wrestle={wrestle} loaded={!!lastUpdated} loadFailed={loadFailed} onOpen={setSelected} />
-        <LookaheadCard days={lookahead} status={{ lastUpdated, loadFailed }} onOpen={setSelected} />
-        <div className="glance-col-bulletin">
-          <BulletinPanel style={{ height: '100%' }} />
-        </div>
-      </div>
-      {selected && <EventDetailModal ev={selected} onClose={() => setSelected(null)} />}
-    </GlanceErrorBoundary>
-  )
 }

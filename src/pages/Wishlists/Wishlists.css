@@ -1,9 +1,8 @@
-/* ── 2 × 2 grid of wishlist tiles with Craft Requests down the right —
-   fills the screen, never scrolls on tablet/desktop; useAutoFit scales
-   each tile's text to its share ── */
+/* ── 2 × 2 grid of wishlist tiles — fills the screen, never scrolls on
+   tablet/desktop; useAutoFit scales each tile's text to its share ── */
 .wishlists-content {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.15fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 8px;
   height: 100%;
@@ -13,21 +12,11 @@
 
 .wishlists-cell { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .wishlists-cell .panel { flex: 1; }
-.wishlists-crafts { grid-column: 3; grid-row: 1 / span 2; }
 
 /* Each tile picks up its person's color (data-person, see global.css) */
 .wishlist-panel[data-person] { border-top: 3px solid var(--person); }
 .wishlist-panel[data-person] .section-title { color: var(--person); }
 .wishlist-panel[data-person] .reminder-dot { background: var(--person); }
-
-/* Narrow / portrait: wishlists 2 × 2 on top, Craft Requests across the bottom */
-@media (max-width: 1000px) and (orientation: portrait) {
-  .wishlists-content {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, minmax(0, 1fr));
-  }
-  .wishlists-crafts { grid-column: 1 / span 2; grid-row: 3; }
-}
 
 /* Phones: one column, page scrolls, each tile sized to its list */
 @media (max-width: 640px) {
@@ -38,5 +27,4 @@
     height: auto;
     overflow: visible;
   }
-  .wishlists-crafts { grid-column: auto; grid-row: auto; }
 }

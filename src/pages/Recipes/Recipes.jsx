@@ -3,19 +3,14 @@ import useWakeLock from '../../hooks/useWakeLock'
 import { str, splitList, isYes, isFavorite, statusOf, recipeText, recipeKey, formatTime } from './recipeFields'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import { SCRIPTS, apiFetch } from '../../api/scripts'
-import breakfastIcon from '../../assets/recipe-icons/breakfast.png'
-import dinnerIcon    from '../../assets/recipe-icons/dinner.png'
-import soupIcon      from '../../assets/recipe-icons/soup.png'
-import sideIcon      from '../../assets/recipe-icons/side.png'
-import snackIcon     from '../../assets/recipe-icons/snack.png'
-import dessertIcon   from '../../assets/recipe-icons/dessert.png'
-import drinksIcon    from '../../assets/recipe-icons/drinks.png'
-import saucesIcon    from '../../assets/recipe-icons/sauces.svg'
 import './Recipes.css'
 import Icon from '../../components/Icon/Icon'
 import EmptyState from '../../components/EmptyState/EmptyState'
+import { TYPES, categoryOf, typeIcon, DINNER_TYPES } from './recipeCategories'
 import RecipeRoulette from './RecipeRoulette'
 import WeekPlanner, { PickRecipeModal, PlanDayModal } from './WeekPlanner'
+import { todayStr } from './dinnerPlan'
+import { useIntent } from '../../utils/intents'
 import IngredientPicker from './IngredientPicker'
 import { recipeIngredients } from './ingredientIndex'
 
@@ -31,39 +26,6 @@ import { recipeIngredients } from './ingredientIndex'
 // github.com/microsoft/fluentui-emoji). They show in the chips, list and
 // detail; the Add/Edit form's <select> lists the names only, since an
 // <option> can't hold an image.
-const img = (src) => <img className="rc-icon" src={src} alt="" />
-const outlineIcon = <Icon name="utensils" className="rc-icon" />
-
-// Categories = the role a recipe plays in a meal (one each). `aliases` are
-// the sheet's own or older names ("Dinner", "Appetizer", "Baking"…) — they
-// file under the category automatically. `short` is the chip label on
-// phones, so every category fits on screen without scrolling sideways.
-const TYPES = [
-  { value: 'Main Dish',           short: 'Mains',     icon: img(dinnerIcon),    aliases: ['dinner', 'lunch', 'main', 'entree', 'entrée'] },
-  { value: 'Soup',                short: 'Soup',      icon: img(soupIcon),      aliases: ['soups', 'stew', 'stews', 'chili'] },
-  { value: 'Side Dish',           short: 'Sides',     icon: img(sideIcon),      aliases: ['side', 'sides'] },
-  { value: 'Breakfast',           short: 'Breakfast', icon: img(breakfastIcon), aliases: ['brunch'] },
-  { value: 'Snacks & Appetizers', short: 'Snacks',    icon: img(snackIcon),     aliases: ['snack', 'snacks', 'appetizer', 'appetizers'] },
-  { value: 'Baking & Desserts',   short: 'Baking',    icon: img(dessertIcon),   aliases: ['baking', 'bread', 'breads', 'bakery', 'dessert', 'desserts'] },
-  { value: 'Drinks',              short: 'Drinks',    icon: img(drinksIcon),    aliases: ['drink', 'beverage', 'beverages'] },
-  { value: 'Sauces',              short: 'Sauces',    icon: img(saucesIcon),    aliases: ['sauce', 'dressing', 'dressings', 'condiment', 'condiments'] },
-]
-
-// Canonical category name for whatever is in the sheet cell; an unknown
-// value is kept as-is (trimmed) so it still shows rather than vanishing.
-function categoryOf(raw) {
-  const v = String(raw || '').trim()
-  const lc = v.toLowerCase()
-  const t = TYPES.find(t => t.value.toLowerCase() === lc || t.aliases.includes(lc))
-  return t ? t.value : v
-}
-
-// What Recipe Roulette spins from when no category is picked
-const DINNER_TYPES = ['Main Dish', 'Soup']
-
-const typeIcon = (category) =>
-  TYPES.find(t => t.value === categoryOf(category))?.icon || outlineIcon
-
 // Known values for the fixed-vocabulary columns, in a sensible order.
 // Anything else found in the sheet is offered too (see optionsFrom).
 const EFFORTS  = ['Quick Fix', 'Dump-and-go', 'Weeknight', 'Weekend Project', 'Worth the Effort']
@@ -459,6 +421,14 @@ export default function Recipes() {
   const [editing, setEditing]       = useState(null)
 
   const setFilter = (k, v) => setF(prev => ({ ...prev, [k]: v }))
+
+  // Sent here from At a Glance (dinner card, quick actions, the scene)
+  useIntent('recipes', intent => {
+    if (intent === 'week') { setSelectedKey(null); setWeekOpen(true) }
+    else if (intent === 'spin') setRoulette({ date: null, fromWeek: true })
+    else if (intent.startsWith('pick-dinner')) setPickDay(intent.split(':')[1] || todayStr())
+    else if (intent.startsWith('open:')) { setWeekOpen(false); setSelectedKey(intent.slice(5)) }
+  })
 
   const load = useCallback(async () => {
     setStatus('loading')

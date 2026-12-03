@@ -4,6 +4,7 @@ import { SCRIPTS, apiFetch } from '../../../api/scripts'
 import Icon from '../../../components/Icon/Icon'
 import FitList from '../../../components/FitList/FitList'
 import EmptyState from '../../../components/EmptyState/EmptyState'
+import { useIntent } from '../../../utils/intents'
 
 // Bought state lives in localStorage so it persists across refreshes
 function getBought() {
@@ -36,6 +37,12 @@ export default function GroceryPanel() {
   }
 
   useEffect(() => { load() }, [])
+  // "Add Groceries" from At a Glance: straight to the quick-add box
+  useIntent('unwind', intent => {
+    if (intent !== 'add-grocery') return
+    qaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    qaRef.current?.focus()
+  })
 
   // Auto-clear when all bought
   useEffect(() => {

@@ -8,6 +8,7 @@ import './Unwind.css'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
 import EmptyState from '../../components/EmptyState/EmptyState'
+import { useIntent } from '../../utils/intents'
 
 const FREQUENCY_OPTIONS = [
   { value: '',          label: 'No schedule (always show)' },
@@ -128,6 +129,8 @@ function AddModal({ type, onClose, onAdded }) {
 function ReadWatchPanel({ movies, books, status, onDelete, onAdd }) {
   const [tab, setTab] = useState('watch')
   const isWatch = tab === 'watch'
+  // "Choose a Movie" / the TV in the scene
+  useIntent('unwind', intent => { if (intent === 'watch') setTab('watch') })
 
   return (
     <Panel>

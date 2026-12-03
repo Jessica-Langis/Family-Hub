@@ -1,0 +1,277 @@
+import { useEffect, useMemo, useState, useCallback } from 'react'
+import Icon from '../../components/Icon/Icon'
+import FitList from '../../components/FitList/FitList'
+import Modal, { Field } from '../../components/Modal/Modal'
+import Chips from '../../components/Chips/Chips'
+import PersonTag from '../../components/PersonTag/PersonTag'
+import { SCRIPTS, apiFetch } from '../../api/scripts'
+import useHubTable from '../../api/useHubTable'
+import { announceChange } from '../../family/useFamilyData'
+import { dateParts } from '../../utils/calendar'
+import { useIntent } from '../../utils/intents'
+import { Card, tapProps } from './glanceShared'
+
+// ── Bulletin Board: the family's fridge door ──────────────────────────
+// Notes with an optional type (note, question, announcement, suggestion,
+// something good), pinned ones on top. A note can have an "until" date —
+// after it, it leaves the board on its own — or be dismissed (it stays in
+// the sheet, off the board). Notes can be edited. Family votes live here
+// too: a question, two to four choices, everyone taps theirs, someone
+// closes it. Not a chat — no replies, no notifications.
+//
+// Notes: the Bulletin tab (A–D as before, E Type, F Pinned, G Expires,
+// H Dismissed). Votes: the Polls tab (a hub table).
+
+export const NOTE_KINDS = [
+  { value: 'Note', icon: 'pin' },
+  { value: 'Question', icon: 'question' },
+  { value: 'Announcement', icon: 'megaphone' },
+  { value: 'Suggestion', icon: 'bulb' },
+  { value: 'Something Good', icon: 'heart' },
+]
+const kindIcon = k => (NOTE_KINDS.find(n => n.value === k) || NOTE_KINDS[0]).icon
+const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
+const yes = v => /^(yes|true|1)$/i.test(String(v || ''))
+const VOTER_KEY = 'fh_voter'
+const lastVoter = () => { try { return localStorage.getItem(VOTER_KEY) || '' } catch { return '' } }
+const rememberVoter = v => { try { localStorage.setItem(VOTER_KEY, v) } catch { /* private mode */ } }
+
+// Votes are stored as "Tori=2;Nova=0" (name = option number)
+export const parseVotes = s => Object.fromEntries(String(s || '').split(';').map(x => x.split('=')).filter(([n, v]) => n && v !== undefined && v !== '').map(([n, v]) => [n.trim(), Number(v)]))
+const encodeVotes = v => Object.entries(v).map(([n, i]) => `${n}=${i}`).join(';')
+export const pollOptions = p => String(p.options || '').split('|').map(s => s.trim()).filter(Boolean)
+export function pollLeader(p) {
+  const opts = pollOptions(p), votes = parseVotes(p.votes)
+  const counts = opts.map((_, i) => Object.values(votes).filter(v => v === i).length)
+  const top = Math.max(0, ...counts)
+  const leaders = opts.filter((_, i) => counts[i] === top && top > 0)
+  return { counts, top, leaders, total: Object.keys(votes).length }
+}
+
+async function postBulletin(fields) {
+  const fd = new FormData()
+  fd.append('type', 'bulletin')
+  Object.entries(fields).forEach(([k, v]) => fd.append(k, v ?? ''))
+  const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+  const data = await res.json().catch(() => ({}))
+  if (data?.error) throw new Error(data.error)
+}
+
+export default function Bulletin() {
+  const [notes, setNotes] = useState([])
+  const [opened, setOpened] = useState(null)     // a note
+  const [editing, setEditing] = useState(null)   // a note, or {} for a new one
+  const [poll, setPoll] = useState(null)         // a poll to vote on
+  const [newPoll, setNewPoll] = useState(false)
+  const polls = useHubTable('polls', { identity: ['question', 'created'], refreshMs: 15 * 60 * 1000 })
+
+  const load = useCallback(async () => {
+    try {
+      const items = await apiFetch(`${SCRIPTS.CHORES}?type=bulletin`).then(r => r.json())
+      if (Array.isArray(items)) setNotes(items)
+    } catch { /* keep what's showing */ }
+  }, [])
+  useEffect(() => {
+    load()
+    const id = setInterval(load, 15 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [load])
+
+  // "Post a Note" / "Start a Vote" from the quick actions
+  useIntent('glance', intent => {
+    if (intent === 'post-note') setEditing({})
+    if (intent === 'start-vote') setNewPoll(true)
+  })
+
+  const today = dateParts(new Date())
+  const board = useMemo(() => notes
+    .filter(n => !yes(n.dismissed) && !(n.expires && String(n.expires).slice(0, 10) < today))
+    .sort((a, b) => (yes(b.pinned) - yes(a.pinned)) || (b.row - a.row)), [notes, today])
+  // Open votes, and closed ones for a day after (so the result's seen)
+  const activePolls = polls.rows.filter(p => !/closed/i.test(p.status) || (p.closes && p.closes >= dateParts(new Date(Date.now() - 864e5))))
+
+  const savePollChange = (p, fields) => { polls.update(p, fields); setTimeout(() => announceChange('polls'), 1500) }
+
+  return (
+    <Card className="gl-bulletin" label="Bulletin Board" icon="pin"
+      actions={<>
+        <button className="add-btn" onClick={() => setNewPoll(true)} title="Start a family vote"><Icon name="vote" size="1em" /> Vote</button>
+        <button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Post</button>
+      </>}>
+      <FitList className="gl-board" title="Bulletin Board">
+        {activePolls.map(p => {
+          const { leaders, total } = pollLeader(p)
+          const closed = /closed/i.test(p.status)
+          return (
+            <div key={`poll-${p.id}`} className={`gl-note is-poll glance-tappable${closed ? ' is-closed' : ''}`} {...tapProps(() => setPoll(p))}>
+              <Icon name="vote" size="1em" className="gl-note-icon" />
+              <span className="gl-note-body">
+                <span className="gl-note-text">{p.question}</span>
+                <span className="gl-note-meta">{closed ? `Decided: ${leaders.join(' / ') || 'no votes'}` : total ? `${total} vote${total > 1 ? 's' : ''} · ${leaders.length === 1 ? `${leaders[0]} leads` : 'tied'}` : 'Tap to vote'}</span>
+              </span>
+            </div>
+          )
+        })}
+        {board.map(n => (
+          <div key={n.row} className={`gl-note glance-tappable${yes(n.pinned) ? ' is-pinned' : ''}`} data-kind={(n.kind || 'Note').toLowerCase().replace(/\s+/g, '-')} {...tapProps(() => setOpened(n))}>
+            <Icon name={yes(n.pinned) ? 'pin' : kindIcon(n.kind)} size="1em" className="gl-note-icon" />
+            <span className="gl-note-body">
+              <span className="gl-note-text">{n.text}</span>
+              <span className="gl-note-meta"><PersonTag name={n.who || 'Someone'} />{n.kind && n.kind !== 'Note' ? ` ${n.kind}` : ''}</span>
+            </span>
+          </div>
+        ))}
+        {board.length === 0 && activePolls.length === 0 && <div className="gl-muted">Nothing posted yet — be the first!</div>}
+      </FitList>
+
+      {opened && (
+        <NoteModal note={opened} onClose={() => setOpened(null)}
+          onEdit={() => { setEditing(opened); setOpened(null) }}
+          onChanged={() => { setOpened(null); load() }} />
+      )}
+      {editing && <NoteForm note={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {newPoll && <PollForm onClose={() => setNewPoll(false)} onSave={p => { polls.add(p); setNewPoll(false); setTimeout(() => announceChange('polls'), 1500) }} />}
+      {poll && (
+        <PollModal poll={polls.rows.find(p => p.id === poll.id) || poll} onClose={() => setPoll(null)}
+          onVote={(p, who, i) => savePollChange(p, { votes: encodeVotes({ ...parseVotes(p.votes), [who]: i }) })}
+          onCloseVote={p => { savePollChange(p, { status: 'Closed', closes: dateParts(new Date()) }); setPoll(null) }}
+          onDelete={p => { polls.remove(p); setPoll(null); setTimeout(() => announceChange('polls'), 1500) }} />
+      )}
+    </Card>
+  )
+}
+
+// ── One note: read it, then edit, pin, dismiss or delete ──
+function NoteModal({ note, onClose, onEdit, onChanged }) {
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState('')
+  const act = async (fields) => {
+    try { await postBulletin({ id: note.row, expectText: note.text, ...fields }); onChanged() }
+    catch { setError("Couldn't save — try again") }
+  }
+  return (
+    <Modal title={<><Icon name={kindIcon(note.kind)} size="1em" /> {note.kind || 'Note'}</>} onClose={onClose}
+      actions={confirming ? (
+        <>
+          <button className="fun-overlay-btn cancel" onClick={() => setConfirming(false)}>Keep</button>
+          <button className="fun-overlay-btn submit" style={{ background: '#e07070' }} onClick={() => act({ action: 'delete' })}>Delete for good</button>
+        </>
+      ) : (
+        <>
+          <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'update', pinned: yes(note.pinned) ? '' : 'Yes' })}>{yes(note.pinned) ? 'Unpin' : 'Pin'}</button>
+          <button className="fun-overlay-btn cancel" onClick={onEdit}>Edit</button>
+          <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'dismiss' })} title="Take it off the board (it stays in the sheet)">Dismiss</button>
+          <button className="fun-overlay-btn cancel" style={{ color: '#e07070' }} onClick={() => setConfirming(true)}>Delete</button>
+        </>
+      )}>
+      <div className="gl-note-full">{note.text}</div>
+      <div className="gl-note-meta"><PersonTag name={note.who || 'Someone'} /> {note.date}{note.expires ? ` · until ${note.expires}` : ''}</div>
+      {error && <div className="gl-error">{error}</div>}
+    </Modal>
+  )
+}
+
+// ── Post or edit a note ──
+function NoteForm({ note, onClose, onSaved }) {
+  const isNew = !note.row
+  const [f, setF] = useState({ who: note.who || lastVoter(), kind: note.kind || 'Note', text: note.text || '', pinned: yes(note.pinned), expires: note.expires || '' })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const set = (k, v) => setF(s => ({ ...s, [k]: v }))
+  async function save() {
+    if (!f.text.trim()) return
+    setSaving(true); setError('')
+    try {
+      const fields = { who: f.who.trim() || 'Someone', kind: f.kind, text: f.text.trim(), pinned: f.pinned ? 'Yes' : '', expires: f.expires }
+      if (isNew) await postBulletin({ action: 'add', ...fields })
+      else await postBulletin({ action: 'update', id: note.row, expectText: note.text, ...fields })
+      if (f.who) rememberVoter(f.who)
+      onSaved()
+    } catch { setError("Couldn't save — try again"); setSaving(false) }
+  }
+  return (
+    <Modal title={isNew ? 'Post to the Bulletin' : 'Edit note'} onClose={onClose}
+      actions={<>
+        <button className="fun-overlay-btn cancel" onClick={onClose}>Cancel</button>
+        <button className="fun-overlay-btn submit" onClick={save} disabled={saving || !f.text.trim()}>{saving ? '…' : isNew ? 'Post' : 'Save'}</button>
+      </>}>
+      <Field label="From" group><Chips options={PEOPLE} people value={f.who} onChange={v => set('who', v)} label="From" /></Field>
+      <Field label="Type" group><Chips options={NOTE_KINDS.map(k => k.value)} value={f.kind} onChange={v => set('kind', v || 'Note')} label="Type" /></Field>
+      <Field label="Note">
+        <textarea className="fun-overlay-input" rows={3} autoFocus value={f.text} onChange={e => set('text', e.target.value)} placeholder="What's the news?" style={{ resize: 'none' }} />
+      </Field>
+      <div className="gl-form-row">
+        <label className="gl-check"><input type="checkbox" checked={f.pinned} onChange={e => set('pinned', e.target.checked)} /> Pin it to the top</label>
+        <Field label="Take it down after (optional)">
+          <input className="fun-overlay-input" type="date" value={f.expires} onChange={e => set('expires', e.target.value)} />
+        </Field>
+      </div>
+      {error && <div className="gl-error">{error}</div>}
+    </Modal>
+  )
+}
+
+// ── Start a vote ──
+const POLL_KINDS = ['Dinner', 'Movie', 'Outing', 'Activity', 'Restaurant']
+function PollForm({ onClose, onSave }) {
+  const [f, setF] = useState({ question: '', kind: '', options: ['', ''], createdBy: lastVoter(), closes: '' })
+  const set = (k, v) => setF(s => ({ ...s, [k]: v }))
+  const opts = f.options.map(o => o.trim()).filter(Boolean)
+  const ok = f.question.trim() && opts.length >= 2
+  return (
+    <Modal title="Start a family vote" onClose={onClose}
+      actions={<>
+        <button className="fun-overlay-btn cancel" onClick={onClose}>Cancel</button>
+        <button className="fun-overlay-btn submit" disabled={!ok}
+          onClick={() => onSave({ question: f.question.trim(), kind: f.kind, options: opts.join('|'), votes: '', status: 'Open', createdBy: f.createdBy, created: dateParts(new Date()), closes: f.closes })}>Start</button>
+      </>}>
+      <Field label="What's the question?">
+        <input className="fun-overlay-input" autoFocus value={f.question} onChange={e => set('question', e.target.value)} placeholder="e.g. Movie for Friday night?" />
+      </Field>
+      <Field label="About" group><Chips options={POLL_KINDS} value={f.kind} onChange={v => set('kind', v)} label="About" /></Field>
+      <Field label="Choices (two to four)" group>
+        {f.options.map((o, i) => (
+          <input key={i} className="fun-overlay-input" value={o} placeholder={`Choice ${i + 1}`}
+            onChange={e => set('options', f.options.map((x, j) => (j === i ? e.target.value.replace(/\|/g, '/') : x)))} />
+        ))}
+        {f.options.length < 4 && <button type="button" className="gl-link-btn" onClick={() => set('options', [...f.options, ''])}><Icon name="plus" size="1em" /> Another choice</button>}
+      </Field>
+      <Field label="Started by" group><Chips options={PEOPLE} people value={f.createdBy} onChange={v => set('createdBy', v)} label="Started by" /></Field>
+      <Field label="Decide by (optional)"><input className="fun-overlay-input" type="date" value={f.closes} onChange={e => set('closes', e.target.value)} /></Field>
+    </Modal>
+  )
+}
+
+// ── Vote ──
+function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
+  const [who, setWho] = useState(lastVoter())
+  const opts = pollOptions(poll), votes = parseVotes(poll.votes)
+  const { counts, leaders } = pollLeader(poll)
+  const closed = /closed/i.test(poll.status)
+  return (
+    <Modal title={<><Icon name="vote" size="1em" /> {poll.question}</>} onClose={onClose}
+      actions={<>
+        <button className="fun-overlay-btn cancel" style={{ color: '#e07070' }} onClick={() => onDelete(poll)}>Delete</button>
+        {!closed && <button className="fun-overlay-btn submit" onClick={() => onCloseVote(poll)}>Close the vote</button>}
+      </>}>
+      {!closed && <Field label="Who's voting?" group><Chips options={PEOPLE} people value={who} onChange={v => { setWho(v); if (v) rememberVoter(v) }} label="Who's voting" /></Field>}
+      <div className="gl-poll-opts">
+        {opts.map((o, i) => {
+          const voters = Object.entries(votes).filter(([, v]) => v === i).map(([n]) => n)
+          const mine = who && votes[who] === i
+          return (
+            <button key={i} className={`gl-poll-opt${mine ? ' is-mine' : ''}${closed && leaders.includes(o) ? ' is-winner' : ''}`}
+              disabled={closed || !who} onClick={() => onVote(poll, who, i)}>
+              <span className="gl-poll-name">{o}</span>
+              <span className="gl-poll-voters">{voters.map(v => <PersonTag key={v} name={v} />)}</span>
+              <span className="gl-poll-count">{counts[i]}</span>
+            </button>
+          )
+        })}
+      </div>
+      {!closed && !who && <div className="gl-muted">Pick who's voting first</div>}
+      {closed && <div className="gl-muted">Decided: {leaders.join(' / ') || 'no votes'}</div>}
+      {poll.closes && !closed && <div className="gl-muted">Decide by {poll.closes}</div>}
+    </Modal>
+  )
+}
