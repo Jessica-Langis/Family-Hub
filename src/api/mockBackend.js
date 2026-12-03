@@ -283,11 +283,31 @@ const hubStores = {
     ...tripSet('D').slice(0, 12).map(s => ({ kid: 'Family', event: 'ev-past-wrestling-tournament', section: s.section, item: s.item })),
     { kid: 'Family', event: 'ev-past-wrestling-tournament', section: 'Food', item: 'Bear bars' },
   ].map((r, i) => ({ id: i + 2, ...r })),
-  adventures: ADVENTURE_STARTERS.slice(0, 9).map((a, i) => ({
-    id: i + 2, been: i === 1 ? 'Yes' : '', notes: '', addedBy: i === 3 ? 'Nova' : '',
-    drive: ['30', '20', '45', '', '50', '25', '15', '40', '35'][i], ...a,
+  // The first four are older rows: a Type but no Category or Description,
+  // to show they still file under the right category
+  adventures: ADVENTURE_STARTERS.map((a, i) => ({
+    id: i + 2, been: i === 1 ? 'Yes' : '', notes: i === 0 ? 'Discover Pass for parking' : '', addedBy: i === 3 ? 'Nova' : i === 13 ? 'Mom' : '',
+    drive: ['30', '20', '45', '', '50', '25', '15', '40', '35', '', '20', '10', '12', '25', '', '15'][i] ?? '', ...a,
+    ...(i < 4 ? { kind: ['Hike', 'Hike', 'Snow', 'Paddle'][i], category: '', about: '' } : {}),
+    // Who wants to go; the last three are ideas added lately (Anjou saved)
+    interested: { 1: 'Nova;Dad', 4: 'Tori;Nova', 9: 'Mom;Dad;Tori;Nova', 13: 'Mom;Dad', 7: 'Tori' }[i] || '',
+    ...(i >= 13 ? { added: daysFromToday(-3), saved: i === 13 ? 'Yes' : '' } : {}),
+    // A few with the optional details filled in (cost, effort, dogs, hours)
+    ...({
+      0: { cost: 'Free', effort: 'Hard', dogs: 'Yes', minutes: '120' },
+      2: { cost: '$$$', effort: 'Moderate', dogs: 'No', hours: 'Daily 9am-4pm' },
+      4: { cost: '$', effort: 'Easy', dogs: 'No', hours: 'Daily 8am-8pm' },
+      6: { cost: 'Free', effort: 'Easy', dogs: 'Yes' },
+      10: { cost: '$', effort: 'Easy', dogs: 'No', hours: 'Fri-Sun 10-4' },
+      11: { cost: '$', effort: 'Easy', dogs: 'No', hours: 'Tue-Sat 10-4' },
+      12: { cost: 'Free', effort: 'Easy', dogs: 'Yes', minutes: '60' },
+      13: { cost: '$', effort: 'Easy', dogs: 'Yes', hours: 'Wed-Sun 7-3', minutes: '45' },
+    }[i] || {}),
   })),
-  sunday_plans: [{ id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' }],
+  sunday_plans: [
+    { id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' },
+    { id: 3, date: daysFromToday(12), plan: 'Leavenworth', adventure: 'Leavenworth', time: '10:00 AM' },
+  ],
   // Family votes: options and votes are |- and ;-separated text
   // Shopping details for items on the grocery list (by item name)
   shopping: [
@@ -318,7 +338,7 @@ const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key', shoppin
 function hubWrite(type, action, fields) {
   const store = hubStores[type]
   const nextId = () => store.reduce((m, r) => Math.max(m, r.id), 1) + 1
-  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows'].includes(k)))
+  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows', 'field', 'member', 'on'].includes(k)))
   if (action === 'add') { store.push({ id: nextId(), ...pick(fields) }); return { status: 'ok' } }
   if (action === 'add_many') {
     JSON.parse(fields.rows || '[]').forEach(r => store.push({ id: nextId(), ...pick(r) }))
@@ -330,14 +350,17 @@ function hubWrite(type, action, fields) {
     if (row) Object.assign(row, pick(fields)); else store.push({ id: nextId(), ...pick(fields) })
     return { status: 'ok' }
   }
-  if (action === 'update' || action === 'delete') {
+  if (action === 'update' || action === 'delete' || action === 'toggle_member') {
     const expect = fields.expect ? JSON.parse(fields.expect) : {}
     const ok = r => Object.entries(expect).every(([k, v]) => (r[k] ?? '') === String(v))
     const row = store.find(r => r.id === Number(fields.idx) && ok(r))
       || (Object.keys(expect).length ? store.find(ok) : null)
     if (!row) return { error: 'row not found' }
     if (action === 'update') Object.assign(row, pick(fields))
-    else {
+    else if (action === 'toggle_member') {
+      const names = String(row[fields.field] || '').split(';').map(s => s.trim()).filter(n => n && n !== fields.member)
+      row[fields.field] = (fields.on === 'true' ? [...names, fields.member] : names).join(';')
+    } else {
       // Rows below a deleted one move up, like a sheet
       hubStores[type] = store.filter(r => r !== row).map(r => r.id > row.id ? { ...r, id: r.id - 1 } : r)
     }

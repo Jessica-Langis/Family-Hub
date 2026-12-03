@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import Icon from '../../components/Icon/Icon'
+import SpinReel from '../../components/SpinReel/SpinReel'
 import { isFavorite, isUntested, minutes } from './recipeFields'
 import { todayStr, dayName, dinnerFor, loadPlans, planDinner } from './dinnerPlan'
 
 // ── Recipe Roulette ────────────────────────────────────────────────
-// A slot-machine reel: recipe names whirl past and slow to a stop on a
-// random pick. From there: open it, spin again, or make it the day's
+// A slot-machine reel (components/SpinReel): recipe names whirl past and
+// slow to a stop on a random pick. From there: open it, spin again, or make it the day's
 // dinner (saved to the sheet's DinnerPlan tab — the week planner, the
 // Bulletin's "Tonight's Dinner" line and the morning email read it).
 // Three toggles narrow the reel (remembered on this device): family
@@ -21,14 +22,6 @@ import { todayStr, dayName, dinnerFor, loadPlans, planDinner } from './dinnerPla
 //   onOpen     recipe → show it in the recipe view
 //   onPlanned  called after the pick is saved to the plan
 //   onClose
-
-const STRIP_LENGTH = 30     // names that fly past before the winner
-const SPIN_MS = 3200
-
-const reducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-
-const pickRandom = (list) => list[Math.floor(Math.random() * list.length)]
 
 // The narrowing toggles, remembered per device
 const NARROW_KEY = 'rr_narrow'
@@ -52,43 +45,14 @@ export default function RecipeRoulette({ pool: basePool, poolLabel, date, prefer
     try { localStorage.setItem(NARROW_KEY, JSON.stringify(next)) } catch { /* private mode */ }
     return next
   })
-  const [strip, setStrip]     = useState([])
-  const [offset, setOffset]   = useState(0)     // % of the strip's own height
-  const [moving, setMoving]   = useState(false) // transition on while spinning
+  const [spinKey, setSpinKey] = useState(0)    // bump to spin again
   const [winner, setWinner]   = useState(null)
   const [tonight, setTonight] = useState(null)  // what's already planned for the day
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState('')
-  const lastWinner = useRef(null)
+  // The reel spins straight away, and again whenever a toggle changes the pool
+  const spin = () => setSpinKey(k => k + 1)
 
-  const spin = useCallback(() => {
-    if (!pool.length) { setStrip([]); setWinner(null); return }
-    // Don't land on the same recipe twice in a row when there's a choice
-    const choices = pool.length > 1 ? pool.filter(r => r.id !== lastWinner.current?.id) : pool
-    const win = pickRandom(choices)
-    lastWinner.current = win
-    // Strip: a run of random names, then the winner, then one more so the
-    // winner sits in the middle of the three-row window when it stops.
-    const names = Array.from({ length: STRIP_LENGTH }, () => pickRandom(pool))
-    const next = [...names, win, pickRandom(pool)]
-    const winIndex = next.length - 2
-    setWinner(null); setError('')
-    setMoving(false); setOffset(0); setStrip(next)
-    if (reducedMotion()) {
-      setOffset(-((winIndex - 1) / next.length) * 100)
-      setWinner(win)
-      return
-    }
-    // Two frames: let the reset (offset 0, no transition) paint first
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      setMoving(true)
-      setOffset(-((winIndex - 1) / next.length) * 100)
-      setTimeout(() => setWinner(win), SPIN_MS + 50)
-    }))
-  }, [pool])
-
-  // Spin straight away on open, and again whenever a toggle changes
-  useEffect(() => { spin() }, [spin])
   // What's already planned for the day
   useEffect(() => {
     loadPlans(day, 1).then(d => setTonight(d[0]?.name || null)).catch(() => {})
@@ -130,23 +94,7 @@ export default function RecipeRoulette({ pool: basePool, poolLabel, date, prefer
           {tonight && <> · {dayName(day)}: <strong>{tonight}</strong></>}
         </div>
 
-        <div className={`rr-window${winner ? ' landed' : ''}`} aria-live="polite">
-          <div
-            className="rr-strip"
-            style={{
-              transform: `translateY(${offset}%)`,
-              transition: moving ? `transform ${SPIN_MS}ms cubic-bezier(0.12, 0.8, 0.2, 1)` : 'none',
-            }}
-          >
-            {strip.map((r, i) => (
-              <div key={i} className="rr-row">
-                <span className="rr-icon">{iconFor(r)}</span>
-                <span className="rr-name">{r.name}</span>
-              </div>
-            ))}
-          </div>
-          <div className="rr-marker" aria-hidden="true" />
-        </div>
+        <SpinReel pool={pool} spinKey={spinKey} iconFor={iconFor} onLand={w => { setWinner(w); if (!w) setError('') }} />
 
         <div className="rr-result">
           {winner
