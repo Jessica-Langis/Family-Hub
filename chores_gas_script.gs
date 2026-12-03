@@ -55,7 +55,9 @@
 //                     list; Kid "Family" rows are one tournament's family
 //                     checklist, keyed by Event Key)
 //    Adventures       Name, Type, Drive (min), Best Season, Been There,
-//                     Notes, Added By, Map Search, Category, Description
+//                     Notes, Added By, Map Search, Category, Description,
+//                     Interested, Saved, Not For Us, Added, Time Needed (min),
+//                     Cost, Effort, Dogs, Hours
 //    SundayPlans      Date, Plan, Note, Time, Adventure (one outing per
 //                     day, any day of the week, despite the tab's name)
 //    CraftRequests    Item, Who, Machine, Details, Needed By, Status,
@@ -481,7 +483,9 @@ var HUB_TABLES = {
   adventures: { sheet: 'Adventures', fields: {
     name: 'Name', kind: 'Type', drive: 'Drive (min)', seasons: 'Best Season',
     been: 'Been There', notes: 'Notes', addedBy: 'Added By', place: 'Map Search',
-    category: 'Category', about: 'Description'
+    category: 'Category', about: 'Description',
+    interested: 'Interested', saved: 'Saved', skip: 'Not For Us', added: 'Added',
+    minutes: 'Time Needed (min)', cost: 'Cost', effort: 'Effort', dogs: 'Dogs', hours: 'Hours'
   } },
   sunday_plans: { sheet: 'SundayPlans', key: 'date', fields: {
     date: 'Date', plan: 'Plan', note: 'Note', time: 'Time', adventure: 'Adventure'
@@ -637,6 +641,23 @@ function hubWrite(type, action, p) {
       var found = hubRows(sheet, cfg, cols).filter(function (r) { return r[cfg.key] === keyVal; })[0];
       hubSetFields(sheet, cols, cfg, found ? found.id : sheet.getLastRow() + 1, p);
       return { status: 'ok' };
+    }
+    // One name in or out of a list cell ("Tori;Nova"), done here inside
+    // the lock so two devices tapping at once both count. `on` says which
+    // way, so a double tap can't flip it back.
+    if (action === 'toggle_member') {
+      var field = p.field || '';
+      var member = String(p.member || '').trim();
+      if (!cfg.fields.hasOwnProperty(field) || !cols[field] || !member) return { error: 'toggle_member needs field and member' };
+      var trow = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect);
+      if (!trow) return { error: 'row not found — it may have been changed on another device' };
+      var cell = sheet.getRange(trow, cols[field]);
+      var names = String(cell.getValue() || '').split(';')
+        .map(function (n) { return n.trim(); })
+        .filter(function (n) { return n && n !== member; });
+      if (p.on === 'true') names.push(member);
+      cell.setNumberFormat('@').setValue(names.join(';'));
+      return { status: 'ok', value: names.join(';') };
     }
     if (action === 'update' || action === 'delete') {
       var row = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect);
