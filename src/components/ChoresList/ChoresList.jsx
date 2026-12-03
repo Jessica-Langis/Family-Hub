@@ -98,7 +98,7 @@ export default function ChoresList({
   }
 
   // "Add a Task" from At a Glance's quick actions
-  useIntent('unwind', intent => { if (intent === 'add-task') openAdd() })
+  useIntent('unwind', intent => { if (intent !== 'add-task') return false; openAdd(); return true })
 
   function openAdd() {
     setEditChore(null)

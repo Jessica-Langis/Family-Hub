@@ -39,9 +39,10 @@ export default function GroceryPanel() {
   useEffect(() => { load() }, [])
   // "Add Groceries" from At a Glance: straight to the quick-add box
   useIntent('unwind', intent => {
-    if (intent !== 'add-grocery') return
+    if (intent !== 'add-grocery') return false
     qaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     qaRef.current?.focus()
+    return true
   })
 
   // Auto-clear when all bought

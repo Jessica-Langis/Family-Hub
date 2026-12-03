@@ -80,14 +80,13 @@ body {
    of width and the fixed bits wrap to a second line — instead of the
    title being squeezed into a letter-per-line column. Add new row/title
    classes here rather than re-solving this per component. */
-.glance-today-row, .glance-upcoming-row, .bulletin-line, .uel-row,
+.gl-row, .gl-coming-row, .uel-row,
 .chore-item, .reminder-item, .fun-item, .rc-item {
   flex-wrap: wrap;
 }
 /* row > title (two classes) so this outranks each component's own
    single-class `flex: 1`, regardless of stylesheet load order */
-.glance-today-row > .glance-today-row-title, .glance-upcoming-row > .glance-upcoming-title,
-.bulletin-line > .bulletin-line-text, .uel-row > .uel-title,
+.gl-row > .gl-row-title, .gl-coming-row > .gl-coming-title, .uel-row > .uel-title,
 .chore-item > .chore-item-name, .reminder-item > .reminder-text,
 .fun-item > .fun-item-body, .rc-item > .rc-item-body {
   flex: 1 1 8em;

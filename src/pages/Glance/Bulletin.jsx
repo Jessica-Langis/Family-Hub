@@ -80,7 +80,9 @@ export default function Bulletin() {
   // "Post a Note" / "Start a Vote" from the quick actions
   useIntent('glance', intent => {
     if (intent === 'post-note') setEditing({})
-    if (intent === 'start-vote') setNewPoll(true)
+    else if (intent === 'start-vote') setNewPoll(true)
+    else return false
+    return true
   })
 
   const today = dateParts(new Date())

@@ -7,7 +7,7 @@ import useFamilyScene, { moodLine } from '../../scene/useFamilyScene'
 import useFamilyContext from '../../family/useFamilyContext'
 import { saverMessages } from '../../family/context'
 import { getSky, sunLine, setSaverOpen, preview } from '../../scene/sky'
-import { classifyEvent, evSummary, shortTime, getDayDiff, timeToMinutes } from '../../utils/calendar'
+import { shortTime } from '../../utils/calendar'
 import './Screensaver.css'
 
 // ── Screensaver for the wall screen ───────────────────────────────────
@@ -39,27 +39,13 @@ const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'
 const MAX_EVENTS = 3
 const still = () => preview('still') === '1' || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
 
-// One day's events, all-day first, then by start time. Calendar payloads
-// can be bare strings; those count as all-day.
-function dayEvents(data, diff) {
-  const day = (data?.calDays || []).find(d => getDayDiff(d.date) === diff)
-  return (day?.events || [])
-    .map(ev => typeof ev === 'string' ? { summary: ev, isAllDay: true } : ev)
-    .sort((a, b) => (a.isAllDay ? -1 : timeToMinutes(a.startTime)) - (b.isAllDay ? -1 : timeToMinutes(b.startTime)))
-}
-
 // What's left today (an event drops off once it ends, or an hour after it
-// starts when it has no end time). Once today is done, tomorrow's.
-function eventsToShow(data, now) {
-  const mins = now.getHours() * 60 + now.getMinutes()
-  const left = dayEvents(data, 0).filter(ev => {
-    if (ev.isAllDay) return true
-    const end = timeToMinutes(ev.endTime)
-    return (end >= 0 ? end : timeToMinutes(ev.startTime) + 60) > mins
-  })
-  if (left.length) return { label: 'Today', events: left }
-  const tomorrow = dayEvents(data, 1)
-  if (tomorrow.length) return { label: 'Nothing else today · Tomorrow', events: tomorrow }
+// starts when it has no end time), all-day first. Once today is done,
+// tomorrow's. From the shared reading of the calendar (family/context.js).
+function eventsToShow(ctx) {
+  const allDayFirst = list => [...list.filter(e => !e.time), ...list.filter(e => e.time)]
+  if (ctx.remaining.length) return { label: 'Today', events: allDayFirst(ctx.remaining) }
+  if (ctx.tomorrow.length) return { label: 'Nothing else today · Tomorrow', events: allDayFirst(ctx.tomorrow) }
   return { label: 'Today', events: [] }
 }
 
@@ -111,7 +97,7 @@ export default function Screensaver() {
 function SaverContent({ shift, onClose }) {
   const { clock, date } = useClock()
   const { days } = useWeather()
-  const { data, mood, moments } = useFamilyScene()
+  const { mood, moments } = useFamilyScene()
   const { ctx } = useFamilyContext()
   const sky = getSky()
   const sun = sunLine(sky)
@@ -122,12 +108,12 @@ function SaverContent({ shift, onClose }) {
   const forecast = today ? `${today.condition}${today.high != null ? `, high ${today.high}°` : ''}${today.low != null ? `, low ${today.low}°` : ''}` : ''
   // Re-read every render; the clock re-renders this once a minute, so
   // finished events drop off on time
-  const { label, events } = eventsToShow(data, new Date())
+  const { label, events } = eventsToShow(ctx)
   const shown = events.slice(0, MAX_EVENTS)
   const more = events.length - shown.length
-  const messages = saverMessages(ctx, events.map(ev => ({ title: classifyEvent(evSummary(ev)).title, date: ctx.todayStr })))
+  const messages = saverMessages(ctx, events)
   // When to leave, next to a tournament's start time in the band
-  const leaveFor = summary => ctx.tournaments.find(x => x.t.summary === summary && x.leave && x.state === 'before')?.leave.time
+  const leaveFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.leave && x.state === 'before')?.leave.time
   const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
   const [dx, dy] = offsets[shift]
 
@@ -166,19 +152,16 @@ function SaverContent({ shift, onClose }) {
             <div className="saver-events-empty">Nothing on the calendar</div>
           ) : (
             <div className="saver-events-row" data-count={shown.length + (more > 0 ? 1 : 0)}>
-              {shown.map((ev, i) => {
-                const cls = classifyEvent(evSummary(ev))
-                return (
-                  <div className="saver-event" key={i}>
-                    <span className="saver-event-time">
-                      {leaveFor(evSummary(ev)) && <span className="saver-leave">Leave {shortTime(leaveFor(evSummary(ev)))} ·</span>}
-                      {ev.isAllDay ? 'All day' : shortTime(ev.startTime)}
-                      {cls.person && <PersonTag name={cls.person} />}
-                    </span>
-                    <span className="saver-event-title">{cls.title}</span>
-                  </div>
-                )
-              })}
+              {shown.map((ev, i) => (
+                <div className="saver-event" key={i}>
+                  <span className="saver-event-time">
+                    {leaveFor(ev) && <span className="saver-leave">Leave {shortTime(leaveFor(ev))} ·</span>}
+                    {!ev.time ? 'All day' : shortTime(ev.time)}
+                    {ev.person && <PersonTag name={ev.person} />}
+                  </span>
+                  <span className="saver-event-title">{ev.title}</span>
+                </div>
+              ))}
               {more > 0 && <div className="saver-event is-more">+{more} more</div>}
             </div>
           )}
