@@ -6,6 +6,7 @@ import { str, minutes, isFavorite, isUntested, recipeText } from '../pages/Recip
 import { recipeForPlan } from '../pages/Recipes/dinnerPlan'
 import { recipeIngredients } from '../pages/Recipes/ingredientIndex'
 import { appNow } from '../scene/sky'
+import { isOpenDay } from './freeTime'
 
 // ── What's going on: the family's data, read for meaning ──────────────
 // Plain rules, no AI: these functions read the calendar, the plan, the
@@ -61,7 +62,7 @@ const RE = {
   // Store-type errands (not picking up a kid)
   errand: /^\s*(return|buy|grab|post office|pharmacy|groceries|grocery|costco|target|hardware store|pick[\s-]*up (?:the |a )?(?:prescription|package|order|groceries|dry cleaning))\b/i,
 }
-const KIND_LABEL = { tournament: 'Tournament', birthday: 'Birthday', performance: 'Performance', trip: 'Trip', appointment: 'Appointment', outing: 'Outing', celebration: 'Celebration', family: 'Family time', holiday: 'Holiday', plan: 'Sunday plan' }
+const KIND_LABEL = { tournament: 'Tournament', birthday: 'Birthday', performance: 'Performance', trip: 'Trip', appointment: 'Appointment', outing: 'Outing', celebration: 'Celebration', family: 'Family time', holiday: 'Holiday', plan: 'Outing' }
 export const kindLabel = k => KIND_LABEL[k] || ''
 
 // Calendar days → one sorted list of events, each classified. An event
@@ -282,8 +283,9 @@ export function deriveContext(data, weather = [], t = now()) {
   // The next Sunday (today if it's Sunday) and whether it's open
   const sunOffset = (7 - t.getDay()) % 7
   const sunday = addDays(todayStr, sunOffset)
-  const sundayBusy = events.some(e => e.date === sunday && !e.routine)
-  const sundayOpen = !sundayBusy && !plans[sunday]
+  // Open: a long stretch free (practices and the like count as busy; see
+  // family/freeTime.js, which the Outings tab uses too) and nothing planned
+  const sundayOpen = isOpenDay(events, sunday) && !plans[sunday]
 
   // ── The tournament to talk about right now ──
   const tourney = tournaments.find(x => x.today && x.state !== 'after')
@@ -418,9 +420,6 @@ export function deriveContext(data, weather = [], t = now()) {
   }
   const trip = events.find(e => e.kind === 'trip' && e.date > todayStr && daysBetween(todayStr, e.date) <= 5)
   if (trip) attention.push({ id: `trip-${trip.key}`, icon: 'car', text: `${cap(trip.title)} ${whenWords(trip.date, todayStr) === 'tomorrow' ? 'tomorrow' : inWords(startsAt(trip) - t)}`, sub: 'Time to start getting ready', urgency: 40, event: trip })
-  if ([4, 5, 6].includes(tc.dow) && sundayOpen && sunOffset <= 3) {
-    attention.push({ id: 'sunday-plan', icon: 'mountain', text: 'Sunday has no plan yet', sub: 'Pick an outing — or keep it lazy', urgency: 22, link: { tab: 'outings', intent: 'plan-sunday' }, soft: true })
-  }
   for (const { a, b } of clashes.slice(0, 1)) {
     attention.push({ id: `clash-${a.key}-${b.key}`, icon: 'alert', text: `${a.person} has two things ${whenWords(a.date, todayStr)}`, sub: `${a.title} ${shortTime(a.time)} · ${b.title} ${shortTime(b.time)}`, urgency: a.date === todayStr ? 72 : 52, event: a })
   }

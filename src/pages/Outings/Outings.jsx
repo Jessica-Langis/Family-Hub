@@ -1,348 +1,222 @@
 import { useState, useMemo } from 'react'
-import Panel, { PanelHeader } from '../../components/Panel/Panel'
-import FitList from '../../components/FitList/FitList'
-import EmptyState from '../../components/EmptyState/EmptyState'
 import Icon from '../../components/Icon/Icon'
-import PersonTag from '../../components/PersonTag/PersonTag'
-import Modal, { Field } from '../../components/Modal/Modal'
-import Chips from '../../components/Chips/Chips'
+import WeatherIcon from '../../components/WeatherIcon/WeatherIcon'
 import useHubTable from '../../api/useHubTable'
 import useCalendarDays from '../../hooks/useCalendarDays'
-import { countdownLabel, evSummary, normalizeDate, EVENT_PEOPLE } from '../../utils/calendar'
-import { collectTournaments, isTournament, directionsUrl } from '../../utils/wrestling'
+import { useClock } from '../../hooks/useClock'
+import { useWeather } from '../../hooks/useWeather'
+import { dateParts } from '../../utils/calendar'
 import { useIntent } from '../../utils/intents'
-import {
-  ADVENTURE_KINDS, ADVENTURE_STARTERS, SEASONS, MAX_DRIVE_MIN, seasonOf, inSeason, isBeen, suggestFor,
-} from '../../utils/adventures'
+import { now, flattenEvents } from '../../family/context'
+import { findOpportunities, opportunityFor, hoursText, clockText } from '../../family/freeTime'
+import { ADVENTURE_STARTERS, categoryOf, seasonOf } from '../../utils/adventures'
+import { curateBoard } from './discover'
+import DiscoveryBoard from './OutingsBoard'
+import { UpcomingPanel, BucketPanel } from './OutingsSide'
+import { PlanForm, AdventureDetail, AdventureForm, PickDay } from './OutingsForms'
 import './Outings.css'
 
-// ── Outings — protect Sundays, and keep a list of places to go ────────
-// Sundays (left): the next dozen, read from the family calendar. One with
-// a wrestling event is taken; every other one is open and gets a
-// suggestion from the adventure list (in season, under 90 minutes away,
-// places nobody's been yet first). "Plan it" saves the plan in the
-// SundayPlans sheet tab. Adventures (right): hikes, paddling spots,
-// picnic places… with a been-there check, best season and notes; anyone
-// can add one.
+// ── Outings — find something to do together ───────────────────────────
+// Free time (top strip): the next few windows the family calendar leaves
+// open (family/freeTime.js): right now, later today, this weekend, a free
+// evening, a holiday, the next open day, or any day picked. Picking one
+// re-ranks the board for it; nothing picked shows the best ideas for the
+// season. Open time is never shown as something left undone.
+// Discover (main): four varied cards from the family's places, with why
+// each one is a good idea now (discover.js). Coming up + Bucket list
+// (side): what's planned, and every place with a been-there check.
+// Places: the Adventures sheet tab. Plans: the SundayPlans tab (one per
+// day, any day of the week; the name is from when it was Sundays only).
 const PLAN_DAYS = 91
+const addDays = (ds, k) => { const [y, m, d] = ds.split('-').map(Number); return dateParts(new Date(y, m - 1, d + k)) }
+const localDate = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d) }
 
-const mmdd = ds => { const d = normalizeDate(ds); return d ? `${d.getMonth() + 1}/${d.getDate()}` : '' }
-const adventureMeta = a => [a.kind, a.drive && `${a.drive} min`, a.seasons ? a.seasons.split(',').join(', ') : 'Any season']
-  .filter(Boolean).join(' · ')
-
-// ── Sundays ───────────────────────────────────────────────────────────
-function SundayRow({ s, plan, suggestion, onPlan, onShuffle, onEdit, onClear }) {
-  const state = plan ? 'planned' : s.open ? 'open' : 'taken'
+function OppChip({ o, active, weather, onClick }) {
   return (
-    <div className={`sun-row is-${state}`}>
-      <div className="sun-date">
-        <span className="sun-num">{mmdd(s.date)}</span>
-        <span className="sun-countdown">{countdownLabel(s.date)}</span>
-      </div>
-      <div className="sun-body">
-        {state === 'planned' && <span className="sun-status"><Icon name="check" /> {plan}</span>}
-        {state === 'taken' && (
-          <span className="sun-status">
-            <Icon name="medal" /> {s.wrestling.map(t => (t.person ? `${t.person} · ` : '') + t.title).join(', ')}
+    <button type="button" className={`out-opp is-${o.kind}`} aria-pressed={active} onClick={onClick}>
+      <b>{o.label}</b>
+      <small>
+        {o.minutes ? `${o.when} · ${hoursText(o.minutes)}` : o.when}
+        {weather && (
+          <span className="out-opp-wx" title={weather.condition}>
+            <WeatherIcon emoji={weather.icon} />{weather.high != null && `${weather.high}°`}
           </span>
         )}
-        {state === 'open' && (
-          suggestion ? (
-            <span className="sun-status">
-              Open · try <b>{suggestion.name}</b>
-              <span className="sun-meta"> {adventureMeta(suggestion)}</span>
-            </span>
-          ) : (
-            <span className="sun-status">Open · add places to get ideas</span>
-          )
-        )}
-        {s.other.length > 0 && <span className="sun-also">Also: {s.other.join(', ')}</span>}
-      </div>
-      <div className="sun-actions">
-        {state === 'open' && suggestion && (
-          <>
-            <button className="sun-btn is-primary" onClick={() => onPlan(suggestion.name)}>Plan it</button>
-            <button className="sun-btn" onClick={onShuffle} aria-label="Suggest another place" title="Suggest another place">
-              <Icon name="dice" />
-            </button>
-          </>
-        )}
-        <button className="sun-btn" onClick={onEdit} aria-label="Plan something else" title="Plan something else">
-          <Icon name="pencil" />
-        </button>
-        {state === 'planned' && (
-          <button className="sun-btn" onClick={onClear} aria-label="Clear the plan" title="Clear the plan"><Icon name="x" /></button>
-        )}
-      </div>
-    </div>
+      </small>
+    </button>
   )
 }
 
-function SundayPlanner({ sundays, plans, adventures, loaded, failed, saveError, onSetPlan }) {
-  const [shuffle, setShuffle] = useState({})
-  const [editing, setEditing] = useState(null) // Sunday being planned by hand
-  const suggestions = useMemo(() => suggestFor(sundays, adventures, plans, shuffle), [sundays, adventures, plans, shuffle])
-  const openCount = sundays.filter(s => s.open).length
-  // "Plan Sunday" from At a Glance: the next open Sunday's plan form
+export default function Outings() {
+  useClock() // re-render each minute, so "Right now" stays true
+  const t = now()
+  const todayStr = dateParts(t)
+  const { calDays, loaded, failed } = useCalendarDays(PLAN_DAYS)
+  const adventures = useHubTable('adventures', { identity: ['name'] })
+  const planTable = useHubTable('sunday_plans', { key: 'date' })
+  const { days: weather } = useWeather()
+
+  const [oppId, setOppId] = useState(null)
+  const [picked, setPicked] = useState(null) // a day chosen under "More dates"
+  const [category, setCategory] = useState('')
+  const [shuffle, setShuffle] = useState(0)
+  const [planning, setPlanning] = useState(null) // { initial, origDate }
+  const [editing, setEditing] = useState(null)   // a place, or {} for a new one
+  const [detail, setDetail] = useState(null)     // a place's id
+  const [pickingDay, setPickingDay] = useState(false)
+
+  const events = useMemo(() => flattenEvents(calDays, t), [calDays, todayStr])
+  const planRows = useMemo(() => planTable.rows.filter(r => r.plan), [planTable.rows])
+  const planText = useMemo(() => Object.fromEntries(planRows.map(r => [r.date, r.plan])), [planRows])
+  const upcoming = planRows.filter(r => r.date >= todayStr).sort((a, b) => (a.date < b.date ? -1 : 1))
+  const forecast = useMemo(() => Object.fromEntries(weather.filter(w => w.date).map(w => [w.date, w])), [weather])
+  const minute = t.getHours() * 60 + t.getMinutes()
+  const opps = useMemo(
+    () => (loaded ? findOpportunities(events, t, { plans: planText, horizon: PLAN_DAYS }) : []),
+    [events, planText, loaded, todayStr, minute]
+  )
+  const chips = picked && !opps.some(o => o.date === picked.date) ? [...opps, picked] : opps
+  const opp = chips.find(o => o.id === oppId) || null
+
+  const freeOn = ds => {
+    if (!loaded) return ''
+    const o = opportunityFor(events, ds, t)
+    return o.minutes ? `Free ${o.when} (${hoursText(o.minutes)})` : `Busy: ${o.when}`
+  }
+
+  const season = seasonOf(opp ? localDate(opp.date) : t)
+  const planned = useMemo(
+    () => new Set(upcoming.map(p => (p.adventure || p.plan).toLowerCase())),
+    [upcoming]
+  )
+  const board = curateBoard(adventures.rows, { opp, category, planned, season, seed: todayStr, shuffle })
+  const present = new Set(adventures.rows.map(a => categoryOf(a).id))
+  const have = new Set(adventures.rows.map(a => a.name.toLowerCase()))
+  const starters = ADVENTURE_STARTERS.filter(a => !have.has(a.name.toLowerCase()))
+  const addStarters = () => adventures.addMany(starters.map(a => ({ ...a, been: '', drive: '' })))
+  const detailRow = detail != null ? adventures.rows.find(a => a.id === detail) : null
+
+  const selectOpp = id => { setOppId(id); setShuffle(0) }
+  const pickDay = ds => {
+    const o = opportunityFor(events, ds, t)
+    setPicked(o)
+    selectOpp(o.id)
+  }
+
+  // Plan a place: for the free time picked, or the next free weekend day
+  const nextOpenDay = () => (opps.find(o => ['weekend', 'open', 'holiday'].includes(o.kind)) || opps[0])?.date || addDays(todayStr, (7 - t.getDay()) % 7)
+  const planPlace = a => {
+    setDetail(null)
+    const when = opp || null
+    const time = when && when.date === todayStr && when.start != null ? when.start : null
+    setPlanning({
+      initial: {
+        date: when?.date || nextOpenDay(),
+        plan: a?.name || '',
+        adventure: a?.name || '',
+        time: time != null ? clockText(time).replace(/^(\d+) /, '$1:00 ') : '',
+      },
+      origDate: null,
+    })
+  }
+  const savePlan = (origDate, { date, plan, time }) => {
+    const match = adventures.rows.find(a => a.name.toLowerCase() === plan.toLowerCase())
+    if (origDate && origDate !== date) planTable.upsert({ date: origDate, plan: '', time: '', adventure: '' })
+    planTable.upsert({ date, plan, time, adventure: match ? match.name : '' })
+  }
+
+  // "Plan Sunday" (At a Glance, the week strip): plan the next open day
   useIntent('outings', intent => {
-    if (intent !== 'plan-sunday') return false
-    const s = sundays.find(x => x.open && !plans[x.date]) || sundays[0]
-    if (s) setEditing(s)
+    if (intent !== 'plan-sunday' && intent !== 'plan') return false
+    planPlace(null)
     return true
   })
 
   return (
-    <Panel className="sun-panel">
-      <PanelHeader
-        title="Sundays"
-        badge={saveError
-          ? <span className="hub-save-error"><Icon name="alert" size="1em" /> Not saved</span>
-          : sundays.length ? `${openCount} of ${sundays.length} open` : null}
-      />
-      {!loaded ? (
-        <div className="reminder-empty">{failed ? "Couldn't load the calendar" : 'Loading calendar…'}</div>
-      ) : (
-        <FitList className="sun-list" title="Sundays">
-          {sundays.map(s => (
-            <SundayRow
-              key={s.date}
-              s={s}
-              plan={plans[s.date]}
-              suggestion={suggestions[s.date]}
-              onPlan={name => onSetPlan(s.date, name)}
-              onShuffle={() => setShuffle(m => ({ ...m, [s.date]: (m[s.date] || 0) + 1 }))}
-              onEdit={() => setEditing(s)}
-              onClear={() => onSetPlan(s.date, '')}
-            />
+    <div className="out-page">
+      <div className="out-strip">
+        <div className="out-opps" role="group" aria-label="Free time">
+          <button type="button" className="out-opp is-any" aria-pressed={!opp} onClick={() => selectOpp(null)}>
+            <b>Anytime</b><small>Browse everything</small>
+          </button>
+          {!loaded && <span className="out-strip-note">{failed ? 'Couldn’t load the calendar' : 'Finding free time…'}</span>}
+          {chips.map(o => (
+            <OppChip key={o.id} o={o} active={opp?.id === o.id} weather={forecast[o.date]}
+              onClick={() => selectOpp(opp?.id === o.id ? null : o.id)} />
           ))}
-        </FitList>
-      )}
-      {editing && (
+          {loaded && (
+            <button type="button" className="out-opp is-more" onClick={() => setPickingDay(true)}>
+              <b><Icon name="calendar" size="1em" /> More dates</b><small>Pick any day</small>
+            </button>
+          )}
+        </div>
+        <button type="button" className="out-add" onClick={() => setEditing({})}>
+          <Icon name="plus" size="1em" /> Add an idea
+        </button>
+      </div>
+
+      <div className="out-main">
+        <DiscoveryBoard
+          board={board}
+          opp={opp}
+          category={category}
+          onCategory={c => { setCategory(c); setShuffle(0) }}
+          present={present}
+          onShuffle={() => setShuffle(s => s + 1)}
+          onOpen={a => setDetail(a.id)}
+          onPlan={planPlace}
+          loading={adventures.status === 'loading'}
+          isEmpty={adventures.rows.length === 0}
+          starterCount={starters.length}
+          onAddStarters={addStarters}
+          onAdd={() => setEditing({})}
+          saveError={adventures.saveError || planTable.saveError}
+        />
+        <div className="out-side">
+          <UpcomingPanel
+            plans={upcoming}
+            loaded={planTable.status !== 'loading'}
+            onEdit={p => setPlanning({ initial: p, origDate: p.date })}
+          />
+          <BucketPanel table={adventures} season={seasonOf(t)} onOpen={a => setDetail(a.id)} />
+        </div>
+      </div>
+
+      {planning && (
         <PlanForm
-          sunday={editing}
-          current={plans[editing.date] || ''}
-          adventures={adventures}
-          onSave={plan => onSetPlan(editing.date, plan)}
-          onClose={() => setEditing(null)}
+          initial={planning.initial}
+          origDate={planning.origDate}
+          adventures={adventures.rows}
+          todayStr={todayStr}
+          freeOn={freeOn}
+          planFor={ds => planText[ds] || ''}
+          onSave={fields => savePlan(planning.origDate, fields)}
+          onClear={() => planTable.upsert({ date: planning.origDate, plan: '', time: '', adventure: '' })}
+          onClose={() => setPlanning(null)}
         />
       )}
-    </Panel>
-  )
-}
-
-function PlanForm({ sunday, current, adventures, onSave, onClose }) {
-  const [val, setVal] = useState(current)
-  const season = seasonOf(new Date(sunday.date + 'T00:00:00'))
-  const ideas = adventures.filter(a => inSeason(a, season)).map(a => a.name)
-  const save = () => { onSave(val.trim()); onClose() }
-  return (
-    <Modal
-      title={`Sunday ${mmdd(sunday.date)}`}
-      onClose={onClose}
-      actions={<>
-        <button className="overlay-btn cancel" onClick={onClose}>Cancel</button>
-        <button className="overlay-btn submit" onClick={save}>Save</button>
-      </>}
-    >
-      <Field label="Plan">
-        <input className="overlay-input" value={val} autoFocus placeholder="e.g. Sledding, then cocoa"
-          onChange={e => setVal(e.target.value)} onKeyDown={e => e.key === 'Enter' && save()} />
-      </Field>
-      {ideas.length > 0 && (
-        <Field label={`In season (${season.toLowerCase()})`} group>
-          <Chips label="Places in season" options={ideas} value={ideas.includes(val) ? val : ''} onChange={v => setVal(v)} />
-        </Field>
-      )}
-    </Modal>
-  )
-}
-
-// ── Adventures ────────────────────────────────────────────────────────
-const FILTERS = { 'Want to go': a => !isBeen(a), 'Been there': isBeen, All: () => true }
-
-function AdventuresPanel({ table }) {
-  const [filter, setFilter] = useState('Want to go')
-  const [editing, setEditing] = useState(null) // an adventure, or {} for a new one
-  const season = seasonOf(new Date())
-  const list = table.rows
-    .filter(FILTERS[filter])
-    .sort((a, b) => isBeen(a) - isBeen(b)
-      || inSeason(b, season) - inSeason(a, season)
-      || a.name.localeCompare(b.name))
-  const have = new Set(table.rows.map(a => a.name.toLowerCase()))
-  const starters = ADVENTURE_STARTERS.filter(a => !have.has(a.name.toLowerCase()))
-  const addStarters = () => table.addMany(starters.map(a => ({ ...a, been: '', drive: '' })))
-
-  return (
-    <Panel className="adv-panel">
-      <PanelHeader
-        title="Adventures"
-        badge={table.saveError ? <span className="hub-save-error"><Icon name="alert" size="1em" /> Not saved</span> : null}
-        actions={<>
-          <Chips label="Show" options={Object.keys(FILTERS)} value={filter} onChange={v => setFilter(v || filter)} />
-          <button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Add</button>
-        </>}
-      />
-      {table.status === 'loading' ? (
-        <div className="reminder-empty">Loading…</div>
-      ) : table.rows.length === 0 ? (
-        <div className="adv-empty">
-          <EmptyState icon="mountain">No places yet. Add the hikes, paddle spots and picnic places you want to try.</EmptyState>
-          <button className="wr-pack-starter" onClick={addStarters}>
-            <Icon name="plus" size="1em" /> Add {starters.length} Chelan County ideas
-          </button>
-        </div>
-      ) : list.length === 0 ? (
-        <EmptyState icon="mountain">{filter === 'Been there' ? 'Nowhere checked off yet' : 'You’ve been everywhere on the list!'}</EmptyState>
-      ) : (
-        <FitList className="adv-list" title="Adventures">
-          {list.map(a => {
-            const been = isBeen(a)
-            return (
-              <div key={a.id} className={`adv-row${inSeason(a, season) ? '' : ' is-off-season'}`}>
-                <button
-                  className={`chore-check-btn${been ? ' done' : ''}`}
-                  aria-pressed={been}
-                  aria-label={`Been to ${a.name}`}
-                  title="Been there"
-                  onClick={() => table.update(a, { been: been ? '' : 'Yes' })}
-                ><Icon name="check" /></button>
-                <button type="button" className="adv-body" onClick={() => setEditing(a)}>
-                  <span className="adv-name">{a.name}</span>
-                  <span className="adv-meta">{adventureMeta(a)}</span>
-                  {a.notes && <span className="adv-notes">{a.notes}</span>}
-                </button>
-                {a.addedBy && <PersonTag name={a.addedBy} />}
-              </div>
-            )
-          })}
-        </FitList>
+      {detailRow && (
+        <AdventureDetail
+          a={detailRow}
+          onPlan={() => planPlace(detailRow)}
+          onEdit={() => { setEditing(detailRow); setDetail(null) }}
+          onBeen={() => adventures.update(detailRow, { been: /^(yes|true|y|1)$/i.test(detailRow.been || '') ? '' : 'Yes' })}
+          onClose={() => setDetail(null)}
+        />
       )}
       {editing && (
         <AdventureForm
           adventure={editing}
           starters={starters}
           onAddStarters={() => { addStarters(); setEditing(null) }}
-          onSave={fields => (editing.id ? table.update(editing, fields) : table.add({ been: '', ...fields }))}
-          onDelete={() => table.remove(editing)}
+          onSave={fields => (editing.id ? adventures.update(editing, fields) : adventures.add({ been: '', ...fields }))}
+          onDelete={() => adventures.remove(editing)}
           onClose={() => setEditing(null)}
         />
       )}
-    </Panel>
-  )
-}
-
-function AdventureForm({ adventure, starters, onAddStarters, onSave, onDelete, onClose }) {
-  const isNew = !adventure.id
-  const [f, setF] = useState({
-    name: adventure.name || '',
-    kind: adventure.kind || '',
-    drive: adventure.drive || '',
-    seasons: adventure.seasons || '',
-    place: adventure.place || '',
-    notes: adventure.notes || '',
-    addedBy: adventure.addedBy || '',
-  })
-  const set = k => e => setF(s => ({ ...s, [k]: e.target.value }))
-  const pick = k => v => setF(s => ({ ...s, [k]: v }))
-  const where = f.place || f.name
-
-  function save() {
-    if (!f.name.trim()) return
-    onSave({ ...f, name: f.name.trim(), drive: String(f.drive).replace(/\D/g, '') })
-    onClose()
-  }
-
-  return (
-    <Modal
-      title={isNew ? 'Add a place' : f.name || 'Place'}
-      onClose={onClose}
-      actions={<>
-        {!isNew && (
-          <button className="overlay-btn danger" onClick={() => { onDelete(); onClose() }}>
-            <Icon name="trash" size="1em" /> Delete
-          </button>
-        )}
-        <button className="overlay-btn cancel" onClick={onClose}>Cancel</button>
-        <button className="overlay-btn submit" onClick={save} disabled={!f.name.trim()}>Save</button>
-      </>}
-    >
-      <Field label="Name">
-        <input className="overlay-input" value={f.name} autoFocus={isNew} onChange={set('name')} placeholder="e.g. Saddle Rock" />
-      </Field>
-      <Field label="Type" group>
-        <Chips label="Type" options={ADVENTURE_KINDS} value={f.kind} onChange={pick('kind')} />
-      </Field>
-      <Field label="Best season" hint="None picked means any time of year" group>
-        <Chips label="Best season" multi options={SEASONS} value={f.seasons} onChange={pick('seasons')} />
-      </Field>
-      <div className="hub-field-row">
-        <Field label="Drive (minutes)" hint={`Sunday ideas stay under ${MAX_DRIVE_MIN}`}>
-          <input type="number" inputMode="numeric" min="0" className="overlay-input" value={f.drive} onChange={set('drive')} />
-        </Field>
-        <Field label="Map search">
-          <input className="overlay-input" value={f.place} onChange={set('place')} placeholder="Trailhead or address" />
-        </Field>
-      </div>
-      <Field label="Notes">
-        <textarea className="overlay-input hub-textarea" rows={2} value={f.notes} onChange={set('notes')}
-          placeholder="Parking pass, bring bug spray, best picnic table…" />
-      </Field>
-      <Field label="Added by" group>
-        <Chips label="Added by" people options={EVENT_PEOPLE} value={f.addedBy} onChange={pick('addedBy')} />
-      </Field>
-      {where && !isNew && (
-        <a className="wr-directions" href={directionsUrl(where)} target="_blank" rel="noreferrer">
-          <Icon name="pin" size="1em" /> Directions <Icon name="external" size="0.85em" />
-        </a>
+      {pickingDay && (
+        <PickDay todayStr={todayStr} lastDay={addDays(todayStr, PLAN_DAYS - 1)} freeOn={freeOn} onPick={pickDay} onClose={() => setPickingDay(false)} />
       )}
-      {isNew && starters.length > 0 && (
-        <button type="button" className="hub-chip" onClick={onAddStarters}>
-          Or add {starters.length} Chelan County ideas
-        </button>
-      )}
-    </Modal>
-  )
-}
-
-// ── Page ──────────────────────────────────────────────────────────────
-export default function Outings() {
-  const { calDays, loaded, failed } = useCalendarDays(PLAN_DAYS)
-  const adventures = useHubTable('adventures', { identity: ['name'] })
-  const planTable  = useHubTable('sunday_plans', { key: 'date' })
-
-  const sundays = useMemo(() => {
-    const tournaments = collectTournaments(calDays)
-    return calDays
-      .filter(d => normalizeDate(d.date)?.getDay() === 0)
-      .map(d => {
-        const wrestling = tournaments.filter(t => t.date <= d.date && t.endDate >= d.date)
-        const other = (d.events || []).map(evSummary).filter(s => !isTournament(s))
-        return { date: d.date, open: wrestling.length === 0, wrestling, other }
-      })
-  }, [calDays])
-
-  const plans = useMemo(
-    () => Object.fromEntries(planTable.rows.filter(r => r.plan).map(r => [r.date, r.plan])),
-    [planTable.rows]
-  )
-
-  return (
-    <div className="out-content">
-      <div className="out-col">
-        <SundayPlanner
-          sundays={sundays}
-          plans={plans}
-          adventures={adventures.rows}
-          loaded={loaded}
-          failed={failed}
-          saveError={planTable.saveError}
-          onSetPlan={(date, plan) => planTable.upsert({ date, plan })}
-        />
-      </div>
-      <div className="out-col">
-        <AdventuresPanel table={adventures} />
-      </div>
     </div>
   )
 }

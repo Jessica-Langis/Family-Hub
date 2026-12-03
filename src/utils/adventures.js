@@ -1,12 +1,65 @@
-// ── Adventures + Sunday planner helpers ─────────────────────────────
+// ── Adventures: what a place is, when it's good, how long it takes ─────
+// Pure rules shared by the Outings tab (and anything else that suggests
+// an outing). No React here. Category icons are Microsoft's Fluent Emoji
+// 3D set (MIT licensed, github.com/microsoft/fluentui-emoji), like the
+// recipe categories.
 import { splitList } from './wrestling'
+import outsideIcon from '../assets/outing-icons/outside.png'
+import waterIcon from '../assets/outing-icons/water.png'
+import driveIcon from '../assets/outing-icons/drive.png'
+import exploreIcon from '../assets/outing-icons/explore.png'
+import playIcon from '../assets/outing-icons/play.png'
+import scenicIcon from '../assets/outing-icons/scenic.png'
+import differentIcon from '../assets/outing-icons/different.png'
+import spontaneousIcon from '../assets/outing-icons/spontaneous.png'
+import winterIcon from '../assets/outing-icons/winter.png'
 
-export const ADVENTURE_KINDS = ['Hike', 'Paddle', 'Picnic', 'Snow', 'Indoors', 'Town']
 export const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter']
 
-// Sunday suggestions stay within this drive (minutes). Places with no
-// drive time entered still count, so a new place isn't left out.
-export const MAX_DRIVE_MIN = 90
+// How good each season is for a kind of outing, from the Outings 2.0 spec
+// (Very high 4 · High 3 · Medium 2 · Conditional 1.5 · Low 1). Seasonality
+// ranks; it doesn't exclude. "Conditional" means the weather decides.
+const VH = 4, H = 3, M = 2, C = 1.5, L = 1
+
+// Categories. `kinds` are the older Type values (and other words people
+// type) that file under each one, so existing places need no editing.
+// `minutes` is a typical time there, not counting the drive: an estimate
+// until a place has its own.
+export const CATEGORIES = [
+  { id: 'outside',     label: 'Get Outside',           short: 'Outside',     icon: outsideIcon,     tint: 'var(--accent6)', minutes: 150,
+    kinds: ['hike', 'hiking', 'picnic', 'park', 'swim', 'bike', 'walk', 'trail'], season: { Spring: H, Summer: VH, Fall: H, Winter: C } },
+  { id: 'water',       label: 'Get on the Water',      short: 'Water',       icon: waterIcon,       tint: 'var(--accent3)', minutes: 180,
+    kinds: ['paddle', 'kayak', 'boat', 'canoe', 'beach', 'lake'], season: { Spring: M, Summer: VH, Fall: M, Winter: L } },
+  { id: 'food',        label: 'Worth the Drive',       short: 'Food',        icon: driveIcon,       tint: 'var(--accent)',  minutes: 75,
+    kinds: ['cafe', 'café', 'coffee', 'restaurant', 'bakery', 'food', 'eat'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
+  { id: 'explore',     label: 'Explore Somewhere',     short: 'Explore',     icon: exploreIcon,     tint: 'var(--accent4)', minutes: 150,
+    kinds: ['town', 'shop', 'shopping', 'market', 'museum', 'indoors'], season: { Spring: H, Summer: H, Fall: H, Winter: C } },
+  { id: 'play',        label: 'Play Together',         short: 'Play',        icon: playIcon,        tint: 'var(--person-mom)', minutes: 120,
+    kinds: ['bowling', 'escape room', 'mini golf', 'arcade', 'skating', 'games'], season: { Spring: M, Summer: L, Fall: M, Winter: H } },
+  { id: 'scenic',      label: 'Take the Scenic Route', short: 'Scenic',      icon: scenicIcon,      tint: 'var(--person-dad)', minutes: 120,
+    kinds: ['drive', 'scenic', 'viewpoint', 'lookout'], season: { Spring: H, Summer: H, Fall: VH, Winter: C } },
+  { id: 'different',   label: 'Something Different',   short: 'Different',   icon: differentIcon,   tint: 'var(--accent5)', minutes: 120,
+    kinds: ['different', 'unusual', 'tour'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
+  { id: 'spontaneous', label: 'Spontaneous',           short: 'Spontaneous', icon: spontaneousIcon, tint: '#f2d36b',        minutes: 60,
+    kinds: ['spontaneous', 'quick'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
+  { id: 'winter',      label: 'Winter Adventures',     short: 'Winter',      icon: winterIcon,      tint: '#b9dcf5',        minutes: 240,
+    kinds: ['snow', 'ski', 'sled', 'sledding', 'snowshoe', 'tubing'], season: { Spring: C, Summer: L, Fall: C, Winter: VH } },
+]
+const BY_ID = Object.fromEntries(CATEGORIES.map(c => [c.id, c]))
+const FALLBACK = BY_ID.different
+
+// The category a place files under: its own Category if it has one
+// (by label, short name or id), else its older Type, else "Something
+// Different". Never changes what's in the sheet.
+export function categoryOf(a) {
+  const pick = v => {
+    const lc = String(v || '').trim().toLowerCase()
+    if (!lc) return null
+    return CATEGORIES.find(c => c.id === lc || c.label.toLowerCase() === lc || c.short.toLowerCase() === lc || c.kinds.includes(lc)) || null
+  }
+  return pick(a.category) || pick(a.kind) || FALLBACK
+}
+export const categoryById = id => BY_ID[id] || null
 
 export function seasonOf(date) {
   const m = date.getMonth()
@@ -16,50 +69,73 @@ export function seasonOf(date) {
   return 'Fall'
 }
 
-// No season picked means "any time"
+// The family's own "best season" picks; none picked means any time
+export const bestSeasons = a => splitList(a.seasons, ',')
 export const inSeason = (a, season) => {
-  const s = splitList(a.seasons, ',')
+  const s = bestSeasons(a)
   return s.length === 0 || s.includes(season)
 }
 export const isBeen = a => /^(yes|true|y|1)$/i.test(String(a.been || ''))
 
-// "Add starter ideas" — well-known spots around Chelan County. Drive
-// times are left blank: they depend on where home is, so the family
-// fills them in.
-export const ADVENTURE_STARTERS = [
-  { name: 'Saddle Rock',                 kind: 'Hike',    seasons: 'Spring,Fall',        place: 'Saddle Rock Trailhead, Wenatchee, WA' },
-  { name: 'Apple Capital Loop Trail',    kind: 'Hike',    seasons: 'Spring,Summer,Fall', place: 'Walla Walla Point Park, Wenatchee, WA' },
-  { name: 'Mission Ridge',               kind: 'Snow',    seasons: 'Winter',             place: 'Mission Ridge Ski Area, Wenatchee, WA' },
-  { name: 'Lake Chelan State Park',      kind: 'Paddle',  seasons: 'Summer',             place: 'Lake Chelan State Park, Chelan, WA' },
-  { name: 'Pybus Public Market',         kind: 'Indoors', seasons: '',                   place: 'Pybus Public Market, Wenatchee, WA' },
-  { name: 'Leavenworth',                 kind: 'Town',    seasons: 'Winter,Fall',        place: 'Front Street Park, Leavenworth, WA' },
-  { name: 'Riverwalk Park',              kind: 'Picnic',  seasons: 'Spring,Summer,Fall', place: 'Riverwalk Park, Chelan, WA' },
-  { name: 'Echo Valley',                 kind: 'Snow',    seasons: 'Winter',             place: 'Echo Valley Ski Area, Chelan, WA' },
-  { name: 'Icicle Gorge Loop',           kind: 'Hike',    seasons: 'Summer,Fall',        place: 'Icicle Gorge Trailhead, Leavenworth, WA' },
-  { name: 'Lake Wenatchee State Park',   kind: 'Paddle',  seasons: 'Summer,Winter',      place: 'Lake Wenatchee State Park, WA' },
-  { name: 'Ohme Gardens',                kind: 'Picnic',  seasons: 'Spring,Summer',      place: 'Ohme Gardens, Wenatchee, WA' },
-  { name: 'Wenatchee Valley Museum',     kind: 'Indoors', seasons: '',                   place: 'Wenatchee Valley Museum & Cultural Center, Wenatchee, WA' },
-  { name: 'Horan Natural Area',          kind: 'Hike',    seasons: 'Spring,Fall,Winter', place: 'Horan Natural Area, Wenatchee, WA' },
-]
-
-// One suggestion per open Sunday: places in season for that day and
-// within the drive limit, places nobody's been yet first. Sundays take
-// turns through the list so they don't all suggest the same place, a
-// place already planned for another Sunday is skipped, and `shuffle`
-// ({ date: n }) moves one Sunday further along the list.
-export function suggestFor(sundays, adventures, plans, shuffle = {}) {
-  const planned = new Set(Object.values(plans).map(p => p.toLowerCase()))
-  const out = {}
-  let turn = 0
-  for (const s of sundays) {
-    if (!s.open || plans[s.date]) continue
-    const season = seasonOf(new Date(s.date + 'T00:00:00'))
-    const pool = adventures
-      .filter(a => inSeason(a, season) && !planned.has(a.name.toLowerCase()))
-      .filter(a => !(parseInt(a.drive, 10) > MAX_DRIVE_MIN))
-      .sort((a, b) => isBeen(a) - isBeen(b) || a.name.localeCompare(b.name))
-    out[s.date] = pool.length ? pool[(turn + (shuffle[s.date] || 0)) % pool.length] : null
-    turn++
-  }
-  return out
+// 0–1: how good this season is for the place. The category's seasonal
+// rating, lowered (not zeroed) when the family said it's best another time.
+export function seasonFit(a, season) {
+  const base = categoryOf(a).season[season] / VH
+  return inSeason(a, season) ? base : base * 0.4
 }
+
+// Drive in minutes, or null when nobody has entered it (unknown, not zero)
+export function driveOf(a) {
+  const n = parseInt(a.drive, 10)
+  return Number.isFinite(n) && n >= 0 ? n : null
+}
+
+// ── Commitment: the whole outing, drive there and back included ──
+export const COMMITMENT = [
+  { id: 'escape',  label: 'Little escape',      max: 120 },
+  { id: 'half',    label: 'Half-day adventure', max: 240 },
+  { id: 'day',     label: 'Day trip',           max: 480 },
+  { id: 'weekend', label: 'Weekend getaway',    max: Infinity },
+]
+// → { minutes (on site), total (with known drive), level, estimated,
+//     driveKnown }. `estimated` while the time there is the category's
+// typical time rather than the place's own.
+export function commitmentOf(a) {
+  const own = parseInt(a.minutes, 10)
+  const minutes = Number.isFinite(own) && own > 0 ? own : categoryOf(a).minutes
+  const drive = driveOf(a)
+  const total = minutes + (drive ?? 0) * 2
+  return {
+    minutes, total, driveKnown: drive != null, estimated: !(own > 0),
+    level: COMMITMENT.find(l => total <= l.max),
+  }
+}
+
+// Does it fit in a free window of `windowMin` minutes?
+// 'yes' · 'no' · 'unknown' (no drive time, and it isn't obviously too long)
+export function fitsWindow(a, windowMin) {
+  const c = commitmentOf(a)
+  if (c.total > windowMin) return 'no'
+  return c.driveKnown ? 'yes' : 'unknown'
+}
+
+// "Add starter ideas": well-known spots around Chelan County. Drive times
+// are left blank: they depend on where home is, so the family fills them in.
+export const ADVENTURE_STARTERS = [
+  { name: 'Saddle Rock',               category: 'Get Outside',           seasons: 'Spring,Fall',        place: 'Saddle Rock Trailhead, Wenatchee, WA',                       about: 'A short, steep climb to the rocks with big views over Wenatchee.' },
+  { name: 'Apple Capital Loop Trail',  category: 'Get Outside',           seasons: 'Spring,Summer,Fall', place: 'Walla Walla Point Park, Wenatchee, WA',                      about: 'A flat paved loop along both banks of the Columbia. Bikes welcome.' },
+  { name: 'Mission Ridge',             category: 'Winter Adventures',     seasons: 'Winter',             place: 'Mission Ridge Ski Area, Wenatchee, WA',                      about: 'The valley’s ski hill, up in the hills above Wenatchee.' },
+  { name: 'Lake Chelan State Park',    category: 'Get on the Water',      seasons: 'Summer',             place: 'Lake Chelan State Park, Chelan, WA',                         about: 'A swim beach and calm water for paddling on the lake’s south shore.' },
+  { name: 'Pybus Public Market',       category: 'Explore Somewhere',     seasons: '',                   place: 'Pybus Public Market, Wenatchee, WA',                         about: 'An indoor market on the riverfront: food stalls, coffee and shops.' },
+  { name: 'Leavenworth',               category: 'Explore Somewhere',     seasons: 'Winter,Fall',        place: 'Front Street Park, Leavenworth, WA',                         about: 'The Bavarian-style village: shops, treats, and lights in winter.' },
+  { name: 'Riverwalk Park',            category: 'Get Outside',           seasons: 'Spring,Summer,Fall', place: 'Riverwalk Park, Chelan, WA',                                 about: 'A lakeside park in downtown Chelan with lawns and a walking path.' },
+  { name: 'Echo Valley',               category: 'Winter Adventures',     seasons: 'Winter',             place: 'Echo Valley Ski Area, Chelan, WA',                           about: 'A small family ski hill just outside Chelan.' },
+  { name: 'Icicle Gorge Loop',         category: 'Get Outside',           seasons: 'Summer,Fall',        place: 'Icicle Gorge Trailhead, Leavenworth, WA',                    about: 'An easy forest loop crossing the creek, up Icicle Road from Leavenworth.' },
+  { name: 'Lake Wenatchee State Park', category: 'Get on the Water',      seasons: 'Summer,Winter',      place: 'Lake Wenatchee State Park, WA',                              about: 'A lake beach in summer; snowshoe and ski trails in winter.' },
+  { name: 'Ohme Gardens',              category: 'Get Outside',           seasons: 'Spring,Summer',      place: 'Ohme Gardens, Wenatchee, WA',                                about: 'Hillside alpine gardens with pools and views over the valley.' },
+  { name: 'Wenatchee Valley Museum',   category: 'Explore Somewhere',     seasons: '',                   place: 'Wenatchee Valley Museum & Cultural Center, Wenatchee, WA',   about: 'Local history and hands-on exhibits downtown.' },
+  { name: 'Horan Natural Area',        category: 'Get Outside',           seasons: 'Spring,Fall,Winter', place: 'Horan Natural Area, Wenatchee, WA',                          about: 'Flat wetland trails by the river. Good for birds and an easy walk.' },
+  { name: 'Anjou Bakery',              category: 'Worth the Drive',       seasons: '',                   place: 'Anjou Bakery, Cashmere, WA',                                 about: 'An orchard-side bakery near Cashmere known for its pastries and bread.' },
+  { name: 'Chelan Butte Lookout',      category: 'Take the Scenic Route', seasons: 'Spring,Summer,Fall', place: 'Chelan Butte Lookout, Chelan, WA',                           about: 'Drive up for a view over Lake Chelan and the valley.' },
+  { name: 'Rocky Reach Dam',           category: 'Something Different',   seasons: 'Spring,Summer,Fall', place: 'Rocky Reach Dam Discovery Center, Wenatchee, WA',            about: 'A visitor center with fish-ladder viewing and gardens on the Columbia.' },
+]

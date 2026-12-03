@@ -1,6 +1,6 @@
 # Outings 2.0 — Phase 0: architecture review and plan
 
-Status: Phase 0 done (review only, no behavior changed). Phase 1 not started.
+Status: Phase 0 done. Phase 1 built (frontend). It's waiting on the Apps Script paste for its 4 new columns. Everything works without them; the new fields just don't save until then.
 Spec: "Home Base — Outings 2.0" (sections 1–17).
 
 ---
@@ -163,13 +163,14 @@ Nothing in the schema says "Sunday" except the sheet name; any date already work
 
 ---
 
-## 4. Opportunity detection rules (proposed, for Phase 1)
+## 4. Opportunity detection rules (built in Phase 1)
 
 These go in `family/freeTime.js`, shared with At a Glance. All thresholds sit in one config object.
 
-**Busy time**
-- A **busy block** is any non-routine timed event plus a 30 min buffer on each side, or any non-routine all-day event, which blocks the whole day.
-- Tournaments and trips block their whole span. Routine events (practice, garbage) block their time only, with no buffer.
+**Busy time** (decided: practices and other routine events count too)
+- A **busy block** is every timed event, routine or not, plus a 30 min buffer on each side for getting there and back.
+- An all-day tournament, trip, outing, family day or celebration blocks the whole day. Other all-day events (birthdays, garbage day, "spirit day") don't.
+- A day with an outing already planned isn't offered.
 
 **Recreational hours**
 - Weekends and holidays: 9:00 AM to 8:00 PM.
@@ -178,7 +179,7 @@ These go in `family/freeTime.js`, shared with At a Glance. All thresholds sit in
 
 **Windows**
 - A **window** is a free stretch of 90 minutes or more inside recreational hours. Anything shorter isn't an opportunity.
-- Daylight: windows note how much daylight is left (from `sky.js`). They aren't cut at sunset, because cafés and bowling still fit.
+- Daylight (Phase 3): windows will note how much daylight is left (from `sky.js`). They aren't cut at sunset, because cafés and bowling still fit.
 
 **Which windows show**
 Pick the first of each kind, dedupe by day, and show at most 4:
@@ -194,7 +195,8 @@ A "More dates" chip opens a date picker for any day in the 91-day calendar windo
 **What each opportunity shows**
 - Label, date and time window, hours free.
 - Forecast high and condition when within 7 days; otherwise "forecast closer to the day".
-- No urgency styling, no counts of "unplanned" days. Needs Attention's "Sunday has no plan yet" stays soft (urgency 22), as it is today. See Q3.
+- No urgency styling, no counts of "unplanned" days. Needs Attention's "Sunday has no plan yet" is removed (decided, Q3).
+- At a Glance's "Sunday is open" now uses the same rules: open = 6 hours or more free in one stretch, nothing planned.
 
 ---
 
@@ -209,19 +211,27 @@ Legend: ✅ done · 🔶 current · ⬜ to do · ⏸ deferred
 - ✅ Downstream consumers listed
 - ✅ Migration approach
 - ✅ Phased checklist (this list)
-- 🔶 Answers to the open questions (section 6)
+- ✅ Answers to the open questions (section 6)
 
 ### Phase 1 — Discovery foundation (frontend; one small GAS handoff for 4 columns)
-- ⬜ `family/freeTime.js`: windows + opportunity picker; `context.js` `sundayOpen` and Outings both use it
-- ⬜ `outings/rules.js`: categories, `categoryOf`, commitment level, season fit (pure functions, no UI)
-- ⬜ New layout: heading (Surprise Us placeholder hidden until Phase 2, Add an Idea), opportunity strip, Discovery Board (~68%), bucket column (~32%) with Upcoming + Who's Choosing rows
-- ⬜ Adventure card (theme, name, description, icon, drive, commitment, season, why-now) + detail modal (notes, directions, map, edit)
-- ⬜ Category filter chips
-- ⬜ Plan for any date (+ optional time); writes `adventure` link; `plan-sunday` intent still works
-- ⬜ Coming Up label "Outing"; scene/Glance/Week strip unchanged
-- ⬜ Kiosk 1366×768 no scroll; phone 390 px usable
-- ⬜ Mock data extended; screenshots verified
-- ⬜ Remove old SundayPlanner/AdventuresPanel/`suggestFor` once replaced
+- ✅ `family/freeTime.js`: windows + opportunity picker; `context.js` `sundayOpen` and Outings both use it
+- ✅ `utils/adventures.js`: 9 categories (Fluent 3D icons), `categoryOf` (old Type → category), season fit table, commitment level, `fitsWindow` (yes / no / unknown); 3 more starter places
+- ✅ `pages/Outings/discover.js`: board curation. Ranks by season fit, places nobody's been first, and fit with the free time. Steady through the day; categories take turns; Shuffle pages through. Themes, plus a "why" line per place.
+- ✅ New layout:
+  - free-time strip: Anytime, up to 4 windows and More dates, with weather on each, plus Add an idea;
+  - Discovery Board (~68%) with category chips;
+  - side column with Coming up and Bucket list.
+- ✅ Adventure card, plus a detail pop-up: drive (or "not set"), time there marked typical, commitment, best season, notes, been there, directions, edit
+- ✅ Plan any date, with an optional time:
+  - shows that day's free time, and warns before replacing a plan;
+  - writes the `adventure` link;
+  - the `plan-sunday` intent opens it for the next open day.
+- ✅ Coming Up label "Outing"; "Sunday has no plan yet" removed; scene, week strip and quick action unchanged
+- ✅ Kiosk 1366×768 with no scroll; portrait 800×1280; phone 390 px. Screenshots checked, no console errors.
+- ✅ Mock data: all starters, 4 legacy rows (Type only), a future plan with a time
+- ✅ Old SundayPlanner / AdventuresPanel / `suggestFor` / `ADVENTURE_KINDS` / `MAX_DRIVE_MIN` removed
+- 🔶 Apps Script paste: Adventures `Category`, `Description`; SundayPlans `Time`, `Adventure`
+- ⏸ Who's Choosing moved to Phase 2 (it's about participation, and needs the interest data to be useful)
 
 ### Phase 2 — Family participation
 - ⬜ GAS `toggle_member` action (also offered to poll votes)
@@ -253,7 +263,15 @@ Legend: ✅ done · 🔶 current · ⬜ to do · ⏸ deferred
 
 ---
 
-## 6. Open questions (need an answer before or during Phase 1)
+## 6. Decisions (answered 2026-12-03)
+
+- **Q1:** plans stay in the sheet only.
+- **Q2:** the hours as proposed. Calendar events like practices count as busy.
+- **Q3:** the "Sunday has no plan yet" reminder is dropped.
+- **Q4:** no billing. External discovery uses free sources only.
+- **Q5:** drive times are measured from the weather lat/lon as home.
+
+The original questions:
 
 - **Q1. Calendar events for plans.** Keep plans in the sheet only (current, recommended), or also create a Google Calendar event when something is planned?
 - **Q2. Recreational hours.** Are weekday evenings from 4:00 PM, weekends 9:00 AM–8:00 PM, and a 90-minute minimum right for your family?
