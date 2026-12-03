@@ -15,7 +15,7 @@ import './Screensaver.css'
 // scene. It's laid out to read from across the room (about 15 ft from a
 // 15" screen): a big clock top right, today's events in a band across
 // the bottom over the street with the weather and sunrise/sunset at its
-// right end, and tonight's dinner top left. Nothing private: anyone
+// right end along with tonight's dinner. Nothing private: anyone
 // walking in can see it, so the family's "lately" stays off it. One tap anywhere brings the dashboard back; that tap is used
 // up by the screensaver, so it never also presses whatever was underneath.
 //
@@ -25,8 +25,8 @@ import './Screensaver.css'
 // The scene always animates, whatever the device's motion setting: it's
 // a kiosk, and a still screensaver defeats the point.
 // Reminders (chores, departures, nice-to-knows) stay off it; only the
-// dinner card from the shared reading of the family's data
-// (family/context.js) shows.
+// dinner line from the shared reading of the family's data
+// (family/context.js) shows, at the right end of the band.
 const MINUTES = Number(import.meta.env.VITE_SCREENSAVER_MINUTES ?? 5)
 const idleMs = () => {
   const s = parseFloat(preview('idle'))
@@ -113,7 +113,7 @@ function SaverContent({ shift, onClose }) {
   const { label, events } = eventsToShow(ctx)
   const shown = events.slice(0, MAX_EVENTS)
   const more = events.length - shown.length
-  const messages = saverMessages(ctx, events).filter(m => m.tone === 'dinner')
+  const dinner = saverMessages(ctx, events).find(m => m.tone === 'dinner')
   // When to leave, next to a tournament's start time in the band
   const leaveFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.leave && x.state === 'before')?.leave.time
   const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
@@ -129,15 +129,6 @@ function SaverContent({ shift, onClose }) {
         <div className="saver-time">
           <div className="saver-clock">{clock}</div>
           <div className="saver-date">{date}</div>
-        </div>
-
-        <div className="saver-text">
-          {messages.map(m => (
-            <div key={m.id} className={`saver-card is-${m.tone}`}>
-              <span className="saver-value">{m.text}</span>
-              {m.sub && <span className="saver-sub">{m.sub}</span>}
-            </div>
-          ))}
         </div>
 
         <div className="saver-events">
@@ -163,6 +154,7 @@ function SaverContent({ shift, onClose }) {
             </div>
           )}
           <div className="saver-sky">
+            {dinner && <span className="saver-sky-dinner">{dinner.text}</span>}
             {forecast && <span className="saver-sky-wx">{forecast}</span>}
             <span className={`saver-sky-sun${sun.night ? ' is-night' : ''}`}><i /> {sunShort}</span>
           </div>
