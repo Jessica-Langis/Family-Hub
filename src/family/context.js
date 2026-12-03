@@ -335,7 +335,7 @@ export function deriveContext(data, weather = [], t = now()) {
     opportunities.push({ id: 'sunday', text: goodOutdoor(w) ? `Sunday looks open — and ${shortSky(w)}` : sunOffset === 0 ? 'Today looks open — a good day for an adventure' : 'Sunday is wide open', short: sunOffset === 0 ? 'A good day for an adventure' : 'Sunday is wide open', link: { tab: 'outings', intent: 'plan-sunday' }, weight: tc.isFriday || tc.isSaturday ? 3 : 1 })
   }
   const eveningFree = !events.some(e => e.date === todayStr && e.time && timeToMinutes(e.time) >= 16 * 60 && !isOver(e, t))
-  const watch = (data.movies || []).length
+  const watch = (data.watch || []).filter(w => !w.status || /want|watching/i.test(w.status)).length
   if (eveningFree && tc.hour >= 15 && tc.hour < 21) {
     opportunities.push({ id: 'movie', text: watch ? `A good evening for a family movie — ${numWord(watch)} on the watch list` : 'A good evening for a family movie', short: 'Movie night?', link: { tab: 'unwind', intent: 'watch' }, weight: tc.isFriday || tc.isSaturday ? 3 : 2 })
   }

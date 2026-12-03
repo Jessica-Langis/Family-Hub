@@ -255,6 +255,10 @@ export function paintScene(g, s, st, time) {
     for (let k = 0; k < W / 6; k++) { g.fillStyle = D(TREE.fall[Math.floor(rl() * 5)], 0.75); const x = rl() * W, y = hz + 4 + rl() * (H - hz); g.beginPath(); g.ellipse(x, y, 1.6 * Math.max(0.7, u), 0.9 * Math.max(0.7, u), 0, 0, 6.283); g.fill() }
   }
 
+  // A fresh-mowed lawn: light and dark stripes across our yard
+  if (moments.mowed && !snowGround && season !== 'winter') {
+    for (let k = 0; k < 9; k++) { g.fillStyle = k % 2 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)'; g.fillRect(X(-215 + k * 46), gy, 46 * u, s.curb - gy) }
+  }
   drawStreet(g, D, s, snowGround)
 
   // Background pines beside the house
@@ -271,6 +275,14 @@ export function paintScene(g, s, st, time) {
   g.fillStyle = D(snowGround ? [206, 212, 224] : [176, 166, 150])
   g.beginPath(); g.moveTo(X(-8), gy); g.lineTo(X(8), gy); g.lineTo(X(10), cb); g.lineTo(X(-10), cb); g.closePath(); g.fill()
 
+  // Shoveled: the driveway and walk cleared, snow piled at the sides
+  if (moments.cleared && snowGround) {
+    g.fillStyle = D([120, 122, 128])
+    g.beginPath(); g.moveTo(X(70), gy); g.lineTo(X(112), gy); g.lineTo(X(121), s.road); g.lineTo(X(65), s.road); g.closePath(); g.fill()
+    g.fillStyle = D([150, 146, 140]); g.beginPath(); g.moveTo(X(-6), gy); g.lineTo(X(6), gy); g.lineTo(X(8), cb); g.lineTo(X(-8), cb); g.closePath(); g.fill()
+    g.fillStyle = D([248, 250, 255])
+    for (const [px, py, r] of [[64, 6, 6], [124, 9, 7], [-12, 5, 4], [12, 6, 4]]) { g.beginPath(); g.ellipse(X(px), gy + py * u, r * u, r * 0.55 * u, 0, Math.PI, 0); g.fill() }
+  }
   // Fence
   drawFence(g, D, X(-212), X(-74), gy - 1 * u, u, snowGround)
   // The squirrel, by day: on the fence it's behind everything in the yard;
@@ -307,9 +319,11 @@ export function paintScene(g, s, st, time) {
   const truckY = gy + Math.min((s.curb - gy) * 0.3, 12 * u)
   // Away on a trip: no truck (and nobody in the yard)
   const away = moments.trip?.state === 'active'
-  if (!away) drawTruck(g, D, X(92), truckY, u, { loaded: moments.tournament, kayak: show.has('outings') && season === 'summer' && !moments.paddle, paddle: moments.paddle, glow, t, snowGround })
+  if (!away) drawTruck(g, D, X(92), truckY, u, { hardware: moments.hardware, loaded: moments.tournament, kayak: show.has('outings') && season === 'summer' && !moments.paddle, paddle: moments.paddle, glow, t, snowGround })
   if (moments.trip?.state === 'upcoming') tripGear(g, D, X, truckY, u, moments.trip.camping)
   if (moments.gearAway) gearBin(g, D, X(124), gy + 1 * u, u)
+  // From the And Stuff tab: projects, errands and tonight's plans
+  homeProps(g, D, { u, X, gy, fy, glow, t, snowGround, season, moments, curb: s.curb })
   // Paddleboards back from the water, leaning on the garage to dry
   if (moments.paddleDone) for (const [dx, col] of [[121, [70, 170, 200]], [126, [240, 200, 80]]]) {
     g.save(); g.translate(X(dx), gy); g.rotate(-0.18)
@@ -1066,6 +1080,122 @@ export function sceneHotspots(s, moments = {}) {
   return spots
 }
 
+
+// ── Props in the windows: tonight's movie, a game, a puzzle, treats ──
+function windowProps(g, D, o) {
+  const { X, Y, u, t, glow, moments } = o
+  const w = moments.watchNight
+  // Living room (left window): blankets on the couch and a bowl of popcorn
+  // set out for tonight's movie; after, the empty bowl and a folded blanket
+  if (w === 'ready' || w === 'recent') {
+    g.fillStyle = D([110, 84, 120]); g.fillRect(X(-47), Y(-27), 20 * u, 5 * u)
+    g.fillStyle = D(w === 'ready' ? [214, 120, 110] : [170, 150, 190]); g.fillRect(X(-45), Y(-29), w === 'ready' ? 12 * u : 6 * u, 3 * u)
+    g.fillStyle = D([220, 60, 60]); poly(g, [[X(-33), Y(-21)], [X(-28), Y(-21)], [X(-29), Y(-24)], [X(-32), Y(-24)]]); g.fill()
+    if (w === 'ready') { g.fillStyle = D([250, 244, 220]); for (const k of [0, 1, 2]) { g.beginPath(); g.arc(X(-32 + k * 1.4), Y(-24.4 - (k % 2) * 0.6), 0.9 * u, 0, 6.283); g.fill() } }
+  }
+  const a = moments.act
+  if (!a) return
+  const sillY = Y(-20.4)
+  // Kitchen (right window) things
+  if (a.key === 'soda') for (const [k, col] of [[0, [230, 80, 110]], [1, [90, 190, 230]], [2, [150, 220, 110]]]) {
+    g.fillStyle = D(col, 0.9); g.fillRect(X(29 + k * 6), sillY - 5 * u, 3 * u, 5 * u); g.fillStyle = D([250, 250, 250]); g.fillRect(X(29 + k * 6), sillY - 5.6 * u, 3 * u, 0.8 * u)
+  }
+  if (a.key === 'cocoa' || a.key === 'sundae') for (const k of [0, 1, 2]) {
+    g.fillStyle = D(a.key === 'cocoa' ? [200, 80, 70] : [240, 236, 228]); g.fillRect(X(29 + k * 6), sillY - 3.4 * u, 3.6 * u, 3.4 * u)
+    if (a.key === 'sundae') { g.fillStyle = D([[240, 180, 200], [250, 240, 210], [120, 80, 60]][k]); g.beginPath(); g.arc(X(30.8 + k * 6), sillY - 3.8 * u, 1.6 * u, 0, 6.283); g.fill() }
+    else if (a.state !== 'recent') { const f = ((t / 1800) + k / 3) % 1; g.fillStyle = `rgba(255,255,255,${0.4 * (1 - f)})`; g.beginPath(); g.arc(X(30.8 + k * 6), sillY - (5 + f * 7) * u, (0.8 + f * 1.4) * u, 0, 6.283); g.fill() }
+  }
+  if (a.key === 'snacks') for (const k of [0, 1, 2, 3]) { g.fillStyle = D([[214, 160, 90], [240, 200, 80], [200, 90, 70], [160, 200, 110]][k]); g.beginPath(); g.ellipse(X(29 + k * 5), sillY - 1.2 * u, 2 * u, 1.3 * u, 0, 0, 6.283); g.fill() }
+  if (a.key === 'puzzle' || a.key === 'games') {
+    g.fillStyle = D([120, 80, 52]); g.fillRect(X(27), Y(-27), 20 * u, 2 * u)
+    const cols = [[200, 80, 80], [80, 140, 200], [230, 200, 80], [110, 180, 110]]
+    for (let k = 0; k < (a.key === 'puzzle' ? 8 : 4); k++) { g.fillStyle = D(cols[k % 4]); g.fillRect(X(29 + (k % 4) * 4), Y(-28.6 - (k >= 4 ? 1.2 : 0)), (a.key === 'puzzle' ? 3.6 : 2) * u, 1.2 * u) }
+  }
+  // Upstairs (the gable window): the game monitor's glow, or a guitar out
+  if (a.key === 'gaming' && glow > 0.1) {
+    const fl = 0.5 + 0.3 * Math.sin(t / 140) + 0.2 * Math.sin(t / 47)
+    g.fillStyle = `rgba(120,230,200,${0.35 * fl})`; g.fillRect(X(-8), Y(-90), 16 * u, 14 * u)
+    g.fillStyle = D([40, 44, 56]); g.fillRect(X(-4), Y(-86), 8 * u, 5 * u)
+  }
+  if (a.key === 'music') {
+    g.fillStyle = D([170, 110, 60]); g.beginPath(); g.ellipse(X(-2), Y(-79), 2.4 * u, 3 * u, 0.3, 0, 6.283); g.fill()
+    g.strokeStyle = D([90, 60, 40]); g.lineWidth = 0.8 * u; g.beginPath(); g.moveTo(X(-1), Y(-81)); g.lineTo(X(3), Y(-89)); g.stroke()
+  }
+}
+
+// ── Props in the yard: projects, errands, tonight's fire ──
+function homeProps(g, D, o) {
+  const { u, X, gy, fy, glow, t, snowGround, moments } = o
+  const m = moments
+  // Paint cans on a drop cloth by the house
+  if (m.paintCans) {
+    g.fillStyle = D([214, 210, 200]); g.beginPath(); g.ellipse(X(-62), gy + 2 * u, 9 * u, 2 * u, 0, 0, 6.283); g.fill()
+    for (const [px, col] of [[-66, [90, 130, 170]], [-59, [200, 180, 140]]]) { g.fillStyle = D([180, 182, 188]); g.fillRect(X(px), gy - 4 * u, 5 * u, 5 * u); g.fillStyle = D(col); g.fillRect(X(px), gy - 4 * u, 5 * u, 1.2 * u) }
+  }
+  // A ladder against the house and a toolbox (a repair job)
+  if (m.ladder) {
+    g.strokeStyle = D([170, 170, 176]); g.lineWidth = 1 * u; g.beginPath()
+    g.moveTo(X(46), gy); g.lineTo(X(52), gy - 44 * u); g.moveTo(X(52), gy); g.lineTo(X(58), gy - 44 * u); g.stroke()
+    g.lineWidth = 0.7 * u; g.beginPath(); for (let k = 1; k < 8; k++) { g.moveTo(X(46 + k * 0.75), gy - k * 5.5 * u); g.lineTo(X(52 + k * 0.75), gy - k * 5.5 * u) } g.stroke()
+    g.fillStyle = D([200, 50, 50]); g.fillRect(X(60), gy - 4 * u, 8 * u, 4 * u); g.fillStyle = D([60, 60, 64]); g.fillRect(X(62.5), gy - 5.2 * u, 3 * u, 1.2 * u)
+  }
+  if (m.wateringCan && !snowGround) {
+    g.fillStyle = D([100, 160, 140]); g.fillRect(X(-70), gy - 4 * u, 5 * u, 4 * u)
+    g.strokeStyle = D([100, 160, 140]); g.lineWidth = 0.9 * u; g.beginPath(); g.moveTo(X(-65), gy - 3 * u); g.lineTo(X(-61), gy - 6 * u); g.stroke()
+  }
+  // Bins at the curb on garbage day
+  if (m.binsOut) for (const [px, col] of [[-62, [56, 96, 70]], [-55, [50, 90, 150]]]) {
+    g.fillStyle = D(col); g.fillRect(X(px), fy + 6 * u - 10 * u, 6 * u, 10 * u); g.fillStyle = D(mix(col, [0, 0, 0], 0.25)); g.fillRect(X(px - 0.4), fy + 6 * u - 11 * u, 6.8 * u, 1.4 * u)
+  }
+  // Just home with the shopping: bags on the porch step
+  if (m.groceryBags) for (const px of [8, 13]) {
+    g.fillStyle = D([196, 160, 110]); g.fillRect(X(px), gy - 6.4 * u, 4.4 * u, 5 * u)
+    g.fillStyle = D([120, 170, 90]); g.beginPath(); g.ellipse(X(px + 2.2), gy - 6.6 * u, 1.6 * u, 1 * u, 0, 0, 6.283); g.fill()
+  }
+  if (m.gifts) for (const [px, col] of [[-20, [200, 50, 60]], [-16, [60, 120, 190]]]) { g.fillStyle = D(col); g.fillRect(X(px), gy - 4.4 * u, 3.6 * u, 3.6 * u); g.fillStyle = D([250, 240, 210]); g.fillRect(X(px + 1.5), gy - 4.4 * u, 0.6 * u, 3.6 * u) }
+  // A new toy for the dogs
+  if (m.petToy) { g.fillStyle = D([230, 90, 70]); g.beginPath(); g.arc(X(-38), fy, 1.5 * u, 0, 6.283); g.fill(); g.strokeStyle = D([90, 140, 200]); g.lineWidth = 0.9 * u; g.beginPath(); g.moveTo(X(-36.5), fy); g.lineTo(X(-33), fy - 1 * u); g.stroke() }
+  // Patio furniture: out for the season, or covered for the winter
+  if (m.patio) {
+    const px = X(-196)
+    if (m.patio === 'covered') { g.fillStyle = D([110, 120, 132]); RR(g, px - 9 * u, gy - 8 * u, 22 * u, 8 * u, 3 * u); g.fill() }
+    else {
+      g.fillStyle = D([150, 110, 70]); g.fillRect(px - 5 * u, gy - 7 * u, 14 * u, 1.4 * u); g.fillRect(px + 1 * u, gy - 7 * u, 1.2 * u, 7 * u)
+      for (const cx of [-10, 12]) { g.fillRect(px + cx * u, gy - 4 * u, 4 * u, 1 * u); g.fillRect(px + cx * u, gy - 8 * u, 1 * u, 8 * u) }
+      g.fillStyle = D([230, 110, 90]); poly(g, [[px - 6 * u, gy - 15 * u], [px + 2 * u, gy - 19 * u], [px + 10 * u, gy - 15 * u]]); g.fill()
+      g.fillRect(px + 1.6 * u, gy - 15 * u, 0.6 * u, 8 * u)
+    }
+  }
+  // The RV and boat under their winter covers, beside the garage
+  if (m.covers) {
+    const bx = X(134)
+    g.fillStyle = D([70, 100, 140]); RR(g, bx, gy - 9 * u, 22 * u, 8 * u, 4 * u); g.fill()
+    g.fillStyle = D([40, 40, 44]); g.beginPath(); g.arc(bx + 6 * u, gy - 1 * u, 1.6 * u, 0, 6.283); g.arc(bx + 16 * u, gy - 1 * u, 1.6 * u, 0, 6.283); g.fill()
+    if (snowGround) { g.fillStyle = D([248, 250, 255]); RR(g, bx + 1 * u, gy - 9.6 * u, 20 * u, 2 * u, 1 * u); g.fill() }
+  }
+  // The fire pit: chairs set round it (tonight's plan), lit (tonight),
+  // or the embers after
+  const a = m.act
+  if (a?.key === 'fire') {
+    const fx = X(-176), fyy = gy + 3 * u
+    g.fillStyle = D([120, 116, 112]); g.beginPath(); g.ellipse(fx, fyy, 7 * u, 2.4 * u, 0, 0, 6.283); g.fill()
+    g.fillStyle = D([60, 50, 44]); g.beginPath(); g.ellipse(fx, fyy - 0.6 * u, 5 * u, 1.5 * u, 0, 0, 6.283); g.fill()
+    g.fillStyle = D([190, 90, 60])
+    for (const cx of [-13, 11]) { g.fillRect(fx + cx * u, fyy - 6 * u, 4 * u, 1.2 * u); g.fillRect(fx + (cx + (cx < 0 ? 0 : 3)) * u, fyy - 11 * u, 1.2 * u, 11 * u) }
+    if (a.state === 'now') {
+      for (let k = 0; k < 4; k++) {
+        const fl = Math.sin(t / (90 + k * 23) + k) * 0.8
+        g.fillStyle = `rgba(${k % 2 ? '255,200,80' : '255,120,40'},0.9)`
+        poly(g, [[fx - 3 * u + k * 1.8 * u, fyy - 1 * u], [fx - 2 * u + k * 1.8 * u + fl * u, fyy - (6 + k % 3) * u], [fx - 1 * u + k * 1.8 * u, fyy - 1 * u]]); g.fill()
+      }
+      lightGlow(g, fx, fyy - 4 * u, 34 * u, '255,170,90', 0.55 * Math.max(glow, 0.4))
+    } else if (a.state === 'recent') {
+      g.fillStyle = `rgba(255,90,40,${0.4 + 0.2 * Math.sin(t / 600)})`; g.beginPath(); g.ellipse(fx, fyy - 0.8 * u, 3 * u, 0.9 * u, 0, 0, 6.283); g.fill()
+      for (let i = 0; i < 3; i++) { const f = ((t / 3000) + i / 3) % 1; g.fillStyle = `rgba(200,200,210,${0.25 * (1 - f)})`; g.beginPath(); g.arc(fx + Math.sin(f * 5 + i) * 2 * u, fyy - 3 * u - f * 16 * u, (1 + f * 3) * u, 0, 6.283); g.fill() }
+    }
+  }
+}
+
 // ── The moon in its phase ───────────────────────────────────────────────
 // The lit part is a half disc on the sunward side plus (gibbous) or minus
 // (crescent) a half ellipse whose width follows the phase. Waxing moons
@@ -1161,6 +1291,14 @@ function drawHouse(g, D, s, o) {
   if (snowGround) { g.fillStyle = D([246, 248, 252]); poly(g, [[X(56), Y(-58)], [X(120), Y(-58)], [X(123), Y(-54)], [X(56), Y(-54)]]); g.fill() }
   g.fillStyle = D([236, 230, 218]); g.fillRect(X(68), Y(-34), 46 * u, 34 * u)
   g.fillStyle = D([200, 194, 182]); for (let k = 1; k < 4; k++) g.fillRect(X(68), Y(-34 + k * 8.5), 46 * u, 0.8 * u)
+  // Garage just cleaned out: door up, shelves tidy
+  if (moments.garageOpen) {
+    g.fillStyle = D([70, 66, 64]); g.fillRect(X(68), Y(-28), 46 * u, 28 * u)
+    g.fillStyle = D([236, 230, 218]); g.fillRect(X(68), Y(-34), 46 * u, 6 * u)
+    g.fillStyle = D([150, 120, 90]); for (const sy of [-22, -13]) g.fillRect(X(72), Y(sy), 38 * u, 1.2 * u)
+    const box = [[200, 170, 120], [90, 130, 170], [180, 90, 80]]
+    for (let k = 0; k < 6; k++) { g.fillStyle = D(box[k % 3]); g.fillRect(X(73 + k * 6), Y(k < 3 ? -27 : -18), 5 * u, 5 * u) }
+  }
   // Main house
   g.fillStyle = D(siding); g.fillRect(X(-58), Y(-62), 116 * u, 62 * u)
   g.fillStyle = D(mix(siding, [60, 40, 20], 0.18))
@@ -1220,6 +1358,7 @@ function drawHouse(g, D, s, o) {
       g.fillStyle = D([250, 244, 230]); g.fillRect(px + w / 2 - 0.3 * u, py - h, 0.6 * u, h)
     }
   }
+  windowProps(g, D, { X, Y, u, t, glow, moments })
   // Flower boxes when the family's been tending the house
   if (show.has('nest')) for (const x0 of [-48, 26]) {
     g.fillStyle = D([138, 98, 64]); g.fillRect(X(x0 - 1), Y(-18), 24 * u, 5 * u)
@@ -1295,6 +1434,18 @@ function drawHouse(g, D, s, o) {
       const f = (i + 0.5) / 13, bx = X(-58 + 116 * f), by = Y(-60) + (1 - Math.pow(2 * f - 1, 2)) * 5 * u
       g.fillStyle = D(cols[i % 5]); poly(g, [[bx - 3 * u, by], [bx + 3 * u, by], [bx, by + 5 * u + Math.sin(t / 400 + i) * 0.4 * u]]); g.fill()
     }
+  }
+  // New plants out front (a landscaping job done this year), and extra
+  // decorations (wreaths on the windows) when the decorating's been done
+  if (moments.newPlants && !snowGround) {
+    for (const [px, r, col] of [[-54, 6, [64, 120, 70]], [-20, 4.5, [80, 136, 74]], [22, 4.5, [80, 136, 74]], [52, 6, [64, 120, 70]]]) {
+      g.fillStyle = D(col); g.beginPath(); g.ellipse(X(px), Y(-r * 0.8), r * u, r * 0.85 * u, 0, 0, 6.283); g.fill()
+      g.fillStyle = D(season === 'fall' ? [222, 130, 50] : [236, 120, 160]); for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(X(px - 2 + k * 2), Y(-r * 1.2 + (k % 2)), 0.9 * u, 0, 6.283); g.fill() }
+    }
+  }
+  if (moments.extraDecor) for (const cx of [-37, 37]) {
+    g.strokeStyle = D([46, 100, 62]); g.lineWidth = 2 * u; g.beginPath(); g.arc(X(cx), Y(-40), 3.4 * u, 0, 6.283); g.stroke()
+    g.fillStyle = D([200, 40, 46]); g.beginPath(); g.arc(X(cx), Y(-36.6), 1 * u, 0, 6.283); g.fill()
   }
   // Cook in winter: a pie cooling on the kitchen sill, steaming
   if (show.has('cook') && snowGround) {
@@ -1436,6 +1587,11 @@ function drawTruck(g, D, x, y, u, o) {
   // Paddleboards strapped on the rack, over cab and bed
   if (o.paddle) for (const [dy, col] of [[0, [70, 170, 200]], [-2.6, [240, 200, 80]]]) {
     g.fillStyle = D(col); g.beginPath(); g.ellipse(x + 2 * u, y - 34 * u + dy * u, 31 * u, 1.5 * u, -0.02, 0, 6.283); g.fill()
+  }
+  // Just back from the hardware store: lumber and a box in the bed
+  if (o.hardware && !o.loaded) {
+    g.fillStyle = D([206, 170, 120]); g.fillRect(x + 1 * u, y - 24 * u, 34 * u, 1.6 * u); g.fillRect(x + 2 * u, y - 22.2 * u, 32 * u, 1.6 * u)
+    g.fillStyle = D([190, 150, 100]); g.fillRect(x + 16 * u, y - 27 * u, 7 * u, 6 * u)
   }
   if (o.loaded) {
     duffel(g, D, x + 9 * u, y - 19 * u, u * 0.9, PERSON.Tori)

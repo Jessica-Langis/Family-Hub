@@ -20,6 +20,7 @@
 //
 //  Tab names (case-sensitive):
 //    Chores           A=Name  B=Who  C=Frequency  D=DueDate  E=Done  F=(unused, was Weight — keep the column)  G=Notes  H=CompletedAt
+//                     I=Category  J=Season  K=Subtasks ([x] done|[ ] not)  L=Scene  (I–L optional)
 //    Reminders        A=Name  B=Date
 //    Movies           A=Title  B=Type(movie/show)  C=Status
 //    Books            A=Title  B=Author  C=Category
@@ -56,6 +57,17 @@
 //    SundayPlans      Date, Plan, Note
 //    CraftRequests    Item, Who, Machine, Details, Needed By, Status,
 //                     Requested  (no longer shown in the app; kept as-is)
+//    Shopping         Item, Category, Qty, Note, Store, Purchased, Purchased At,
+//                     Added At — details for the grocery list's items (the
+//                     list itself stays in the grocery script), by item name
+//    Movies (watch)   Title, Type, Status + Service, Season, Episode, Group,
+//                     Runtime, Moods, Flags, Audience, Notes, Poster,
+//                     Description, Release, Rating, Last Watched, Planned —
+//                     the existing tab; new columns are added on first save
+//    Activities       Name, Minutes, Season, Setting, Needs, Who, Last Done,
+//                     Favorite, Rating, Notes, Skipped, Planned, Custom —
+//                     Beyond the Screen (starter ideas live in the app; rows
+//                     are custom ideas and history)
 //    Polls            Question, Kind, Options, Votes, Status, Created By,
 //                     Created, Closes  (family votes — Options are
 //                     |-separated, Votes are Name=option;… )
@@ -468,6 +480,23 @@ var HUB_TABLES = {
     item: 'Item', who: 'Who', machine: 'Machine', details: 'Details',
     neededBy: 'Needed By', status: 'Status', requested: 'Requested'
   } },
+  shopping: { sheet: 'Shopping', key: 'item', fields: {
+    item: 'Item', category: 'Category', qty: 'Qty', note: 'Note', store: 'Store',
+    purchased: 'Purchased', purchasedAt: 'Purchased At', addedAt: 'Added At'
+  } },
+  // The existing Movies tab (Title / Type / Status), grown with new columns
+  watch: { sheet: 'Movies', fields: {
+    title: ['Title', 'Name', 'Movie'], type: 'Type', status: 'Status', service: 'Service',
+    season: 'Season', episode: 'Episode', group: 'Group', runtime: 'Runtime (min)',
+    moods: 'Moods', flags: 'Flags', audience: 'Audience', notes: 'Notes', poster: 'Poster',
+    description: 'Description', release: 'Release', rating: 'Rating',
+    lastWatched: 'Last Watched', planned: 'Planned'
+  } },
+  activities: { sheet: 'Activities', key: 'name', fields: {
+    name: 'Name', minutes: 'Minutes', season: 'Season', setting: 'Setting', needs: 'Needs',
+    who: 'Who', lastDone: 'Last Done', favorite: 'Favorite', rating: 'Rating', notes: 'Notes',
+    skipped: 'Skipped', planned: 'Planned', custom: 'Custom'
+  } },
   polls: { sheet: 'Polls', fields: {
     question: 'Question', kind: 'Kind', options: 'Options', votes: 'Votes',
     status: 'Status', createdBy: 'Created By', created: 'Created', closes: 'Closes'
@@ -495,8 +524,12 @@ function hubColumns(sheet, cfg, grow) {
   var norm = header.map(function (h) { return String(h).trim().toLowerCase(); });
   var cols = {};
   Object.keys(cfg.fields).forEach(function (f) {
-    var name = cfg.fields[f];
-    var i = norm.indexOf(name.toLowerCase());
+    // A field can be a list of header names it may already be under; the
+    // first is used when the column has to be added
+    var names = [].concat(cfg.fields[f]);
+    var name = names[0];
+    var i = -1;
+    for (var n = 0; n < names.length && i === -1; n++) i = norm.indexOf(String(names[n]).toLowerCase());
     if (i === -1 && grow) {
       norm.push(name.toLowerCase());
       i = norm.length - 1;
@@ -748,7 +781,11 @@ function doGet(e) {
         dueDate:   dueDateStr,
         done:      r[4] === true || r[4] === 'TRUE' || r[4] === 1,
         notes:     r[6] || '',
-        completedAt: r[7] || ''
+        completedAt: r[7] || '',
+        category:  r[8] || '',
+        season:    r[9] || '',
+        subtasks:  r[10] || '',
+        scene:     r[11] || ''
       });
     }
     return json(result);
@@ -1113,7 +1150,8 @@ function doPost(e) {
     var sheet = getSheet('Chores');
     if (action === 'add') {
       // Column F (old Weight) is left blank so Notes/CompletedAt stay in G/H
-      sheet.appendRow([p.name || '', p.who || '', p.frequency || '', p.dueDate || '', false, '', p.notes || '', '']);
+      sheet.appendRow([p.name || '', p.who || '', p.frequency || '', p.dueDate || '', false, '', p.notes || '', '',
+        p.category || '', p.season || '', p.subtasks || '', p.scene || '']);
       return json({ status: 'ok' });
     }
     if (action === 'update') {
@@ -1124,6 +1162,8 @@ function doPost(e) {
         sheet.getRange(row, 3).setValue(p.frequency || '');
         if (p.dueDate !== undefined) sheet.getRange(row, 4).setValue(p.dueDate || '');
         if (p.notes !== undefined) sheet.getRange(row, 7).setValue(p.notes || '');
+        var extra = { category: 9, season: 10, subtasks: 11, scene: 12 };
+        for (var ek in extra) if (p[ek] !== undefined) sheet.getRange(row, extra[ek]).setNumberFormat('@').setValue(p[ek] || '');
       }
       return json({ status: 'ok' });
     }
