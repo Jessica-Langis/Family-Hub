@@ -13,7 +13,9 @@
 //       once, so they don't linger in source either.
 //    (Alternative to steps 1-2: Project Settings (gear icon) → Script
 //    Properties → Add property, and set SS_ID / CALENDAR_ID /
-//    ALLOWED_EMAILS by hand — same effect, no code editing needed.)
+//    ALLOWED_EMAILS / CLIENT_ID by hand — same effect, no code editing needed.)
+//    CLIENT_ID is the same value as VITE_GOOGLE_CLIENT_ID in .env. Sign-in
+//    is refused until it's set.
 //
 //  REQUIRED: enable the Calendar advanced service
 //    Apps Script editor → Services → + → Google Calendar API → Add
@@ -53,8 +55,9 @@
 //                     list; Kid "Family" rows are one tournament's family
 //                     checklist, keyed by Event Key)
 //    Adventures       Name, Type, Drive (min), Best Season, Been There,
-//                     Notes, Added By, Map Search
-//    SundayPlans      Date, Plan, Note
+//                     Notes, Added By, Map Search, Category, Description
+//    SundayPlans      Date, Plan, Note, Time, Adventure (one outing per
+//                     day, any day of the week, despite the tab's name)
 //    CraftRequests    Item, Who, Machine, Details, Needed By, Status,
 //                     Requested  (no longer shown in the app; kept as-is)
 //    Shopping         Item, Category, Qty, Note, Store, Purchased, Purchased At,
@@ -79,7 +82,9 @@
 //  AUTH: every request (except verify_token itself) must include a valid
 //  ?session=TOKEN param, checked against the Sessions tab. Tokens are
 //  issued by verify_token after a real Google Sign-In is checked against
-//  ALLOWED_EMAILS, and last SESSION_DAYS days so a kiosk screen doesn't
+//  ALLOWED_EMAILS and against CLIENT_ID (the sign-in must have been made
+//  for this app, so one made for some other site can't be replayed here),
+//  and last SESSION_DAYS days so a kiosk screen doesn't
 //  need to re-login constantly. To force a device to log out, delete its
 //  row from the Sessions tab.
 //
@@ -110,6 +115,9 @@ var SESSION_DAYS = 30;
 var _props      = PropertiesService.getScriptProperties();
 var SS_ID       = _props.getProperty('SS_ID');
 var CALENDAR_ID = _props.getProperty('CALENDAR_ID');
+// The Google Sign-In client ID the app uses (VITE_GOOGLE_CLIENT_ID). A
+// sign-in token is only accepted if it was issued for this client.
+var CLIENT_ID   = (_props.getProperty('CLIENT_ID') || '').trim();
 var ALLOWED_EMAILS = (_props.getProperty('ALLOWED_EMAILS') || '')
   .split(',')
   .map(function(s) { return s.trim().toLowerCase(); })
@@ -132,6 +140,7 @@ function setupProperties() {
     SS_ID:             '',  // paste your Sheet ID here, run once, then clear
     CALENDAR_ID:       '',  // paste your family Calendar ID here, run once, then clear
     ALLOWED_EMAILS:    '',  // comma-separated emails, run once, then clear
+    CLIENT_ID:         '',  // same as VITE_GOOGLE_CLIENT_ID in .env
     DIGEST_RECIPIENTS: '',  // comma-separated emails for the daily digest, run once, then clear
     WEATHER_LAT:       '',  // optional — digest weather line (see header)
     WEATHER_LON:       ''   // optional
@@ -471,10 +480,11 @@ var HUB_TABLES = {
   } },
   adventures: { sheet: 'Adventures', fields: {
     name: 'Name', kind: 'Type', drive: 'Drive (min)', seasons: 'Best Season',
-    been: 'Been There', notes: 'Notes', addedBy: 'Added By', place: 'Map Search'
+    been: 'Been There', notes: 'Notes', addedBy: 'Added By', place: 'Map Search',
+    category: 'Category', about: 'Description'
   } },
   sunday_plans: { sheet: 'SundayPlans', key: 'date', fields: {
-    date: 'Date', plan: 'Plan', note: 'Note'
+    date: 'Date', plan: 'Plan', note: 'Note', time: 'Time', adventure: 'Adventure'
   } },
   crafts: { sheet: 'CraftRequests', fields: {
     item: 'Item', who: 'Who', machine: 'Machine', details: 'Details',
@@ -1122,6 +1132,7 @@ function doPost(e) {
   if (type === 'verify_token') {
     var token = p.token || '';
     if (!token) return jsonOut({ authorized: false, error: 'No token' });
+    if (!CLIENT_ID) return jsonOut({ authorized: false, error: 'CLIENT_ID script property not set (see header comment).' });
     try {
       var res = UrlFetchApp.fetch(
         'https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(token),
@@ -1130,6 +1141,9 @@ function doPost(e) {
       var info = JSON.parse(res.getContentText());
       if (info.error) return jsonOut({ authorized: false, error: info.error });
       var email = (info.email || '').toLowerCase();
+      // aud: the token must have been issued to this app's client ID, not
+      // to some other site the same person signed in to.
+      if (info.aud !== CLIENT_ID) return jsonOut({ authorized: false, error: 'Sign-in was made for a different app.' });
       var authorized = info.email_verified === 'true' && ALLOWED_EMAILS.includes(email);
       if (!authorized) return jsonOut({ authorized: false, email: email });
       var session = createSession(email);
