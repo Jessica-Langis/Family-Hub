@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import SceneCanvas from '../SceneCanvas/SceneCanvas'
 import PersonTag from '../PersonTag/PersonTag'
 import { useClock } from '../../hooks/useClock'
-import { useWeather } from '../../hooks/useWeather'
-import useFamilyScene, { moodLine } from '../../scene/useFamilyScene'
+import { useWeather, shortCondition } from '../../hooks/useWeather'
+import useFamilyScene from '../../scene/useFamilyScene'
 import useFamilyContext from '../../family/useFamilyContext'
 import { saverMessages } from '../../family/context'
 import { getSky, sunLine, setSaverOpen, preview } from '../../scene/sky'
@@ -14,8 +14,9 @@ import './Screensaver.css'
 // After a few quiet minutes the dashboard fades into the full family
 // scene. It's laid out to read from across the room (about 15 ft from a
 // 15" screen): a big clock top right, today's events in a band across
-// the bottom over the street, and the weather, sun, dinner and reminders
-// top left. One tap anywhere brings the dashboard back; that tap is used
+// the bottom over the street with the weather and sunrise/sunset at its
+// right end, and dinner and reminders top left. Nothing private: anyone
+// walking in can see it, so the family's "lately" stays off it. One tap anywhere brings the dashboard back; that tap is used
 // up by the screensaver, so it never also presses whatever was underneath.
 //
 // Only on screens wider than a phone (phones lock themselves). Minutes
@@ -102,10 +103,13 @@ function SaverContent({ shift, onClose }) {
   const sky = getSky()
   const sun = sunLine(sky)
   const today = days[0]
-  const lately = moodLine(mood, sky.season)
-  // Today's forecast as a chip; the scene shows the rest (its clouds,
-  // rain, snow and wind follow the same forecast)
-  const forecast = today ? `${today.condition}${today.high != null ? `, high ${today.high}°` : ''}${today.low != null ? `, low ${today.low}°` : ''}` : ''
+  // Today's forecast in short, at the end of the events band; the scene
+  // shows the rest (its clouds, rain, snow and wind follow the forecast)
+  const temps = today ? [today.high, today.low].filter(v => v != null).map(v => `${v}°`).join(' / ') : ''
+  const forecast = today ? [shortCondition(today.condition), temps].filter(Boolean).join(' · ') : ''
+  // Just the next sunrise or sunset ("Sunset 4:12 PM")
+  const sm = sun.text.match(/(sunrise|sunset)(?: at)? (\d{1,2}:\d{2}\s?[AP]M)/i)
+  const sunShort = sm ? `${sm[1][0].toUpperCase()}${sm[1].slice(1).toLowerCase()} ${sm[2]}` : sun.text.split(' · ')[0]
   // Re-read every render; the clock re-renders this once a minute, so
   // finished events drop off on time
   const { label, events } = eventsToShow(ctx)
@@ -130,11 +134,6 @@ function SaverContent({ shift, onClose }) {
         </div>
 
         <div className="saver-text">
-          <div className="saver-chips">
-            {forecast && <span className="saver-chip is-weather"><i /> {forecast}</span>}
-            <span className={`saver-chip${sun.night ? ' is-night' : ''}`}><i /> {sun.text}</span>
-            {lately && <span className="saver-chip is-mood"><i /> {lately}</span>}
-          </div>
           {messages.map(m => (
             <div key={m.id} className={`saver-card is-${m.tone}`}>
               <span className="saver-value">{m.text}</span>
@@ -165,6 +164,10 @@ function SaverContent({ shift, onClose }) {
               {more > 0 && <div className="saver-event is-more">+{more} more</div>}
             </div>
           )}
+          <div className="saver-sky">
+            {forecast && <span className="saver-sky-wx">{forecast}</span>}
+            <span className={`saver-sky-sun${sun.night ? ' is-night' : ''}`}><i /> {sunShort}</span>
+          </div>
         </div>
       </div>
     </div>

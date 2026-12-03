@@ -69,7 +69,7 @@
   margin-top: 0.3em;
 }
 
-/* ── Weather, sun, dinner and reminders, top left ── */
+/* ── Dinner and reminders, top left ── */
 .saver-text {
   position: absolute;
   top: 0;
@@ -82,25 +82,6 @@
   font-size: min(2.9vh, 2.4vw);
   text-shadow: 0 1px 14px rgba(5, 10, 25, 0.5);
 }
-.saver-chips { display: flex; flex-direction: column; align-items: flex-start; gap: 0.45em; }
-.saver-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6em;
-  padding: 0.35em 0.9em;
-  border-radius: 999px;
-  background: rgba(8, 14, 32, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-  text-shadow: none;
-  overflow-wrap: break-word;
-}
-.saver-chip i { width: 0.6em; height: 0.6em; border-radius: 50%; background: #FFD27A; box-shadow: 0 0 10px #FFB84D; flex-shrink: 0; }
-.saver-chip.is-night i { background: #E9E6D6; box-shadow: 0 0 8px #C9D4FF; }
-.saver-chip.is-weather i { background: #9fd0f0; box-shadow: 0 0 10px #7eb8d4; }
-.saver-chip.is-mood i { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
-
 .saver-card {
   display: flex;
   flex-direction: column;
@@ -202,6 +183,24 @@
   overflow: hidden;
 }
 .saver-event-time .person-tag { font-size: 0.65em; }
+/* Weather and the next sunrise or sunset, at the band's right end */
+.saver-sky {
+  flex-shrink: 0;
+  max-width: 24%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2em;
+  padding-left: 0.8em;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  text-align: right;
+  font-size: 0.62em;
+  font-weight: 600;
+}
+.saver-sky-wx { font-weight: 700; overflow-wrap: break-word; }
+.saver-sky-sun { display: inline-flex; align-items: center; gap: 0.45em; color: #dfe4ee; white-space: nowrap; }
+.saver-sky-sun i { width: 0.6em; height: 0.6em; border-radius: 50%; background: #FFD27A; box-shadow: 0 0 10px #FFB84D; }
+.saver-sky-sun.is-night i { background: #E9E6D6; box-shadow: 0 0 8px #C9D4FF; }
 .saver-event.is-more { flex: none; justify-content: center; font-size: 0.8em; font-weight: 700; color: rgba(255, 255, 255, 0.8); }
 
 /* Portrait: the clock takes the width, the chips go under it, and the
@@ -215,4 +214,5 @@
   .saver-events { font-size: 4.6vw; flex-direction: column; align-items: stretch; gap: 0.35em; }
   .saver-events-head { flex-direction: row; align-items: baseline; justify-content: space-between; max-width: none; }
   .saver-events-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .saver-sky { flex-direction: row; justify-content: space-between; max-width: none; padding: 0.35em 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.2); }
 }
