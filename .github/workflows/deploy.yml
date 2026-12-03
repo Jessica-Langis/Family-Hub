@@ -35,7 +35,6 @@ jobs:
         env:
           VITE_SCRIPT_GROCERY:     ${{ secrets.VITE_SCRIPT_GROCERY }}
           VITE_SCRIPT_CHORES:      ${{ secrets.VITE_SCRIPT_CHORES }}
-          VITE_SCRIPT_MEAL:        ${{ secrets.VITE_SCRIPT_MEAL }}
           VITE_WEATHER_LAT:        ${{ secrets.VITE_WEATHER_LAT }}
           VITE_WEATHER_LON:        ${{ secrets.VITE_WEATHER_LON }}
           VITE_WEATHER_TZ:         ${{ secrets.VITE_WEATHER_TZ }}

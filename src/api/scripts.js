@@ -18,11 +18,9 @@ export const MOCK_MODE = import.meta.env.DEV && import.meta.env.VITE_SKIP_AUTH =
 export const SCRIPTS = MOCK_MODE ? {
   GROCERY: 'mock://grocery',
   CHORES:  'mock://chores',
-  MEAL:    'mock://meal',
 } : {
   GROCERY: import.meta.env.VITE_SCRIPT_GROCERY || '',
   CHORES:  import.meta.env.VITE_SCRIPT_CHORES  || '',
-  MEAL:    import.meta.env.VITE_SCRIPT_MEAL    || '',
 }
 
 // ── Weather config (Open-Meteo, no key required) ──

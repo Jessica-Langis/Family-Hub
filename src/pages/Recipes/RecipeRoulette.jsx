@@ -1,20 +1,24 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
-import { SCRIPTS, apiFetch } from '../../api/scripts'
-import { dateParts } from '../../utils/calendar'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import Icon from '../../components/Icon/Icon'
+import { isFavorite, isUntested, minutes } from './recipeFields'
+import { todayStr, dayName, dinnerFor, loadPlans, planDinner } from './dinnerPlan'
 
 // ── Recipe Roulette ────────────────────────────────────────────────
 // A slot-machine reel: recipe names whirl past and slow to a stop on a
-// random pick. From there: open it, spin again, or make it tonight's
-// dinner (saved to the sheet's DinnerPlan tab — the Bulletin's "Tonight's
-// Dinner" line and the morning email read it from there).
+// random pick. From there: open it, spin again, or make it the day's
+// dinner (saved to the sheet's DinnerPlan tab — the week planner, the
+// Bulletin's "Tonight's Dinner" line and the morning email read it).
+// Three toggles narrow the reel (remembered on this device): family
+// favorites only, skip untested recipes, under 45 minutes.
 //
 // Props:
 //   pool       recipes to pick from (already filtered by the caller)
 //   poolLabel  "dinners", "Desserts"… for the "Spinning from 12 …" line
+//   date       the day it's spinning for (yyyy-MM-dd); default today
 //   iconFor    recipe → category icon element
 //   subFor     recipe → short "Main Dish · 1 hr · Weeknight" line
 //   onOpen     recipe → show it in the recipe view
+//   onPlanned  called after the pick is saved to the plan
 //   onClose
 
 const STRIP_LENGTH = 30     // names that fly past before the winner
@@ -25,19 +29,38 @@ const reducedMotion = () =>
 
 const pickRandom = (list) => list[Math.floor(Math.random() * list.length)]
 
-export default function RecipeRoulette({ pool, poolLabel, iconFor, subFor, onOpen, onClose }) {
+// The narrowing toggles, remembered per device
+const NARROW_KEY = 'rr_narrow'
+const UNDER_MIN = 45
+function readNarrow() {
+  try { return { fav: false, tested: false, quick: false, ...JSON.parse(localStorage.getItem(NARROW_KEY) || '{}') } }
+  catch { return { fav: false, tested: false, quick: false } }
+}
+
+export default function RecipeRoulette({ pool: basePool, poolLabel, date, iconFor, subFor, onOpen, onPlanned, onClose }) {
+  const day = date || todayStr()
+  const [narrow, setNarrow] = useState(readNarrow)
+  const pool = useMemo(() => basePool.filter(r =>
+    (!narrow.fav || isFavorite(r)) &&
+    (!narrow.tested || !isUntested(r)) &&
+    (!narrow.quick || (minutes(r) > 0 && minutes(r) <= UNDER_MIN))
+  ), [basePool, narrow])
+  const toggleNarrow = (k) => setNarrow(n => {
+    const next = { ...n, [k]: !n[k] }
+    try { localStorage.setItem(NARROW_KEY, JSON.stringify(next)) } catch { /* private mode */ }
+    return next
+  })
   const [strip, setStrip]     = useState([])
   const [offset, setOffset]   = useState(0)     // % of the strip's own height
   const [moving, setMoving]   = useState(false) // transition on while spinning
   const [winner, setWinner]   = useState(null)
-  const [tonight, setTonight] = useState(null)  // what's already planned for tonight
+  const [tonight, setTonight] = useState(null)  // what's already planned for the day
   const [saving, setSaving]   = useState(false)
   const [error, setError]     = useState('')
   const lastWinner = useRef(null)
-  const today = dateParts(new Date())
 
   const spin = useCallback(() => {
-    if (!pool.length) return
+    if (!pool.length) { setStrip([]); setWinner(null); return }
     // Don't land on the same recipe twice in a row when there's a choice
     const choices = pool.length > 1 ? pool.filter(r => r.id !== lastWinner.current?.id) : pool
     const win = pickRandom(choices)
@@ -62,25 +85,20 @@ export default function RecipeRoulette({ pool, poolLabel, iconFor, subFor, onOpe
     }))
   }, [pool])
 
-  // Spin straight away on open, and look up tonight's current dinner
+  // Spin straight away on open, and again whenever a toggle changes
+  useEffect(() => { spin() }, [spin])
+  // What's already planned for the day
   useEffect(() => {
-    spin()
-    apiFetch(`${SCRIPTS.CHORES}?type=dinner&date=${today}`)
-      .then(r => r.json()).then(d => setTonight(d && d.name ? d.name : null))
-      .catch(() => {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+    loadPlans(day, 1).then(d => setTonight(d[0]?.name || null)).catch(() => {})
+  }, [day])
 
   async function setAsDinner() {
     if (!winner) return
     setSaving(true); setError('')
     try {
-      const fd = new FormData()
-      fd.append('type', 'dinner'); fd.append('action', 'set')
-      fd.append('date', today); fd.append('name', winner.name); fd.append('recipeId', String(winner.id))
-      await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+      await planDinner(day, winner)
       setTonight(winner.name)
-      window.dispatchEvent(new CustomEvent('fh-dinner-changed'))
+      onPlanned?.(day, winner)
     } catch {
       setError("Couldn't save — try again")
     } finally {
@@ -93,10 +111,21 @@ export default function RecipeRoulette({ pool, poolLabel, iconFor, subFor, onOpe
   return (
     <div className="rc-overlay" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="rc-overlay-box rr-box" role="dialog" aria-label="Recipe Roulette">
-        <div className="rc-overlay-title"><Icon name="dice" size="1em" /> Recipe Roulette</div>
+        <div className="rc-overlay-title">
+          <Icon name="dice" size="1em" /> {day === todayStr() ? 'Recipe Roulette' : `Spin for ${dayName(day)}`}
+        </div>
+        <div className="rc-chips rr-narrow">
+          {[['fav', 'Family favorites', 'star'], ['tested', 'Skip untested', 'check'], ['quick', `Under ${UNDER_MIN} min`, 'clock']].map(([k, label, icon]) => (
+            <button key={k} className={`rc-chip rc-toggle${narrow[k] ? ' active' : ''}`} aria-pressed={narrow[k]} onClick={() => toggleNarrow(k)}>
+              <Icon name={icon} size="1em" /> {label}
+            </button>
+          ))}
+        </div>
         <div className="rr-pool">
-          Spinning from {pool.length} {poolLabel}
-          {tonight && <> · Tonight: <strong>{tonight}</strong></>}
+          {pool.length
+            ? <>Spinning from {pool.length} {poolLabel}</>
+            : <>Nothing left to spin — turn a toggle off</>}
+          {tonight && <> · {dayName(day)}: <strong>{tonight}</strong></>}
         </div>
 
         <div className={`rr-window${winner ? ' landed' : ''}`} aria-live="polite">
@@ -126,7 +155,7 @@ export default function RecipeRoulette({ pool, poolLabel, iconFor, subFor, onOpe
         {error && <div className="rc-overlay-status">{error}</div>}
 
         <div className="rr-actions">
-          <button className="rc-btn cancel" onClick={spin} disabled={!winner}>
+          <button className="rc-btn cancel" onClick={spin} disabled={!winner || pool.length < 2}>
             <Icon name="dice" size="1em" /> Spin again
           </button>
           <button className="rc-btn cancel" onClick={() => onOpen(winner)} disabled={!winner}>
@@ -134,8 +163,8 @@ export default function RecipeRoulette({ pool, poolLabel, iconFor, subFor, onOpe
           </button>
           <button className="rc-btn submit" onClick={setAsDinner} disabled={!winner || saving || isTonight}>
             {isTonight
-              ? <><Icon name="check" size="1em" /> Tonight&apos;s dinner</>
-              : saving ? 'Saving…' : tonight ? "Swap tonight's dinner" : "Make it tonight's dinner"}
+              ? <><Icon name="check" size="1em" /> {dayName(day) === 'Today' ? "Tonight's dinner" : `${dayName(day)}'s dinner`}</>
+              : saving ? 'Saving…' : tonight ? `Swap ${dinnerFor(day)}` : `Make it ${dinnerFor(day)}`}
           </button>
         </div>
       </div>

@@ -89,11 +89,23 @@
   font-weight: 600;
 }
 
+/* Family favorites / Meal prep / Quick, then More and Clear; wraps on
+   narrow screens rather than squeezing */
 .rc-filter-row {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 5px;
   align-items: center;
 }
+.rc-chip.rc-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* Category chips: full names, or short ones on phones */
+.rc-chip-short { display: none; }
 
 .rc-clear {
   background: none;
@@ -217,7 +229,6 @@
   white-space: nowrap;
 }
 .rc-badge-fav { color: var(--accent); }
-.rc-badge-kid { color: var(--accent3); }
 
 /* ── Detail ── */
 .rc-detail-title {
@@ -253,10 +264,9 @@
   color: var(--muted);
 }
 
-/* Status / kid-pick tags in the detail header */
+/* Status / family-favorite tags in the detail header */
 .rc-status-favorite { color: var(--accent); border-color: rgba(232, 184, 109, 0.5); }
 .rc-status-tested   { color: var(--accent6); border-color: rgba(136, 201, 168, 0.45); }
-.rc-kid             { color: var(--accent3); border-color: rgba(135, 206, 235, 0.45); }
 
 .rc-desc {
   margin: 0 0 12px;
@@ -335,6 +345,10 @@
   gap: 4px;
 }
 .rc-ingredients li::marker { color: var(--accent); }
+/* Tap an ingredient or step to check it off while cooking */
+.rc-check { cursor: pointer; border-radius: 4px; transition: color 0.15s, opacity 0.15s; }
+.rc-check:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rc-check.done { color: var(--muted); opacity: 0.6; text-decoration: line-through; text-decoration-color: var(--accent); }
 .rc-steps li { padding-left: 4px; }
 .rc-steps li::marker { color: var(--accent); font-weight: 600; }
 
@@ -352,17 +366,6 @@
 }
 .rc-open-link:hover { opacity: 0.85; }
 
-.rc-placeholder {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: var(--fs-md);
-}
-.rc-placeholder-icon { font-size: var(--fs-2xl); opacity: 0.6; }
 
 /* ── Add modal ── */
 .rc-overlay {
@@ -602,16 +605,134 @@
   .recipes-content.has-selection .rc-detail { display: flex; }
   .rc-back { display: inline-block; }
   .rc-overlay-row { flex-direction: column; }
-  /* Categories: one swipeable row instead of four wrapped rows, so the
-     recipe list keeps most of the screen. The fade hints there's more. */
-  .rc-filters > .rc-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-right: -14px;
-    padding-right: 14px;
-    mask-image: linear-gradient(to right, #000 85%, transparent);
-  }
-  .rc-filters > .rc-chips::-webkit-scrollbar { display: none; }
-  .rc-filters > .rc-chips .rc-chip { flex-shrink: 0; white-space: nowrap; }
+  /* Categories: short names, wrapped, so every one is on screen */
+  .rc-chip-long { display: none; }
+  .rc-chip-short { display: inline; }
+}
+
+/* ── This Week (WeekPlanner.jsx): the right pane when no recipe is open ── */
+.add-btn.rc-week-btn, .add-btn.wp-back { display: none; }   /* phones only — wider screens always show the week */
+.wp-days {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wp-day {
+  display: grid;
+  grid-template-columns: 4.6em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+}
+.wp-day.is-today { border-color: rgba(232, 184, 109, 0.6); box-shadow: inset 3px 0 0 var(--accent); }
+.wp-day.is-past { opacity: 0.55; }
+.wp-when { display: flex; flex-direction: column; line-height: 1.2; }
+.wp-dayname { font-weight: 700; font-size: var(--fs-md); color: var(--text); }
+.wp-day.is-today .wp-dayname { color: var(--accent); }
+.wp-date { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
+.wp-meal { min-width: 0; }
+.wp-meal-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+button.wp-meal-name:hover { color: var(--accent); }
+.wp-meal-name.is-plain { cursor: default; }
+.wp-icon { flex-shrink: 0; font-size: var(--fs-lg); }
+.wp-empty { color: var(--muted); font-style: italic; font-size: var(--fs-sm); }
+.wp-actions { display: flex; gap: 4px; }
+.wp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wp-btn:hover { color: var(--accent); border-color: var(--accent); }
+.wp-btn:disabled { opacity: 0.4; cursor: default; }
+.wp-clear:hover { color: #e07070; border-color: #e07070; }
+
+/* Pick a recipe for a day */
+.wp-pick { max-height: min(90vh, 720px); }
+.wp-pick-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -8px;
+}
+.wp-pick-list .rc-item { width: 100%; }
+.wp-fav { color: var(--accent); flex-shrink: 0; margin-left: auto; }
+
+/* Plan this recipe: day buttons */
+.wp-plan-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); color: var(--muted); }
+.wp-plan-days { display: flex; flex-direction: column; gap: 5px; }
+.wp-plan-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--tap);
+  padding: 6px 12px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+  cursor: pointer;
+}
+.wp-plan-day:hover:not(:disabled) { border-color: var(--accent); }
+.wp-plan-day:disabled { cursor: default; }
+.wp-plan-day.is-this { border-color: rgba(136, 201, 168, 0.6); }
+.wp-plan-when { font-weight: 600; }
+.wp-plan-what {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.wp-plan-day.is-this .wp-plan-what { color: var(--accent6); }
+
+/* Roulette's narrowing toggles */
+.rr-narrow { justify-content: center; }
+
+@media (max-width: 640px) {
+  .add-btn.rc-week-btn, .add-btn.wp-back { display: inline-flex; align-items: center; gap: 4px; }
+  .rc-add-label, .rc-edit-label { display: none; }
+  /* Day rows: the actions drop under the meal */
+  .wp-day { grid-template-columns: 4.2em minmax(0, 1fr); }
+  .wp-actions { grid-column: 2; }
 }

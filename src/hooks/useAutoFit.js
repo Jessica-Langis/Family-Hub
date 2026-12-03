@@ -46,10 +46,12 @@ function minFit() {
 }
 
 // Anything inside a tile that scrolls or clips can overflow without the
-// tile itself growing, so those get checked too. Pop-ups are excluded.
+// tile itself growing, so those get checked too. Pop-ups are excluded,
+// and so is anything marked data-fit-scroll: a list that's meant to
+// scroll (the recipe library), whose length shouldn't shrink the text.
 function clippersOf(el) {
   return [...el.querySelectorAll('*')].filter(d =>
-    getComputedStyle(d).overflowY !== 'visible' && !d.closest(OVERLAY_SELECTOR))
+    getComputedStyle(d).overflowY !== 'visible' && !d.closest(OVERLAY_SELECTOR) && !d.closest('[data-fit-scroll]'))
 }
 
 // Strict (no 1px tolerance): a "fits by rounding" tile would grow a
