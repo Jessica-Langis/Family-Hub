@@ -5,9 +5,9 @@ import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
 import { EVENT_PEOPLE } from '../../utils/calendar'
 import { directionsUrl } from '../../utils/wrestling'
-import { CATEGORIES, SEASONS, categoryOf, commitmentOf, isBeen, inSeason, seasonOf } from '../../utils/adventures'
+import { CATEGORIES, SEASONS, categoryOf, commitmentOf, isBeen, inSeason, seasonOf, isSaved, isSkipped } from '../../utils/adventures'
 import { hoursText } from '../../family/freeTime'
-import { driveText, seasonsText } from './OutingsBoard'
+import { driveText, seasonsText, InterestDots } from './OutingsBoard'
 
 // ── Pop-ups for the Outings tab ──
 
@@ -73,11 +73,13 @@ export function PlanForm({ initial, origDate, adventures, todayStr, freeOn, plan
   )
 }
 
-// Everything about one place
-export function AdventureDetail({ a, onPlan, onEdit, onBeen, onClose }) {
+// Everything about one place, and what the family thinks of it
+export function AdventureDetail({ a, onPlan, onEdit, onBeen, onSave, onSkip, onNotToday, onInterest, onClose }) {
   const cat = categoryOf(a)
   const c = commitmentOf(a)
   const been = isBeen(a)
+  const saved = isSaved(a)
+  const skipped = isSkipped(a)
   const facts = [
     ['Drive', driveText(a) + (c.driveKnown ? ' each way' : '. Add it so the board can tell what fits.')],
     ['Time there', `About ${hoursText(c.minutes)}${c.estimated ? ' (typical for this kind of outing)' : ''}`],
@@ -104,9 +106,23 @@ export function AdventureDetail({ a, onPlan, onEdit, onBeen, onClose }) {
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       {a.notes && <p className="out-detail-notes"><Icon name="note" size="1em" /> {a.notes}</p>}
+      <div className="out-detail-who">
+        <span>Who wants to go?</span>
+        <InterestDots a={a} onToggle={onInterest} size="is-big" />
+      </div>
       <div className="out-detail-links">
-        <button type="button" className={`hub-chip`} aria-pressed={been} onClick={onBeen}>
+        <button type="button" className="hub-chip" aria-pressed={saved} onClick={() => onSave(!saved)}>
+          <Icon name="star" size="1em" /> {saved ? 'On the bucket list' : 'Save to the bucket list'}
+        </button>
+        <button type="button" className="hub-chip" aria-pressed={been} onClick={onBeen}>
           <Icon name="check" size="1em" /> {been ? 'Been there' : 'Mark as been there'}
+        </button>
+      </div>
+      <div className="out-detail-links">
+        {!skipped && <button type="button" className="hub-chip" onClick={onNotToday}><Icon name="clock" size="1em" /> Not today</button>}
+        <button type="button" className="hub-chip" aria-pressed={skipped} onClick={() => onSkip(!skipped)}
+          title={skipped ? 'Suggest it again' : 'Stop suggesting it (it stays under All places)'}>
+          <Icon name="x" size="1em" /> {skipped ? 'Not for us · bring it back' : 'Not for us'}
         </button>
         <a className="wr-directions" href={directionsUrl(a.place || a.name)} target="_blank" rel="noreferrer">
           <Icon name="pin" size="1em" /> Directions <Icon name="external" size="0.85em" />

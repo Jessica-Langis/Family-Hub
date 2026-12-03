@@ -9,11 +9,14 @@ import { dateParts } from '../../utils/calendar'
 import { useIntent } from '../../utils/intents'
 import { now, flattenEvents } from '../../family/context'
 import { findOpportunities, opportunityFor, hoursText, clockText } from '../../family/freeTime'
-import { ADVENTURE_STARTERS, categoryOf, seasonOf } from '../../utils/adventures'
+import { announceChange } from '../../family/useFamilyData'
+import { ADVENTURE_STARTERS, FAMILY, categoryOf, seasonOf } from '../../utils/adventures'
+import { PollForm } from '../Glance/Bulletin'
 import { curateBoard } from './discover'
 import DiscoveryBoard from './OutingsBoard'
-import { UpcomingPanel, BucketPanel } from './OutingsSide'
+import { UpcomingPanel, BucketPanel, CollectionModal } from './OutingsSide'
 import { PlanForm, AdventureDetail, AdventureForm, PickDay } from './OutingsForms'
+import SurpriseUs from './OutingsSurprise'
 import './Outings.css'
 
 // ── Outings — find something to do together ───────────────────────────
@@ -23,13 +26,27 @@ import './Outings.css'
 // re-ranks the board for it; nothing picked shows the best ideas for the
 // season. Open time is never shown as something left undone.
 // Discover (main): four varied cards from the family's places, with why
-// each one is a good idea now (discover.js). Coming up + Bucket list
-// (side): what's planned, and every place with a been-there check.
+// each one is a good idea now (discover.js). Everyone says what they'd
+// like by tapping their initial on a card; Save puts a place on the
+// bucket list; Not today hides it on this screen until tomorrow; Not for
+// us stops suggesting it. Surprise Us spins for one; Vote starts a family
+// vote on the board (it shows on the Bulletin Board).
+// Coming up + Bucket list (side): what's planned, whose turn it is to
+// pick, and the bucket list in groups (All places opens every one).
 // Places: the Adventures sheet tab. Plans: the SundayPlans tab (one per
 // day, any day of the week; the name is from when it was Sundays only).
 const PLAN_DAYS = 91
 const addDays = (ds, k) => { const [y, m, d] = ds.split('-').map(Number); return dateParts(new Date(y, m - 1, d + k)) }
 const localDate = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d) }
+
+// Remembered on this screen only (localStorage)
+const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) || fallback } catch { return fallback } }
+const writeJson = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* private mode */ } }
+// "Not today": names put off, for today's date only
+const NOT_TODAY_KEY = 'out_not_today'
+// Who picks next takes turns with every outing that's happened; "Pass"
+// moves it along here until the next outing resets the turn
+const PASS_KEY = 'out_chooser_pass'
 
 function OppChip({ o, active, weather, onClick }) {
   return (
@@ -64,6 +81,14 @@ export default function Outings() {
   const [editing, setEditing] = useState(null)   // a place, or {} for a new one
   const [detail, setDetail] = useState(null)     // a place's id
   const [pickingDay, setPickingDay] = useState(false)
+  const [only, setOnly] = useState('')               // a family member's picks only
+  const [surprise, setSurprise] = useState(false)
+  const [voting, setVoting] = useState(null)         // initial PollForm fields
+  const [collection, setCollection] = useState(false)
+  const [note, setNote] = useState('')               // a short "done" message
+  const [notToday, setNotToday] = useState(() => readJson(NOT_TODAY_KEY, { date: '', names: [] }))
+  const [pass, setPass] = useState(() => readJson(PASS_KEY, { count: -1, skips: 0 }))
+  const polls = useHubTable('polls', { identity: ['question', 'created'] })
 
   const events = useMemo(() => flattenEvents(calDays, t), [calDays, todayStr])
   const planRows = useMemo(() => planTable.rows.filter(r => r.plan), [planTable.rows])
@@ -89,11 +114,36 @@ export default function Outings() {
     () => new Set(upcoming.map(p => (p.adventure || p.plan).toLowerCase())),
     [upcoming]
   )
-  const board = curateBoard(adventures.rows, { opp, category, planned, season, seed: todayStr, shuffle })
+  const hidden = useMemo(() => new Set(notToday.date === todayStr ? notToday.names : []), [notToday, todayStr])
+  const board = curateBoard(adventures.rows, { opp, category, planned, hidden, only, season, seed: todayStr, shuffle })
+
+  // Whose turn to pick: one turn per outing that's happened
+  const pastCount = planRows.filter(r => r.date < todayStr).length
+  const skips = pass.count === pastCount ? pass.skips : 0
+  const chooser = FAMILY[(pastCount + skips) % FAMILY.length]
+  const passTurn = () => { const next = { count: pastCount, skips: skips + 1 }; setPass(next); writeJson(PASS_KEY, next) }
+
+  const flash = text => { setNote(text); setTimeout(() => setNote(n => (n === text ? '' : n)), 4000) }
+  const putOff = a => {
+    const next = { date: todayStr, names: [...(notToday.date === todayStr ? notToday.names : []), a.name] }
+    setNotToday(next); writeJson(NOT_TODAY_KEY, next)
+    setDetail(null)
+    flash(`${a.name} is off the board until tomorrow`)
+  }
+  const interest = (a, who, on) => adventures.toggleMember(a, 'interested', who, on)
+  const save = (a, on) => adventures.update(a, { saved: on ? 'Yes' : 'No' })
+  const skip = (a, on) => { adventures.update(a, { skip: on ? 'Yes' : '' }); if (on) { setDetail(null); flash(`Won’t suggest ${a.name} again (it’s under All places)`) } }
+  const been = (a, on) => adventures.update(a, { been: on ? 'Yes' : '' })
+  const startVote = () => setVoting({
+    question: opp ? `Where should we go ${opp.kind === 'now' ? 'right now' : opp.label}?` : 'Where should we go next?',
+    kind: 'Outing',
+    options: board.cards.map(c => c.a.name).slice(0, 4),
+  })
   const present = new Set(adventures.rows.map(a => categoryOf(a).id))
   const have = new Set(adventures.rows.map(a => a.name.toLowerCase()))
   const starters = ADVENTURE_STARTERS.filter(a => !have.has(a.name.toLowerCase()))
-  const addStarters = () => adventures.addMany(starters.map(a => ({ ...a, been: '', drive: '' })))
+  // Starter ideas are suggestions, not the family's list: not saved
+  const addStarters = () => adventures.addMany(starters.map(a => ({ ...a, been: '', drive: '', added: todayStr, saved: '' })))
   const detailRow = detail != null ? adventures.rows.find(a => a.id === detail) : null
 
   const selectOpp = id => { setOppId(id); setShuffle(0) }
@@ -105,9 +155,9 @@ export default function Outings() {
 
   // Plan a place: for the free time picked, or the next free weekend day
   const nextOpenDay = () => (opps.find(o => ['weekend', 'open', 'holiday'].includes(o.kind)) || opps[0])?.date || addDays(todayStr, (7 - t.getDay()) % 7)
-  const planPlace = a => {
+  const planPlace = (a, when = opp) => {
     setDetail(null)
-    const when = opp || null
+    setSurprise(false)
     const time = when && when.date === todayStr && when.start != null ? when.start : null
     setPlanning({
       initial: {
@@ -150,9 +200,14 @@ export default function Outings() {
             </button>
           )}
         </div>
-        <button type="button" className="out-add" onClick={() => setEditing({})}>
-          <Icon name="plus" size="1em" /> Add an idea
-        </button>
+        <div className="out-strip-actions">
+          <button type="button" className="out-add is-surprise" onClick={() => setSurprise(true)} disabled={!adventures.rows.length}>
+            <Icon name="dice" size="1em" /> Surprise us
+          </button>
+          <button type="button" className="out-add" onClick={() => setEditing({})}>
+            <Icon name="plus" size="1em" /> Add an idea
+          </button>
+        </div>
       </div>
 
       <div className="out-main">
@@ -162,9 +217,15 @@ export default function Outings() {
           category={category}
           onCategory={c => { setCategory(c); setShuffle(0) }}
           present={present}
+          only={only}
+          onOnly={o => { setOnly(o); setShuffle(0) }}
           onShuffle={() => setShuffle(s => s + 1)}
+          onVote={startVote}
           onOpen={a => setDetail(a.id)}
-          onPlan={planPlace}
+          onPlan={a => planPlace(a)}
+          onInterest={interest}
+          onSave={save}
+          onNotToday={putOff}
           loading={adventures.status === 'loading'}
           isEmpty={adventures.rows.length === 0}
           starterCount={starters.length}
@@ -176,9 +237,12 @@ export default function Outings() {
           <UpcomingPanel
             plans={upcoming}
             loaded={planTable.status !== 'loading'}
+            chooser={adventures.rows.length ? chooser : null}
+            onChooser={() => { setOnly(only === chooser ? '' : chooser); setShuffle(0) }}
+            onPass={passTurn}
             onEdit={p => setPlanning({ initial: p, origDate: p.date })}
           />
-          <BucketPanel table={adventures} season={seasonOf(t)} onOpen={a => setDetail(a.id)} />
+          <BucketPanel table={adventures} todayStr={todayStr} onOpen={a => setDetail(a.id)} onBeen={been} onAll={() => setCollection(true)} />
         </div>
       </div>
 
@@ -200,7 +264,11 @@ export default function Outings() {
           a={detailRow}
           onPlan={() => planPlace(detailRow)}
           onEdit={() => { setEditing(detailRow); setDetail(null) }}
-          onBeen={() => adventures.update(detailRow, { been: /^(yes|true|y|1)$/i.test(detailRow.been || '') ? '' : 'Yes' })}
+          onBeen={() => been(detailRow, !/^(yes|true|y|1)$/i.test(detailRow.been || ''))}
+          onSave={on => save(detailRow, on)}
+          onSkip={on => skip(detailRow, on)}
+          onNotToday={() => putOff(detailRow)}
+          onInterest={interest}
           onClose={() => setDetail(null)}
         />
       )}
@@ -209,11 +277,28 @@ export default function Outings() {
           adventure={editing}
           starters={starters}
           onAddStarters={() => { addStarters(); setEditing(null) }}
-          onSave={fields => (editing.id ? adventures.update(editing, fields) : adventures.add({ been: '', ...fields }))}
+          // Someone adding a place themselves puts it on the bucket list
+          onSave={fields => (editing.id ? adventures.update(editing, fields) : adventures.add({ been: '', saved: 'Yes', added: todayStr, ...fields }))}
           onDelete={() => adventures.remove(editing)}
           onClose={() => setEditing(null)}
         />
       )}
+      {surprise && (
+        <SurpriseUs adventures={adventures.rows} opp={opp} opps={opps} planned={planned} hidden={hidden}
+          onPlan={(a, when) => planPlace(a, when)} onOpen={a => { setSurprise(false); setDetail(a.id) }} onClose={() => setSurprise(false)} />
+      )}
+      {collection && (
+        <CollectionModal rows={adventures.rows} season={seasonOf(t)} onOpen={a => setDetail(a.id)} onBeen={been} onClose={() => setCollection(false)} />
+      )}
+      {voting && (
+        <PollForm initial={voting} onClose={() => setVoting(null)}
+          onSave={p => {
+            polls.add(p); setVoting(null)
+            setTimeout(() => announceChange('polls'), 1500)
+            flash('Vote started. It’s on the Bulletin Board on At a Glance.')
+          }} />
+      )}
+      {note && <div className="out-toast" role="status">{note}</div>}
       {pickingDay && (
         <PickDay todayStr={todayStr} lastDay={addDays(todayStr, PLAN_DAYS - 1)} freeOn={freeOn} onPick={pickDay} onClose={() => setPickingDay(false)} />
       )}

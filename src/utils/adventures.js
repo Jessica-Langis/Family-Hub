@@ -77,6 +77,49 @@ export const inSeason = (a, season) => {
 }
 export const isBeen = a => /^(yes|true|y|1)$/i.test(String(a.been || ''))
 
+// ── The family's say ──
+// Interested: who wants to go (names, ";"-separated, written one tap at a
+// time with toggleMember). Saved: on the family bucket list. Not For Us:
+// "Yes" keeps it out of suggestions (it stays in the full list, and can
+// come back). Three separate things; planned is a fourth (SundayPlans).
+export const FAMILY = ['Mom', 'Dad', 'Tori', 'Nova']
+const YES = /^(yes|true|y|1)$/i
+export const interestOf = a => FAMILY.filter(n => String(a.interested || '').split(';').map(s => s.trim()).includes(n))
+export const isSkipped = a => YES.test(String(a.skip || ''))
+// Places from before the bucket list had its own column (no Added date)
+// were all deliberately put on the list, so they count as saved. New
+// ones: saved when someone adds it themselves, or taps Save.
+export const isSaved = a => YES.test(String(a.saved || '')) || (!/^no$/i.test(String(a.saved || '')) && !a.added)
+
+const daysSince = (ds, today) => {
+  const [y, m, d] = String(ds || '').split('-').map(Number)
+  if (!y) return Infinity
+  const [ty, tm, td] = today.split('-').map(Number)
+  return Math.round((new Date(ty, tm - 1, td) - new Date(y, m - 1, d)) / 864e5)
+}
+export const RECENT_DAYS = 30
+
+// The bucket list in groups, each place in its first group only:
+// everyone's in, most wanted (2+ people), just added to the list, never
+// tried, and worth doing again (been, and someone wants to go back).
+export function bucketGroups(adventures, todayStr) {
+  const live = adventures.filter(a => !isSkipped(a))
+  const groups = [
+    { id: 'everyone', label: 'Everyone’s in',     test: a => interestOf(a).length === FAMILY.length && !isBeen(a) },
+    { id: 'wanted',   label: 'Most wanted',       test: a => interestOf(a).length >= 2 && !isBeen(a), sort: (x, y) => interestOf(y).length - interestOf(x).length },
+    { id: 'recent',   label: 'Just added',        test: a => isSaved(a) && daysSince(a.added, todayStr) <= RECENT_DAYS, sort: (x, y) => (x.added < y.added ? 1 : -1) },
+    { id: 'never',    label: 'Never tried',       test: a => isSaved(a) && !isBeen(a) },
+    { id: 'again',    label: 'Let’s do it again', test: a => isBeen(a) && interestOf(a).length > 0 },
+  ]
+  const seen = new Set()
+  return groups.map(g => {
+    const items = live.filter(a => !seen.has(a.id) && g.test(a))
+    if (g.sort) items.sort(g.sort)
+    items.forEach(a => seen.add(a.id))
+    return { ...g, items }
+  }).filter(g => g.items.length)
+}
+
 // 0–1: how good this season is for the place. The category's seasonal
 // rating, lowered (not zeroed) when the family said it's best another time.
 export function seasonFit(a, season) {

@@ -1,6 +1,6 @@
 # Outings 2.0 — Phase 0: architecture review and plan
 
-Status: Phase 0 done. Phase 1 built (frontend). It's waiting on the Apps Script paste for its 4 new columns. Everything works without them; the new fields just don't save until then.
+Status: Phases 0–2 done. Phases 1–2 wait on one Apps Script paste: 8 new columns and the `toggle_member` action. Everything works without it; the new fields just don't save until then.
 Spec: "Home Base — Outings 2.0" (sections 1–17).
 
 ---
@@ -231,17 +231,23 @@ Legend: ✅ done · 🔶 current · ⬜ to do · ⏸ deferred
 - ✅ Mock data: all starters, 4 legacy rows (Type only), a future plan with a time
 - ✅ Old SundayPlanner / AdventuresPanel / `suggestFor` / `ADVENTURE_KINDS` / `MAX_DRIVE_MIN` removed
 - 🔶 Apps Script paste: Adventures `Category`, `Description`; SundayPlans `Time`, `Adventure`
-- ⏸ Who's Choosing moved to Phase 2 (it's about participation, and needs the interest data to be useful)
+- ✅ Who's Choosing done in Phase 2
 
 ### Phase 2 — Family participation
-- ⬜ GAS `toggle_member` action (also offered to poll votes)
-- ⬜ Interest dots in family colors; "who's tapping" picker (reuses `fh_voter`)
-- ⬜ Bucket list: Save/Remove; groups Everyone's Interested, Most Wanted, Recently Added, Never Tried, Let's Do It Again
-- ⬜ Add an Idea (quick form: name, category, who)
-- ⬜ Not Today (device-local) / Not for Us (shared)
-- ⬜ Start a Vote → `PollForm` prefilled, kind Outing
-- ⬜ Who's Choosing rotation
-- ⬜ Shared roulette reel extracted from RecipeRoulette; Surprise Us modes Anything Goes / Let's Go Now / Something New
+- ✅ GAS `toggle_member` action: adds or removes one name in a list cell inside the script lock, with an explicit on/off so a double tap can't flip it back. `useHubTable.toggleMember` updates the screen right away. (Poll votes can move to it later; they still overwrite the whole cell.)
+- ✅ Interest: four initials on each card and in the details, in family colors. Tapping your own initial is the "who". No picker, so one tap on the kiosk.
+- ✅ Saved / Not for us / interest kept separate:
+  - `saved` is Yes / No / blank. Rows from before (no Added date) count as saved; starter ideas don't.
+  - `skip` = Not for us. It's hidden from suggestions but stays under All places, and can be brought back.
+- ✅ Bucket list groups (`bucketGroups`): Everyone's in, Most wanted, Just added, Never tried, Let's do it again. Each place sits in its first group only. All places opens every place, sorted into Bucket list / Ideas / Been there / Not for us.
+- ✅ Add an idea: saved, with today's Added date
+- ✅ Not today: on this screen only, until midnight
+- ✅ Vote: `PollForm` prefilled with the board's places (kind Outing). It shows on the Bulletin Board.
+- ✅ Who picks next: takes turns by the number of past outings. Pass is per screen and resets after the next outing. Tap the name to see that person's picks.
+- ✅ `components/SpinReel` pulled out of Recipe Roulette (always animates). Surprise us has three modes: Anything goes (fits the picked time), Let's go now (fits the window open now or later today), Something new (nobody's been).
+- ✅ Ranking: +0.6 per interested person. Themes "Everyone's interested" and "Family favorite". The why line names who wants to go.
+- ✅ Checked at kiosk, portrait and phone sizes with no console errors; Recipe Roulette still spins
+- 🔶 Apps Script paste: Adventures `Interested`, `Saved`, `Not For Us`, `Added`, plus the `toggle_member` action
 
 ### Phase 3 — Contextual intelligence
 - ⬜ Eligibility (time incl. round-trip drive, weather, temperature, daylight, season, hours, budget) with explicit "unknown" results

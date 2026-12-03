@@ -90,5 +90,17 @@ export default function useHubTable(type, { key, identity = [], refreshMs } = {}
     return send('upsert', fields)
   }, [send, key])
 
-  return { rows, status, saveError, reload: load, add, addMany, update, remove, upsert }
+  // Add or take away one name in a list field ("Tori;Nova"). The sheet
+  // does it inside its lock, so two people tapping at once both count
+  // (an update() of the whole list would let the last save win).
+  const toggleMember = useCallback((row, field, member, on) => {
+    const next = list => {
+      const names = String(list || '').split(';').map(s => s.trim()).filter(n => n && n !== member)
+      return (on ? [...names, member] : names).join(';')
+    }
+    setRows(rs => rs.map(r => (r.id === row.id ? { ...r, [field]: next(r[field]) } : r)))
+    return send('toggle_member', { idx: row.id, expect: expectOf(row), field, member, on: on ? 'true' : 'false' })
+  }, [send, expectOf])
+
+  return { rows, status, saveError, reload: load, add, addMany, update, remove, upsert, toggleMember }
 }

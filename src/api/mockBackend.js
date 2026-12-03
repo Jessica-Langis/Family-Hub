@@ -289,6 +289,9 @@ const hubStores = {
     id: i + 2, been: i === 1 ? 'Yes' : '', notes: i === 0 ? 'Discover Pass for parking' : '', addedBy: i === 3 ? 'Nova' : i === 13 ? 'Mom' : '',
     drive: ['30', '20', '45', '', '50', '25', '15', '40', '35', '', '20', '10', '12', '25', '', '15'][i] ?? '', ...a,
     ...(i < 4 ? { kind: ['Hike', 'Hike', 'Snow', 'Paddle'][i], category: '', about: '' } : {}),
+    // Who wants to go; the last three are ideas added lately (Anjou saved)
+    interested: { 1: 'Nova;Dad', 4: 'Tori;Nova', 9: 'Mom;Dad;Tori;Nova', 13: 'Mom;Dad', 7: 'Tori' }[i] || '',
+    ...(i >= 13 ? { added: daysFromToday(-3), saved: i === 13 ? 'Yes' : '' } : {}),
   })),
   sunday_plans: [
     { id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' },
@@ -324,7 +327,7 @@ const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key', shoppin
 function hubWrite(type, action, fields) {
   const store = hubStores[type]
   const nextId = () => store.reduce((m, r) => Math.max(m, r.id), 1) + 1
-  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows'].includes(k)))
+  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows', 'field', 'member', 'on'].includes(k)))
   if (action === 'add') { store.push({ id: nextId(), ...pick(fields) }); return { status: 'ok' } }
   if (action === 'add_many') {
     JSON.parse(fields.rows || '[]').forEach(r => store.push({ id: nextId(), ...pick(r) }))
@@ -336,14 +339,17 @@ function hubWrite(type, action, fields) {
     if (row) Object.assign(row, pick(fields)); else store.push({ id: nextId(), ...pick(fields) })
     return { status: 'ok' }
   }
-  if (action === 'update' || action === 'delete') {
+  if (action === 'update' || action === 'delete' || action === 'toggle_member') {
     const expect = fields.expect ? JSON.parse(fields.expect) : {}
     const ok = r => Object.entries(expect).every(([k, v]) => (r[k] ?? '') === String(v))
     const row = store.find(r => r.id === Number(fields.idx) && ok(r))
       || (Object.keys(expect).length ? store.find(ok) : null)
     if (!row) return { error: 'row not found' }
     if (action === 'update') Object.assign(row, pick(fields))
-    else {
+    else if (action === 'toggle_member') {
+      const names = String(row[fields.field] || '').split(';').map(s => s.trim()).filter(n => n && n !== fields.member)
+      row[fields.field] = (fields.on === 'true' ? [...names, fields.member] : names).join(';')
+    } else {
       // Rows below a deleted one move up, like a sheet
       hubStores[type] = store.filter(r => r !== row).map(r => r.id > row.id ? { ...r, id: r.id - 1 } : r)
     }

@@ -523,68 +523,8 @@
 .add-btn.rc-spin:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .rr-box { gap: 12px; }
-.rr-pool { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: break-word; }
-.rr-pool strong { color: var(--text); font-weight: 600; }
 
-/* Three-row window over a tall strip of names; the strip slides up and
-   eases to a stop with the winner in the middle row. Rows are a fixed
-   height so the slide lines up — reel names cap at two lines; the
-   winner's full name is always shown in full below the reel. */
-.rr-window {
-  --rr-row: 3.2em;
-  position: relative;
-  height: calc(var(--rr-row) * 3);
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  font-size: var(--fs-md);
-  /* fade the top and bottom rows so the middle one reads as "the pick" */
-  mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent);
-}
-.rr-strip { will-change: transform; }
-.rr-row {
-  height: var(--rr-row);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 16px;
-  color: var(--text);
-}
-.rr-icon { flex-shrink: 0; font-size: var(--fs-lg); }
-.rr-name {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  line-height: 1.25;
-  overflow-wrap: break-word;
-}
-/* Highlight band behind the middle row */
-.rr-marker {
-  position: absolute;
-  left: 6px; right: 6px;
-  top: var(--rr-row);
-  height: var(--rr-row);
-  border: 2px solid var(--accent);
-  border-radius: 10px;
-  pointer-events: none;
-  transition: box-shadow 0.3s, background 0.3s;
-}
-.rr-window.landed .rr-marker {
-  background: rgba(232, 184, 109, 0.12);
-  box-shadow: 0 0 18px rgba(232, 184, 109, 0.35);
-}
-
-.rr-result { text-align: center; min-height: 3.2em; }
-.rr-winner {
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  color: var(--accent);
-  overflow-wrap: break-word;
-}
-.rr-sub { font-size: var(--fs-sm); color: var(--muted); }
-
+/* The reel itself is components/SpinReel */
 .rr-actions {
   display: flex;
   flex-wrap: wrap;
@@ -593,9 +533,6 @@
 }
 .rr-actions .rc-btn { display: inline-flex; align-items: center; gap: 6px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .rr-marker { transition: none; }
-}
 
 /* ── Phone: one column, list ⇄ recipe ── */
 @media (max-width: 640px) {

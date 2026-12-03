@@ -110,6 +110,7 @@
 .out-cards[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
 
 .out-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -255,6 +256,133 @@
 .out-detail-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .out-form-note { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--accent); }
 
+/* ── Phase 2: the family's say ── */
+.out-strip-actions { display: flex; gap: 6px; flex-shrink: 0; }
+.out-add.is-surprise {
+  border-color: color-mix(in srgb, var(--accent2) 55%, transparent);
+  background: color-mix(in srgb, var(--accent2) 14%, transparent);
+  color: var(--accent2);
+}
+.out-add:disabled { opacity: 0.4; }
+
+/* Not today: a quiet x in the card's corner */
+.out-card-skip {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  opacity: 0.55;
+}
+.out-card-skip:hover { opacity: 1; background: rgba(255, 255, 255, 0.06); }
+.out-card-top { padding-right: 30px; }
+.out-btn.is-on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.out-card-actions { align-items: center; }
+
+/* Who wants to go: tappable initials in each person's color */
+.out-dots { display: inline-flex; gap: 4px; margin-left: auto; }
+.out-dot {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid color-mix(in srgb, var(--person) 45%, transparent);
+  border-radius: 50%;
+  background: none;
+  color: color-mix(in srgb, var(--person) 70%, var(--muted));
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.out-dot[aria-pressed="true"] { background: var(--person); border-color: var(--person); color: var(--bg); }
+.out-dot:active { transform: scale(0.9); }
+.out-dots.is-big .out-dot { width: var(--tap); height: var(--tap); font-size: var(--fs-sm); }
+
+.out-cat.is-only {
+  --tint: var(--person);
+  background: color-mix(in srgb, var(--person) 20%, transparent);
+  border-color: color-mix(in srgb, var(--person) 60%, transparent);
+  color: var(--person);
+  font-weight: 700;
+}
+
+/* Who picks next */
+.out-chooser { display: flex; align-items: center; gap: 8px; padding: 8px 14px 0; font-size: var(--fs-sm); color: var(--muted); }
+.out-chooser-name {
+  min-height: 32px;
+  padding: 2px 12px;
+  border: 1px solid color-mix(in srgb, var(--person) 55%, transparent);
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--person) 14%, transparent);
+  color: var(--person);
+  font: inherit;
+  font-weight: 700;
+}
+.out-chooser-pass { margin-left: auto; min-height: 32px; padding: 2px 10px; border: none; background: none; color: var(--muted); font: inherit; font-size: var(--fs-xs); text-decoration: underline; }
+
+/* Bucket list groups */
+.out-group {
+  padding: 8px 0 2px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.out-bucket-list > .out-group:first-child { padding-top: 2px; }
+.out-group + .out-bucket-row { border-top: none; }
+.out-fans { display: inline-flex; gap: 2px; flex-shrink: 0; }
+.out-fans i {
+  width: 1.6em;
+  height: 1.6em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--person);
+  color: var(--bg);
+  font-size: var(--fs-xs);
+  font-style: normal;
+  font-weight: 700;
+}
+.out-bucket-row.is-skipped .out-bucket-name { color: var(--muted); text-decoration: line-through; }
+.out-collection .hub-chips { margin-bottom: 4px; }
+
+.out-detail-who { display: flex; align-items: center; gap: 10px; font-size: var(--fs-sm); color: var(--muted); }
+.out-detail-who .out-dots { margin-left: 0; }
+
+/* Surprise us */
+.out-modes { display: flex; flex-wrap: wrap; gap: 6px; }
+.out-modes .hub-chip { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); }
+.out-reel-icon { width: 1.4em; height: 1.4em; display: block; }
+.out-surprise .hub-modal-body { gap: 12px; }
+
+/* A short "done" message */
+.out-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h) + 16px);
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: min(90vw, 560px);
+  padding: 10px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: var(--fs-sm);
+  animation: out-reveal 0.3s ease-out both;
+}
+
 /* ── Narrow / portrait: board on top, side column below ── */
 @media (max-width: 1000px) and (orientation: portrait) {
   .out-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); }
@@ -269,7 +397,10 @@
   .out-strip { flex-direction: column; }
   .out-opps { flex-wrap: wrap; overflow: visible; }
   .out-opp { flex: 1 1 calc(50% - 6px); }
+  .out-strip-actions { width: 100%; }
+  .out-strip-actions .out-add { flex: 1; }
   .out-add { min-height: var(--tap); justify-content: center; }
+  .out-card-actions { flex-wrap: wrap; }
   .out-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .out-side { flex-direction: column; }
   .out-side > .panel { flex: none; }

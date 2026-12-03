@@ -161,13 +161,14 @@ export function findOpportunities(events, t, { plans = {}, horizon = 60, max = 4
   // The next free school-night evening this week
   const eve = days.find(d => d.type === 'weekday' && d.date <= addDays(todayStr, 6)
     && d.windows.some(w => w.end === FREE_TIME.end && w.start <= 17 * 60 && !used.has(d.date)))
-  if (eve) add('evening', eve, eve.windows.find(w => w.end === FREE_TIME.end), `${dayWord(eve.date, todayStr)} evening`)
+  if (eve) add('evening', eve, eve.windows.find(w => w.end === FREE_TIME.end), `${dayWord(eve.date, todayStr).slice(0, 3).replace(/^Tom$/, 'Tomorrow')} evening`)
   // The next holiday or school break with time free
   const off = days.find(d => (d.type === 'holiday' || d.type === 'break') && best(d)?.minutes >= 3 * 60 && !used.has(d.date))
   if (off) add('holiday', off, best(off), `${dayWord(off.date, todayStr)} · ${off.holiday}`)
   // The next day open all day
   const open = days.find(d => d.dayOff && d.longest >= FREE_TIME.openDay && !used.has(d.date))
-  if (open) add('open', open, best(open), `Next open day · ${dayWord(open.date, todayStr)}`)
+  // Labeled by its day; the hours under it (9 AM–8 PM · 11 hrs) say it's wide open
+  if (open) add('open', open, best(open), dayWord(open.date, todayStr))
 
   return picks.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start - b.start)).slice(0, max)
 }

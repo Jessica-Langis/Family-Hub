@@ -1,9 +1,11 @@
 // ── The Discovery Board: which places to show, and why ────────────────
-// Pure functions (no React). Phase 1 of Outings 2.0: ranking is season
-// fit, places nobody's been first, and whether it fits the free time
-// picked. Phase 3 replaces `scoreOf` with the weighted scoring from one
-// config; the board's shape (variety, themes, reasons) stays.
-import { categoryOf, seasonFit, isBeen, fitsWindow, commitmentOf, bestSeasons } from '../../utils/adventures'
+// Pure functions (no React). Ranking (Outings 2.0 phases 1–2): season
+// fit, how many of the family want to go, places nobody's been first, and
+// whether it fits the free time picked. "Not for us" places and ones put
+// off with "Not today" stay off. Phase 3 replaces `scoreOf` with the
+// weighted scoring from one config; the board's shape (variety, themes,
+// reasons) stays.
+import { categoryOf, seasonFit, isBeen, fitsWindow, commitmentOf, bestSeasons, interestOf, isSkipped, FAMILY } from '../../utils/adventures'
 import { hoursText } from '../../family/freeTime'
 
 export const BOARD_SIZE = 4
@@ -18,6 +20,7 @@ function steady(s) {
 
 function scoreOf(a, { season, fit, seed }) {
   return seasonFit(a, season) * 3
+    + interestOf(a).length * 0.6
     + (isBeen(a) ? 0 : 1)
     + (fit === 'yes' ? 0.8 : 0)
     + steady(`${a.name}|${seed}`) * 0.9
@@ -44,7 +47,10 @@ function varied(ranked) {
 // What to call a card, so four cards don't all say the same thing
 function themeFor(r, opp, season, used) {
   const level = r.commitment.level.id
+  const fans = interestOf(r.a).length
   const options = [
+    fans === FAMILY.length && 'Everyone’s interested',
+    isBeen(r.a) && fans >= 2 && 'Family favorite',
     opp && ['now', 'later'].includes(opp.kind) && level === 'escape' && 'Let’s just go',
     r.category.id === 'different' && 'Something different',
     r.category.id === 'spontaneous' && 'Let’s just go',
@@ -63,12 +69,15 @@ function themeFor(r, opp, season, used) {
 // time itself (and its weather) is on the board's header and the strip.
 function whyFor(r, opp, season) {
   const best = bestSeasons(r.a)
-  const about = best.length === 1 && best[0] === season ? `Best in ${season.toLowerCase()}`
+  const fans = interestOf(r.a)
+  const about = fans.length === FAMILY.length ? 'Everyone wants to go'
+    : fans.length >= 2 ? `${fans.slice(0, -1).join(', ')} and ${fans[fans.length - 1]} want to go`
+    : best.length === 1 && best[0] === season ? `Best in ${season.toLowerCase()}`
     : best.includes(season) && best.length < 4 ? `Good in ${season.toLowerCase()}`
     : !isBeen(r.a) ? 'Nobody’s been yet'
     : r.fitSeason >= 0.75 ? `Good in ${season.toLowerCase()}`
     : 'Worth another visit'
-  if (!opp) return best.length ? about : `${about}, any time of year`
+  if (!opp) return best.length || fans.length >= 2 ? about : `${about}, any time of year`
   const total = hoursText(r.commitment.total)
   if (r.fit === 'yes') {
     const spare = opp.minutes - r.commitment.total
@@ -82,14 +91,17 @@ function whyFor(r, opp, season) {
 //   opp          the free time picked (or null for "anything")
 //   category     a category id, or '' for all
 //   planned      Set of lower-case names already planned ahead
+//   hidden       Set of names put off with "Not today" on this device
+//   only         a family member: just the places they want to go
 //   season       'Winter'…; seed: today's date; shuffle: how many times
 //                Shuffle was pressed
 // → { cards: [{ a, category, commitment, fit, theme, why }], total, tooLong }
-export function curateBoard(adventures, { opp = null, category = '', planned = new Set(), season, seed, shuffle = 0, size = BOARD_SIZE }) {
+export function curateBoard(adventures, { opp = null, category = '', planned = new Set(), hidden = new Set(), only = '', season, seed, shuffle = 0, size = BOARD_SIZE }) {
   let tooLong = 0
   const ranked = []
   for (const a of adventures) {
-    if (!a.name || planned.has(a.name.toLowerCase())) continue
+    if (!a.name || planned.has(a.name.toLowerCase()) || hidden.has(a.name) || isSkipped(a)) continue
+    if (only && !interestOf(a).includes(only)) continue
     const cat = categoryOf(a)
     if (category && cat.id !== category) continue
     const fit = opp ? fitsWindow(a, opp.minutes) : null
@@ -104,4 +116,15 @@ export function curateBoard(adventures, { opp = null, category = '', planned = n
   const used = new Map()
   const cards = picked.map(r => ({ ...r, theme: themeFor(r, opp, season, used), why: whyFor(r, opp, season) }))
   return { cards, total: order.length, tooLong }
+}
+
+// ── Surprise Us: what the reel may land on ──
+// Same rules as the board (not planned, not "Not for us", not put off
+// today, fits the free time), minus the ranking: any of these is fair.
+//   mode  'any' · 'now' (fits the window open right now) · 'new' (nobody's been)
+export function surprisePool(adventures, { opp = null, planned = new Set(), hidden = new Set(), mode = 'any' }) {
+  return adventures.filter(a => a.name
+    && !planned.has(a.name.toLowerCase()) && !hidden.has(a.name) && !isSkipped(a)
+    && (mode !== 'new' || !isBeen(a))
+    && (!opp || fitsWindow(a, opp.minutes) !== 'no'))
 }
