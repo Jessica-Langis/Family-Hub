@@ -130,16 +130,23 @@
   padding-left: 0.5em;
   border-left: 0.12em solid rgba(255, 255, 255, 0.35);
 }
+/* Each event's text scales to its own column (cqi = 1% of the column's
+   width), so a narrow column shrinks the text instead of breaking a word
+   mid-way or cutting it off. Not on "+N more": it sizes to its content. */
+.saver-event:not(.is-more) { container-type: inline-size; }
 .saver-event-time {
   display: flex;
   align-items: center;
   gap: 0.5em;
-  font-size: 0.8em;
+  font-size: min(0.8em, 11cqi);
   font-weight: 800;
   color: #FFD27A;
   white-space: nowrap;
+  overflow: hidden;
 }
 .saver-event-title {
+  /* About ten characters of a single word fit on one line */
+  font-size: min(1em, 15cqi);
   font-weight: 700;
   line-height: 1.12;
   overflow-wrap: break-word;
