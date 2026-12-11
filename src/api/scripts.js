@@ -15,20 +15,21 @@ export const MOCK_MODE = import.meta.env.DEV && import.meta.env.VITE_SKIP_AUTH =
 // client-only app calling GAS directly (anyone can still view-source the
 // live site), but they're at least not sitting in source control / repo
 // history for anyone browsing GitHub to find.
+// (The grocery list used to have its own script; it's in this one now.)
 export const SCRIPTS = MOCK_MODE ? {
-  GROCERY: 'mock://grocery',
   CHORES:  'mock://chores',
 } : {
-  GROCERY: import.meta.env.VITE_SCRIPT_GROCERY || '',
   CHORES:  import.meta.env.VITE_SCRIPT_CHORES  || '',
 }
 
-// ── Weather config (Open-Meteo, no key required) ──
-// Home lat/lon moved to env too — no reason the family's approximate
-// physical location needs to sit in a public repo.
+// ── Weather config (National Weather Service, no key required) ──
+// Home's location comes from VITE_WEATHER_LAT/LON, but rounded to about
+// 1 km at build time (see vite.config.js): never read those env values
+// here, or Vite would copy the precise ones into the public site.
+/* global __HOME_LAT__, __HOME_LON__ */
 export const WEATHER_CONFIG = {
-  lat:      Number(import.meta.env.VITE_WEATHER_LAT) || 0,
-  lon:      Number(import.meta.env.VITE_WEATHER_LON) || 0,
+  lat:      Number(__HOME_LAT__) || 0,
+  lon:      Number(__HOME_LON__) || 0,
   timezone: import.meta.env.VITE_WEATHER_TZ || 'America/Los_Angeles',
 }
 

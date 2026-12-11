@@ -1,10 +1,9 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import Icon from '../../components/Icon/Icon'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
-import { SCRIPTS, apiFetch } from '../../api/scripts'
 import useHubTable from '../../api/useHubTable'
 import useFamilyData, { announceChange } from '../../family/useFamilyData'
 import useWakeLock from '../../hooks/useWakeLock'
@@ -23,18 +22,13 @@ import { Section } from './unwindShared'
 // Shopping mode is a big-button, one-tap list for the store. "From
 // recipes" pulls ingredients from planned dinners or any recipe — you
 // pick what you actually need; nothing's assumed missing.
+// The list is the Shopping table's rows marked On List (in the main Apps
+// Script, behind sign-in); the rest of each row is the item's details.
+// Taking an item off keeps its row, for Recently bought.
 const ICON = { Groceries: 'basket', 'Home & Hardware': 'house', 'Household Essentials': 'check', Pets: 'heart', Other: 'note' }
 const nowIso = () => new Date().toISOString()
 
-async function groceryPost(fields) {
-  const fd = new FormData()
-  Object.entries(fields).forEach(([k, v]) => fd.append(k, v))
-  await apiFetch(SCRIPTS.GROCERY, { method: 'POST', body: fd })
-}
-
 export default function Shopping() {
-  const [names, setNames] = useState([])
-  const [status, setStatus] = useState('loading')
   const [quick, setQuick] = useState('')
   const [cat, setCat] = useState('')
   const [store, setStore] = useState('')
@@ -44,14 +38,9 @@ export default function Shopping() {
   const meta = useHubTable('shopping', { key: 'item' })
   const inputRef = useRef(null)
 
-  const load = useCallback(async () => {
-    try {
-      const data = await apiFetch(SCRIPTS.GROCERY).then(r => r.json())
-      const list = Array.isArray(data) ? data : (data?.items || data?.result || data?.data || [])
-      setNames(list.map(String)); setStatus('ok')
-    } catch { setStatus('error') }
-  }, [])
-  useEffect(() => { load() }, [load])
+  const isOn = r => /^yes$/i.test(r.onList || '')
+  const names = useMemo(() => meta.rows.filter(isOn).map(r => String(r.item)), [meta.rows])
+  const status = meta.status
 
   // Items ticked off on this device before (kept in the browser by the old
   // grocery list) carry over as bought, once
@@ -82,23 +71,15 @@ export default function Shopping() {
     const m = raw.trim().match(/^(\d+(?:\.\d+)?)\s*x?\s+(.+)$/i)
     const name = (m ? m[2] : raw).trim()
     if (!name) return
-    const existing = names.find(n => n.toLowerCase() === name.toLowerCase())
-    if (!existing) { setNames(ns => [...ns, name]); await groceryPost({ item: name }).catch(() => {}) }
-    meta.upsert({ item: existing || name, category: categorize(name), purchased: '', addedAt: nowIso(), ...(m ? { qty: m[1] } : {}), ...extra })
+    // Same item in any case ("milk" / "Milk") is one row
+    const existing = meta.rows.find(r => String(r.item).toLowerCase() === name.toLowerCase())
+    meta.upsert({ item: existing ? existing.item : name, onList: 'Yes', category: existing?.category || categorize(name), purchased: '', addedAt: nowIso(), ...(m ? { qty: m[1] } : {}), ...extra })
     changed()
   }
   function onQuick(e) { e.preventDefault(); const v = quick; setQuick(''); add(v, cat ? { category: cat } : {}) }
   const toggle = i => { meta.upsert({ item: i.name, purchased: i.purchased ? '' : 'Yes', purchasedAt: i.purchased ? '' : nowIso(), category: i.category }); changed() }
-  async function remove(i) {
-    setNames(ns => ns.filter(n => n !== i.name))
-    await groceryPost({ action: 'delete', item: i.name }).catch(() => {}); load(); changed()
-  }
-  async function clearBought() {
-    const list = bought.map(i => i.name)
-    setNames(ns => ns.filter(n => !list.includes(n)))
-    for (const n of list) await groceryPost({ action: 'delete', item: n }).catch(() => {})
-    load(); changed()
-  }
+  function remove(i) { meta.upsert({ item: i.name, onList: '' }); changed() }
+  function clearBought() { bought.forEach(i => meta.upsert({ item: i.name, onList: '' })); changed() }
 
   const row = (i, big = false) => (
     <div key={i.name} className={`sh-item${i.purchased ? ' is-bought' : ''}${big ? ' is-big' : ''}`}>

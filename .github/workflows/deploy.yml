@@ -33,7 +33,6 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_SCRIPT_GROCERY:     ${{ secrets.VITE_SCRIPT_GROCERY }}
           VITE_SCRIPT_CHORES:      ${{ secrets.VITE_SCRIPT_CHORES }}
           VITE_WEATHER_LAT:        ${{ secrets.VITE_WEATHER_LAT }}
           VITE_WEATHER_LON:        ${{ secrets.VITE_WEATHER_LON }}

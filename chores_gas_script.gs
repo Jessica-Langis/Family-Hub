@@ -63,8 +63,10 @@
 //    CraftRequests    Item, Who, Machine, Details, Needed By, Status,
 //                     Requested  (no longer shown in the app; kept as-is)
 //    Shopping         Item, Category, Qty, Note, Store, Purchased, Purchased At,
-//                     Added At — details for the grocery list's items (the
-//                     list itself stays in the grocery script), by item name
+//                     Added At, On List — the family's shopping list: a row
+//                     with On List = Yes is on the list; the rest of the row
+//                     is its details. (Moved here from the separate grocery
+//                     script in December 2026 — see groceryList below.)
 //    Movies (watch)   Title, Type, Status + Service, Season, Episode, Group,
 //                     Runtime, Moods, Flags, Audience, Notes, Poster,
 //                     Description, Release, Rating, Last Watched, Planned —
@@ -161,6 +163,21 @@ function getSheet(name) {
   return SpreadsheetApp.openById(SS_ID).getSheetByName(name);
 }
 
+// Text someone typed, kept exactly as typed. Sheets reads a value that
+// starts with = + - or @ as a formula, and drops a leading apostrophe;
+// a leading apostrophe of its own tells Sheets "this is text" and isn't
+// stored, so "=1+1" stays "=1+1" and "'tis" stays "'tis". Used for every
+// typed value written to a sheet (numbers and dates are left as they are).
+function plainText(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v !== 'string') return v;
+  return /^[=+\-@']/.test(v) ? "'" + v : v;
+}
+// The same for a whole row read back and written again
+function plainRow(row) {
+  return row.map(function (v) { return plainText(v); });
+}
+
 // ── MealIdeas columns are found by HEADER NAME, not position ──
 // So columns can be reordered or added in the sheet without breaking the
 // app. Key = name the app uses; value = header text(s) it may appear as
@@ -204,7 +221,7 @@ function mealApplyParams(row, cols, p) {
   if (p.recipe === undefined && p.link !== undefined) p.recipe = p.link;
   for (var key in MEAL_FIELDS) {
     if (key === 'mealId') continue; // only the script assigns IDs
-    if (p[key] !== undefined && cols[key] != null) row[cols[key]] = p[key];
+    if (p[key] !== undefined && cols[key] != null) row[cols[key]] = plainText(p[key]);
   }
 }
 
@@ -411,7 +428,7 @@ function setDinnerPlan(dateStr, name, recipeRow, mealId) {
   var sheet = dinnerSheet(true);
   dinnerIdHeader(sheet);
   var rows = sheet.getDataRange().getValues();
-  var values = [[dateStr, name, recipeRow || '', new Date(), mealId || '']];
+  var values = [[dateStr, plainText(name), recipeRow || '', new Date(), mealId || '']];
   for (var i = 1; i < rows.length; i++) {
     if (dinnerDateKey(rows[i][0]) === dateStr) {
       sheet.getRange(i + 1, 1, 1, 5).setValues(values);
@@ -496,7 +513,7 @@ var HUB_TABLES = {
   } },
   shopping: { sheet: 'Shopping', key: 'item', fields: {
     item: 'Item', category: 'Category', qty: 'Qty', note: 'Note', store: 'Store',
-    purchased: 'Purchased', purchasedAt: 'Purchased At', addedAt: 'Added At'
+    purchased: 'Purchased', purchasedAt: 'Purchased At', addedAt: 'Added At', onList: 'On List'
   } },
   // The existing Movies tab (Title / Type / Status), grown with new columns
   watch: { sheet: 'Movies', fields: {
@@ -594,9 +611,7 @@ function hubRead(type) {
 function hubSetFields(sheet, cols, cfg, row, src) {
   Object.keys(cfg.fields).forEach(function (f) {
     if (src[f] === undefined || !cols[f]) return;
-    var v = String(src[f]);
-    if (/^[=+\-@]/.test(v)) v = "'" + v;
-    sheet.getRange(row, cols[f]).setNumberFormat('@').setValue(v);
+    sheet.getRange(row, cols[f]).setNumberFormat('@').setValue(plainText(String(src[f])));
   });
 }
 
@@ -656,7 +671,7 @@ function hubWrite(type, action, p) {
         .map(function (n) { return n.trim(); })
         .filter(function (n) { return n && n !== member; });
       if (p.on === 'true') names.push(member);
-      cell.setNumberFormat('@').setValue(names.join(';'));
+      cell.setNumberFormat('@').setValue(plainText(names.join(';')));
       return { status: 'ok', value: names.join(';') };
     }
     if (action === 'update' || action === 'delete') {
@@ -670,6 +685,68 @@ function hubWrite(type, action, p) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ─────────────────────────────────────────────
+//  GROCERY LIST — the Shopping tab's rows with On List = Yes
+//  (Until December 2026 the list lived in its own Apps Script, which
+//  answered without a session. It now goes through this script's
+//  session gate like everything else.) Item names match regardless of
+//  case, so adding "milk" puts "Milk" back on the list. Taking an item
+//  off keeps its row (category, store, when it was bought), which is what
+//  "Recently bought" in the app reads.
+// ─────────────────────────────────────────────
+function groceryList() {
+  return hubRead('shopping')
+    .filter(function (r) { return /^yes$/i.test(r.onList || ''); })
+    .map(function (r) { return r.item; });
+}
+function groceryFind(name) {
+  var want = String(name || '').trim().toLowerCase();
+  var rows = hubRead('shopping');
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i].item || '').trim().toLowerCase() === want) return rows[i];
+  }
+  return null;
+}
+function groceryWrite(action, item) {
+  item = String(item || '').trim();
+  if (!item) return { error: 'item needed' };
+  var found = groceryFind(item);
+  var name = found ? found.item : item;
+  if (action === 'add') {
+    var stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd'T'HH:mm:ssXXX");
+    return hubWrite('shopping', 'upsert', { item: name, onList: 'Yes', purchased: '', addedAt: stamp });
+  }
+  if (action === 'delete') {
+    if (!found || !/^yes$/i.test(found.onList || '')) return { status: 'ok' }; // already off the list
+    return hubWrite('shopping', 'upsert', { item: name, onList: '' });
+  }
+  return { error: 'unknown grocery action: ' + action };
+}
+
+// ── One-time move from the old grocery script (run from the editor) ──
+// 1. Project Settings → Script Properties → add OLD_GROCERY_URL = the old
+//    grocery script's web app URL (the app's VITE_SCRIPT_GROCERY value)
+// 2. previewGroceryImport — logs what would be added; changes nothing
+// 3. importGroceryList    — adds each item not already on the list
+// Safe to run again: items already on the list are skipped. Afterwards,
+// delete OLD_GROCERY_URL and archive the old script's deployment.
+function previewGroceryImport() { groceryImport_(true); }
+function importGroceryList() { groceryImport_(false); }
+function groceryImport_(dry) {
+  var url = _props.getProperty('OLD_GROCERY_URL');
+  if (!url) { Logger.log('Add the OLD_GROCERY_URL script property (the old grocery script\'s web app URL) first.'); return; }
+  var d = JSON.parse(UrlFetchApp.fetch(url, { muteHttpExceptions: true }).getContentText());
+  var old = (Array.isArray(d) ? d : (d && (d.items || d.result || d.data)) || [])
+    .map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+  var have = groceryList().map(function (n) { return String(n).toLowerCase(); });
+  var toAdd = old.filter(function (n) { return have.indexOf(n.toLowerCase()) === -1; });
+  Logger.log((dry ? 'PREVIEW — nothing changed. ' : '') + 'Old list: ' + old.length + ' items; already on the new list: ' +
+    (old.length - toAdd.length) + '; ' + (dry ? 'would add' : 'adding') + ': ' + toAdd.length);
+  if (dry) return;
+  toAdd.forEach(function (n) { groceryWrite('add', n); });
+  Logger.log('Done. The new list has ' + groceryList().length + ' items.');
 }
 
 // ─────────────────────────────────────────────
@@ -746,8 +823,29 @@ function createSession(email) {
   var now     = new Date();
   var expires = new Date(now.getTime() + SESSION_DAYS * 24 * 60 * 60 * 1000);
   var fmt     = "yyyy-MM-dd'T'HH:mm:ssXXX";
+  try { pruneSessions(sheet, now); } catch (e) { /* tidying must never block a sign-in */ }
   sheet.appendRow([token, email, Utilities.formatDate(now, tz, fmt), Utilities.formatDate(expires, tz, fmt)]);
   return { token: token, expiresAt: Utilities.formatDate(expires, tz, fmt) };
+}
+
+// Expired sessions are removed whenever someone signs in, so the Sessions
+// tab (read on every request) stays short. Only rows whose expiry date
+// has passed go; an unreadable date is left alone. Removed bottom-up, so
+// the row numbers still to check don't shift. Sheets won't delete a tab's
+// only remaining row, so that one is emptied instead.
+function pruneSessions(sheet, now) {
+  var last = sheet.getLastRow();
+  if (last < 1) return 0;
+  var rows = sheet.getRange(1, 1, last, 4).getValues();
+  var removed = 0;
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var exp = new Date(rows[i][3]);
+    if (!rows[i][0] || isNaN(exp.getTime()) || exp >= now) continue;
+    if (sheet.getMaxRows() - sheet.getFrozenRows() > 1) sheet.deleteRow(i + 1);
+    else sheet.getRange(i + 1, 1, 1, 4).clearContent();
+    removed++;
+  }
+  return removed;
 }
 
 // ─────────────────────────────────────────────
@@ -763,14 +861,14 @@ function setThisWeek(tabName, newValue, previous) {
   }
   var lastRow = sheet.getLastRow();
   var existing = lastRow > 0 ? sheet.getRange(1, 1, lastRow, 2).getValues() : [];
-  var newRows = [[newValue, today]];
+  var newRows = [[plainText(newValue), today]];
   var prevText = existing.length > 0 ? String(existing[0][0] || '').trim() : '';
   if (prevText && prevText !== newValue) {
-    newRows.push([prevText, existing[0][1] || '']);
+    newRows.push([plainText(prevText), existing[0][1] || '']);
   }
   for (var i = 1; i < existing.length && newRows.length < 4; i++) {
     var t = String(existing[i][0] || '').trim();
-    if (t) newRows.push([t, existing[i][1]]);
+    if (t) newRows.push([plainText(t), existing[i][1]]);
   }
   sheet.clearContents();
   sheet.getRange(1, 1, newRows.length, 2).setValues(newRows);
@@ -1051,6 +1149,12 @@ function doGet(e) {
     }
   }
 
+  // ── GROCERY LIST ── ?type=grocery → ["Milk", …]
+  if (type === 'grocery') {
+    try { return json(groceryList()); }
+    catch (err) { return json({ error: 'grocery read error: ' + err.toString() }); }
+  }
+
   // ── HUB TABLES (wrestling, packing, adventures, Sunday plans, crafts) ──
   if (HUB_TABLES.hasOwnProperty(type)) {
     try { return json(hubRead(type)); }
@@ -1185,20 +1289,20 @@ function doPost(e) {
     var sheet = getSheet('Chores');
     if (action === 'add') {
       // Column F (old Weight) is left blank so Notes/CompletedAt stay in G/H
-      sheet.appendRow([p.name || '', p.who || '', p.frequency || '', p.dueDate || '', false, '', p.notes || '', '',
-        p.category || '', p.season || '', p.subtasks || '', p.scene || '']);
+      sheet.appendRow([plainText(p.name || ''), plainText(p.who || ''), plainText(p.frequency || ''), plainText(p.dueDate || ''), false, '', plainText(p.notes || ''), '',
+        plainText(p.category || ''), plainText(p.season || ''), plainText(p.subtasks || ''), plainText(p.scene || '')]);
       return json({ status: 'ok' });
     }
     if (action === 'update') {
       var row = parseInt(p.idx);
       if (row > 0) {
-        sheet.getRange(row, 1).setValue(p.name      || '');
-        sheet.getRange(row, 2).setValue(p.who       || '');
-        sheet.getRange(row, 3).setValue(p.frequency || '');
-        if (p.dueDate !== undefined) sheet.getRange(row, 4).setValue(p.dueDate || '');
-        if (p.notes !== undefined) sheet.getRange(row, 7).setValue(p.notes || '');
+        sheet.getRange(row, 1).setValue(plainText(p.name || ''));
+        sheet.getRange(row, 2).setValue(plainText(p.who || ''));
+        sheet.getRange(row, 3).setValue(plainText(p.frequency || ''));
+        if (p.dueDate !== undefined) sheet.getRange(row, 4).setValue(plainText(p.dueDate || ''));
+        if (p.notes !== undefined) sheet.getRange(row, 7).setValue(plainText(p.notes || ''));
         var extra = { category: 9, season: 10, subtasks: 11, scene: 12 };
-        for (var ek in extra) if (p[ek] !== undefined) sheet.getRange(row, extra[ek]).setNumberFormat('@').setValue(p[ek] || '');
+        for (var ek in extra) if (p[ek] !== undefined) sheet.getRange(row, extra[ek]).setNumberFormat('@').setValue(plainText(p[ek] || ''));
       }
       return json({ status: 'ok' });
     }
@@ -1229,14 +1333,14 @@ function doPost(e) {
   if (type === 'reminders') {
     var sheet = getSheet('Reminders');
     if (action === 'add') {
-      sheet.appendRow([p.text || '', p.date || '']);
+      sheet.appendRow([plainText(p.text || ''), plainText(p.date || '')]);
       return json({ status: 'ok' });
     }
     if (action === 'update') {
       var row = parseInt(p.idx);
       if (row > 0) {
-        sheet.getRange(row, 1).setValue(p.text || '');
-        sheet.getRange(row, 2).setValue(p.date || '');
+        sheet.getRange(row, 1).setValue(plainText(p.text || ''));
+        sheet.getRange(row, 2).setValue(plainText(p.date || ''));
       }
       return json({ status: 'ok' });
     }
@@ -1278,12 +1382,12 @@ function doPost(e) {
     var sheet = action === 'add' ? getOrCreateWishlistSheet(type) : getSheet(WISHLIST_SHEETS[type]);
     if (!sheet) return json({ error: WISHLIST_SHEETS[type] + ' tab not found' });
     if (action === 'add') {
-      sheet.appendRow([p.text || '']);
+      sheet.appendRow([plainText(p.text || '')]);
       return json({ status: 'ok' });
     }
     if (action === 'update') {
       var row = parseInt(p.idx);
-      if (row > 0) sheet.getRange(row, 1).setValue(p.text || '');
+      if (row > 0) sheet.getRange(row, 1).setValue(plainText(p.text || ''));
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
@@ -1297,7 +1401,7 @@ function doPost(e) {
   if (type === 'movies') {
     var sheet = getSheet('Movies');
     if (action === 'add') {
-      sheet.appendRow([p.title || '', p.mediaType || 'Movie', '']);
+      sheet.appendRow([plainText(p.title || ''), plainText(p.mediaType || 'Movie'), '']);
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
@@ -1311,7 +1415,7 @@ function doPost(e) {
   if (type === 'books') {
     var sheet = getSheet('Books');
     if (action === 'add') {
-      sheet.appendRow([p.title || '', p.author || '', '']);
+      sheet.appendRow([plainText(p.title || ''), plainText(p.author || ''), '']);
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
@@ -1349,6 +1453,7 @@ function doPost(e) {
         // columns the app doesn't edit are never blanked.
         var range = sheet.getRange(row, 1, 1, width);
         var current = range.getValues()[0];
+        current = plainRow(current); // cells read back stay text
         mealApplyParams(current, cols, p);
         range.setValues([current]);
       }
@@ -1366,7 +1471,7 @@ function doPost(e) {
     var sheet = getSheet('WhereAmI');
     if (!sheet) return json({ error: 'WhereAmI tab not found' });
     if (action === 'add') {
-      sheet.appendRow([p.name || '', p.location || '', p.date || '', p.time || '', p.endDate || '', p.phone || '']);
+      sheet.appendRow([plainText(p.name || ''), plainText(p.location || ''), plainText(p.date || ''), plainText(p.time || ''), plainText(p.endDate || ''), plainText(p.phone || '')]);
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
@@ -1381,14 +1486,14 @@ function doPost(e) {
     var sheet = getSheet('FamilyReminders');
     if (!sheet) return json({ error: 'FamilyReminders tab not found' });
     if (action === 'add') {
-      sheet.appendRow([p.text || '', p.date || '']);
+      sheet.appendRow([plainText(p.text || ''), plainText(p.date || '')]);
       return json({ status: 'ok' });
     }
     if (action === 'update') {
       var row = parseInt(p.idx);
       if (row > 0) {
-        sheet.getRange(row, 1).setValue(p.text || '');
-        sheet.getRange(row, 2).setValue(p.date || '');
+        sheet.getRange(row, 1).setValue(plainText(p.text || ''));
+        sheet.getRange(row, 2).setValue(plainText(p.date || ''));
       }
       return json({ status: 'ok' });
     }
@@ -1416,6 +1521,12 @@ function doPost(e) {
     }
   }
 
+  // ── GROCERY LIST ── action=add|delete, item
+  if (type === 'grocery') {
+    try { return json(groceryWrite(action, p.item)); }
+    catch (err) { return json({ error: 'grocery write error: ' + err.toString() }); }
+  }
+
   // ── HUB TABLES ──
   if (HUB_TABLES.hasOwnProperty(type)) {
     try { return json(hubWrite(type, action, p)); }
@@ -1427,8 +1538,8 @@ function doPost(e) {
     var sheet = getSheet('Bulletin');
     if (action === 'add') {
       var dateStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d/yyyy');
-      sheet.appendRow([p.text || '', p.who || 'Someone', dateStr, p.color || 'amber',
-        p.kind || 'Note', p.pinned || '', p.expires || '', '']);
+      sheet.appendRow([plainText(p.text || ''), plainText(p.who || 'Someone'), dateStr, plainText(p.color || 'amber'),
+        plainText(p.kind || 'Note'), plainText(p.pinned || ''), plainText(p.expires || ''), '']);
       return json({ status: 'ok' });
     }
     // Edit a note (only the fields sent change), or dismiss it: a dismissed
@@ -1443,7 +1554,7 @@ function doPost(e) {
       }
       if (action === 'dismiss') { sheet.getRange(bRow, 8).setValue('Yes'); return json({ status: 'ok' }); }
       var bCols = { text: 1, who: 2, kind: 5, pinned: 6, expires: 7 };
-      for (var bk in bCols) if (p[bk] !== undefined) sheet.getRange(bRow, bCols[bk]).setNumberFormat('@').setValue(String(p[bk]));
+      for (var bk in bCols) if (p[bk] !== undefined) sheet.getRange(bRow, bCols[bk]).setNumberFormat('@').setValue(plainText(String(p[bk])));
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
