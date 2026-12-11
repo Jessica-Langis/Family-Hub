@@ -1078,23 +1078,65 @@ function recordIdTabs_() {
   return out;
 }
 
-// Row count plus a fingerprint of every cell except the ID column
-function tabFingerprint_(tab) {
-  var sh = tab.sheet, last = sh.getLastRow(), width = sh.getLastColumn();
-  if (!last || !width) return { rows: 0, digest: 'empty' };
+// Each row as one line of text, leaving out the ID column (and trailing
+// blanks, since adding a column widens every row). Read-only.
+function tabRowsText_(sh, spec) {
+  var last = sh.getLastRow(), width = sh.getLastColumn();
+  if (!last || !width) return [];
   var vals = sh.getRange(1, 1, last, width).getDisplayValues();
-  var skip = -1;
-  if (tab.spec) skip = tab.spec.col - 1;
-  else skip = vals[0].map(function (h) { return String(h).trim().toLowerCase(); }).indexOf('row id');
+  var skip = spec ? spec.col - 1 : vals[0].map(function (h) { return String(h).trim().toLowerCase(); }).indexOf('row id');
   var text = vals.map(function (r) {
-    // Trailing blanks don't count (adding a column widens every row)
     var cells = r.filter(function (_, i) { return i !== skip; });
     while (cells.length && cells[cells.length - 1] === '') cells.pop();
     return cells.join('\u001f');
   });
   while (text.length && text[text.length - 1] === '') text.pop();
+  return text;
+}
+
+// Row count plus a fingerprint of every cell except the ID column
+function tabFingerprint_(tab) {
+  var text = tabRowsText_(tab.sheet, tab.spec);
+  if (!text.length) return { rows: 0, digest: 'empty' };
   var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text.join('\u001e'), Utilities.Charset.UTF_8);
   return { rows: text.length, digest: bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16) };
+}
+
+// ── Compare with a backup copy (read-only; changes neither spreadsheet) ──
+// For checking a migration after the fact: every tab that has record IDs,
+// as it is now, against the same tab in a copy made before the new script
+// ran. ID columns are left out, so only real content counts. Anything the
+// family added, edited or removed since the backup shows up as a
+// difference too — the log lists those rows so they can be recognized.
+// Paste the backup's spreadsheet ID below, run, then clear it again (this
+// file is public).
+function compareWithBackup() {
+  var backupId = '';  // paste the backup spreadsheet's ID here, run, then clear
+  if (!backupId) { Logger.log('Paste the backup spreadsheet ID into compareWithBackup first.'); return; }
+  var backup = SpreadsheetApp.openById(backupId);
+  var same = 0, differ = 0;
+  recordIdTabs_().forEach(function (tab) {
+    var name = tab.sheet.getName();
+    var old = backup.getSheetByName(name);
+    if (!old) { Logger.log(name + ': not in the backup (new since then?)'); differ++; return; }
+    var now = tabRowsText_(tab.sheet, tab.spec), was = tabRowsText_(old, tab.spec);
+    var head = name + ': ' + was.length + ' rows in the backup, ' + now.length + ' now';
+    if (now.join('\u001e') === was.join('\u001e')) { Logger.log(head + ' — IDENTICAL apart from IDs'); same++; return; }
+    differ++;
+    // Rows in one and not the other (a moved row isn't a difference)
+    var count = function (list) { var m = {}; list.forEach(function (t) { m[t] = (m[t] || 0) + 1; }); return m; };
+    var inNow = count(now), inWas = count(was);
+    var gone = [], added = [];
+    was.forEach(function (t, i) { if (inNow[t]) inNow[t]--; else gone.push(i + 1); });
+    now.forEach(function (t, i) { if (inWas[t]) inWas[t]--; else added.push(i + 1); });
+    var show = function (rows, list) {
+      return rows.slice(0, 8).map(function (r) { return 'row ' + r + ' "' + String(list[r - 1].split('\u001f')[0]).slice(0, 40) + '"'; }).join(', ') +
+        (rows.length > 8 ? ' … and ' + (rows.length - 8) + ' more' : '');
+    };
+    Logger.log(head + ' — DIFFERENT. Only in the backup (removed or edited since): ' + (gone.length ? show(gone, was) : 'none') +
+      '. Only now (added or edited since): ' + (added.length ? show(added, now) : 'none') + '.');
+  });
+  Logger.log(same + ' tab(s) identical, ' + differ + ' with differences — check that each difference is a change the family made.');
 }
 
 function recordIds_(dry) {

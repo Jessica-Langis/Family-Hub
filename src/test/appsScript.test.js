@@ -302,3 +302,32 @@ describe('the previous app version still works', () => {
     expect(gas.sheet('Shopping').rows().slice(1).map(r => r[0])).toEqual(['Eggs'])
   })
 })
+
+describe('comparing with a backup made before the new script ran', () => {
+  const runCompare = gas => gas.run(`(function () {
+    var src = compareWithBackup.toString().replace("var backupId = ''", "var backupId = 'backup'");
+    eval('(' + src + ')')();
+  })()`)
+  const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
+  const before = { Chores: [chore('Dishes'), chore('Laundry')], NovaWishlist: [['Lego']], Shopping: [header, ['Milk']] }
+  const copy = o => JSON.parse(JSON.stringify(o))
+
+  it('finds no difference once only IDs were added', () => {
+    const gas = fakeAppsScript({ sheets: copy(before), backup: copy(before) })
+    gas.get({ type: 'chores' }); gas.get({ type: 'nova_wishlist' }); gas.get({ type: 'shopping' })
+    expect(gas.sheet('Chores').get(1, 13)).toMatch(/^T/)
+    runCompare(gas)
+    expect(gas.logs.filter(l => /IDENTICAL/.test(l))).toHaveLength(3)
+    expect(gas.logs.at(-1)).toMatch(/^3 tab\(s\) identical, 0 with differences/)
+  })
+
+  it('lists rows the family changed since, and changes nothing', () => {
+    const gas = fakeAppsScript({ sheets: copy(before), backup: copy(before) })
+    gas.get({ type: 'chores' })
+    gas.post({ type: 'chores', action: 'add', name: 'Mow' })
+    const prod = JSON.stringify(gas.sheet('Chores').rows())
+    runCompare(gas)
+    expect(gas.logs.find(l => l.startsWith('Chores:'))).toMatch(/2 rows in the backup, 3 now — DIFFERENT.*Only in the backup.*none.*Only now.*row 3 "Mow"/)
+    expect(JSON.stringify(gas.sheet('Chores').rows())).toBe(prod)
+  })
+})

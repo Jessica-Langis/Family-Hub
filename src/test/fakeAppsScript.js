@@ -64,8 +64,10 @@ class FakeSheet {
   rows() { return this.cells.slice(0, this.getLastRow()).map(r => [...r]) }
 }
 
-export function fakeAppsScript({ sheets = {}, now = new Date('2027-01-13T10:00:00') } = {}) {
+export function fakeAppsScript({ sheets = {}, backup = {}, now = new Date('2027-01-13T10:00:00') } = {}) {
   const book = new Map(Object.entries(sheets).map(([n, rows]) => [n, new FakeSheet(n, rows)]))
+  // A second spreadsheet, opened by the ID 'backup'
+  const backupBook = new Map(Object.entries(backup).map(([n, rows]) => [n, new FakeSheet(n, rows)]))
   // A signed-in device
   book.set('Sessions', new FakeSheet('Sessions', [['tok', 'someone@example.com', '', new Date(now.getTime() + 864e5).toISOString()]])) // privacy-check: allow
   const cache = new Map()
@@ -75,7 +77,9 @@ export function fakeAppsScript({ sheets = {}, now = new Date('2027-01-13T10:00:0
   const ctx = {
     console, Date, JSON, Math, String, Number, Array, Object, RegExp, Error, isNaN, parseInt, parseFloat,
     SpreadsheetApp: {
-      openById: () => ({
+      openById: id => (id === 'backup' ? {
+        getSheetByName: n => backupBook.get(n) || null,
+      } : {
         getSheetByName: n => book.get(n) || null,
         insertSheet: n => { const s = new FakeSheet(n); book.set(n, s); return s },
       }),
