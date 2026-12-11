@@ -9,7 +9,7 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 0.1 Privacy and security | In production, accepted |
 | 0.2 Tests and deploy safeguards | In production, accepted |
 | 0.3 Record IDs, locking, pending rows | In production, accepted |
-| 0.4 Error recovery and honest freshness | Committed on `dev`; CI fix committed; not pushed or deployed |
+| 0.4 Error recovery and honest freshness | Script deployed (11 Dec 2026); app not pushed or merged; partly verified: sign-in and chore add/remove syncing across devices work (see "Live script check") |
 | 0.5 onward | Not started; waits for 0.4 production acceptance |
 
 ## 0.4: what changed
@@ -36,6 +36,18 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 3. Merge the app through a pull request (CI runs the tests first).
 4. Either order works: the new app sends IDs the 0.3 script already accepts, and the live 0.3 app sends IDs alongside row numbers.
 5. Rollback: redeploy the previous script version and revert the app.
+
+## Live script check (11 Dec 2026)
+
+The 0.4 script is deployed. Calls to the live web app without signing in:
+
+- Read with no or a bad session: `{"error":"unauthorized","authRequired":true,"code":"auth"}`. The `code` field only exists in 0.4, so this is the new script.
+- Write with no or a bad session: same answer, nothing written.
+- `verify_token` with a bad token: `{"authorized":false,"error":"CLIENT_ID script property not set …","code":"invalid"}`.
+
+That last answer meant the `CLIENT_ID` Script Property was empty, so sign-in was refused. It has since been fixed (set `CLIENT_ID` to the app's `VITE_GOOGLE_CLIENT_ID`; no redeploy needed). The owner then signed in and confirmed on the live app that chores can be added and removed and the change syncs across devices.
+
+Not yet checked: editing and toggling by record ID from two devices at once, the `changed`, `conflict` and `server` codes, a retried add with the same `rid`, and the other tabs (wishlists, Bulletin, recipes, hub tables). There is no written smoke test; these are the remaining checks.
 
 ## Open items
 
