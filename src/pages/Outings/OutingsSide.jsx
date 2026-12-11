@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
+import AsOf from '../../components/AsOf/AsOf'
 import FitList from '../../components/FitList/FitList'
 import Icon from '../../components/Icon/Icon'
 import Modal from '../../components/Modal/Modal'
@@ -23,10 +24,10 @@ const Fans = ({ a }) => (
 // Outings planned from today on, soonest first (tap one to change it),
 // and whose turn it is to pick the next one. Picking is a nice-to-have:
 // tap the name to see their picks, or pass it on.
-export function UpcomingPanel({ plans, loaded, chooser, onChooser, onPass, onEdit }) {
+export function UpcomingPanel({ plans, loaded, failed, freshness, chooser, onChooser, onPass, onEdit }) {
   return (
     <Panel className="out-upcoming">
-      <PanelHeader title="Coming up" />
+      <PanelHeader title="Coming up" note={freshness && <AsOf parts={freshness} />} />
       {chooser && (
         <div className="out-chooser">
           <Icon name="dice" size="1em" />
@@ -39,6 +40,8 @@ export function UpcomingPanel({ plans, loaded, chooser, onChooser, onPass, onEdi
       )}
       {!loaded ? (
         <div className="reminder-empty">Loading…</div>
+      ) : failed ? (
+        <div className="reminder-empty" role="alert">Couldn't load the plans</div>
       ) : plans.length === 0 ? (
         <div className="out-quiet">Nothing planned yet. Pick something from the board.</div>
       ) : (
@@ -90,10 +93,13 @@ export function BucketPanel({ table, todayStr, onOpen, onBeen, onAll }) {
     <Panel className="out-bucket">
       <PanelHeader
         title="Bucket list"
+        note={<AsOf source="adventures" at={table.loadedAt} />}
         actions={<button className="add-btn" onClick={onAll}>All places</button>}
       />
       {table.status === 'loading' ? (
         <div className="reminder-empty">Loading…</div>
+      ) : table.status === 'error' ? (
+        <div className="reminder-empty" role="alert">Couldn't load the places</div>
       ) : groups.length === 0 ? (
         <div className="out-quiet">
           {table.rows.length

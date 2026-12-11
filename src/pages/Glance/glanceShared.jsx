@@ -9,13 +9,15 @@ import { goTo } from '../../utils/intents'
 
 // A card: label (and optional buttons) on top; the text scales to fit its
 // share of the screen (useAutoFit) so the page never scrolls on a tablet
-export function Card({ className = '', label, icon, actions, children, as: Tag = 'section', ...rest }) {
+// `note`: something quiet beside the label (an <AsOf> freshness note)
+export function Card({ className = '', label, icon, note, actions, children, as: Tag = 'section', ...rest }) {
   const ref = useAutoFit()
   return (
     <Tag ref={ref} className={`gl-card fit-scope ${className}`} {...rest}>
       {(label || actions) && (
         <header className="gl-card-head">
           {label && <span className="glance-card-label">{icon && <Icon name={icon} size="1em" />} {label}</span>}
+          {note}
           {actions && <span className="gl-card-actions">{actions}</span>}
         </header>
       )}

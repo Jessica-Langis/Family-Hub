@@ -13,9 +13,17 @@ import { dateParts } from '../utils/calendar'
 // Reloads every 15 minutes and when the screen wakes. The last good copy
 // is cached, so everything draws straight away on a reload. A part that
 // fails to load keeps its last good value.
+//
+// Honest freshness (Phase 0.4): status.partAt says when each part last
+// loaded successfully — cached too, so after a restart the age of the
+// cached copy is still known — and status.failed which parts' latest try
+// didn't work. Each part's loads are numbered, and an answer older than
+// one already used is dropped, so a slow full refresh can't undo a newer
+// partial one (a dinner just planned flipping back).
 
 const REFRESH_MS = 15 * 60 * 1000
 const CACHE_KEY = 'family_data_v2'
+const TIMES_KEY = 'family_data_times_v1' // { part: last good load (ms) }
 const CAL_DAYS = 60
 export const DINNER_DAYS = 8 // today, the week ahead, and one more
 
@@ -47,38 +55,68 @@ const PARTS = {
     load: async () => {
       const people = ['Tori', 'Nova', 'Mom', 'Dad']
       const lists = await Promise.all(people.map(p => hub(`${p.toLowerCase()}_wishlist`)))
-      if (lists.every(l => !Array.isArray(l))) return null
-      return Object.fromEntries(people.map((p, i) => [p, Array.isArray(lists[i]) ? lists[i].length : 0]))
+      // One list failing isn't "0 ideas": keep the last good counts instead
+      if (lists.some(l => !Array.isArray(l))) return null
+      return Object.fromEntries(people.map((p, i) => [p, lists[i].length]))
     },
     ok: v => v && typeof v === 'object',
   },
 }
 
 let store = cacheGet(CACHE_KEY) || null
-let status = { loadedAt: 0, calendarFailed: false }
+// loadedAt: the last full refresh that was tried (not whether it worked)
+let status = { loadedAt: 0, calendarFailed: false, partAt: cacheGet(TIMES_KEY) || {}, failed: {} }
 let inflight = null
 const subs = new Set()
 const emit = () => subs.forEach(fn => fn({ data: store, status }))
 
-async function loadParts(names) {
+const started = {} // part → number of the newest load started
+const applied = {} // part → number of the newest answer used
+
+export async function loadParts(names) {
+  const seqs = names.map(n => (started[n] = (started[n] || 0) + 1))
   const results = await Promise.all(names.map(n => PARTS[n].load()))
   const next = { ...(store || {}) }
-  names.forEach((n, i) => { if (PARTS[n].ok(results[i])) next[n] = results[i] })
+  const partAt = { ...status.partAt }, failed = { ...status.failed }
+  const now = Date.now()
+  names.forEach((n, i) => {
+    if (seqs[i] < (applied[n] || 0)) return // a newer answer is already in
+    if (PARTS[n].ok(results[i])) {
+      next[n] = results[i]
+      applied[n] = seqs[i]
+      partAt[n] = now
+      failed[n] = false
+    } else if (seqs[i] === started[n]) {
+      failed[n] = true // the latest try didn't work; the last good value stays
+    }
+  })
   next.day = dateParts(new Date())
   store = next
+  status = { ...status, partAt, failed, calendarFailed: !!failed.calDays }
   cacheSet(CACHE_KEY, store)
+  cacheSet(TIMES_KEY, partAt)
   return results
 }
 
 export function reloadFamilyData() {
   if (inflight) return inflight
   inflight = (async () => {
-    const names = Object.keys(PARTS)
-    const results = await loadParts(names)
-    status = { loadedAt: Date.now(), calendarFailed: !PARTS.calDays.ok(results[names.indexOf('calDays')]) }
+    await loadParts(Object.keys(PARTS))
+    status = { ...status, loadedAt: Date.now() }
     emit()
   })().finally(() => { inflight = null })
   return inflight
+}
+
+// For tests: point a part's loader somewhere else; reset() starts over
+export const __test = {
+  setLoader: (name, load) => { PARTS[name].load = load },
+  get: () => ({ data: store, status }),
+  reset: () => {
+    store = null
+    status = { loadedAt: 0, calendarFailed: false, partAt: {}, failed: {} }
+    for (const k of Object.keys(started)) { delete started[k]; delete applied[k] }
+  },
 }
 
 // Just some parts, after a change elsewhere (a dinner planned on the

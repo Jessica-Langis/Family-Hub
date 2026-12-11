@@ -1,6 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useCallback } from 'react'
 import Panel, { PanelHeader } from '../Panel/Panel'
-import { SCRIPTS, apiFetch, toArr, requestId } from '../../api/scripts'
+import AsOf from '../AsOf/AsOf'
+import { SCRIPTS, getList, requestId } from '../../api/scripts'
+import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
+import useLoader from '../../api/useLoader'
 import './WishlistPanel.css'
 import Icon from '../Icon/Icon'
 import FitList from '../FitList/FitList'
@@ -12,8 +15,9 @@ import EmptyState from '../EmptyState/EmptyState'
 // `person` (e.g. "Tori") titles the tile and colors it via data-person.
 export default function WishlistPanel({ type, person }) {
   const title = person ? `${person}'s Wishlist` : 'Wishlist'
-  const [items, setItems]     = useState([])
-  const [loading, setLoading] = useState(true)
+  // A failed load keeps the list showing (never "nothing on the list")
+  const fetchItems = useCallback(() => getList(`${SCRIPTS.CHORES}?type=${type}`), [type])
+  const { data: items, setData: setItems, status, loadedAt, reload: load } = useLoader(fetchItems, [])
   const [showAdd, setShowAdd] = useState(false)
   const [addVal, setAddVal]   = useState('')
   const [editItem, setEditItem] = useState(null) // { id, text } | null
@@ -24,28 +28,12 @@ export default function WishlistPanel({ type, person }) {
   // after a slow save, adds it once
   const [addRid, setAddRid]   = useState(requestId)
 
-  const load = useCallback(async () => {
-    try {
-      const res  = await apiFetch(`${SCRIPTS.CHORES}?type=${type}`)
-      const data = await res.json()
-      setItems(toArr(data))
-    } catch (e) { console.error('wishlist load', e) }
-    finally { setLoading(false) }
-  }, [type])
-
-  useEffect(() => { load() }, [load])
-
-  // Sends one change; throws with the sheet's reason if it was refused
-  // (the wish was changed or removed on another device)
-  async function post(fields) {
-    const fd = new FormData()
-    fd.append('type', type)
-    Object.entries(fields).forEach(([k, v]) => fd.append(k, v ?? ''))
-    const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd }).then(r => r.json())
-    if (res?.error) throw new Error(res.error)
-  }
-  const which = item => ({ uid: item.uid || '', idx: String(item.id), expectText: item.text })
-  const failed = e => setError(/another device/i.test(e.message) ? e.message : "Couldn't save — try again")
+  // Sends one change; throws (a SaveError) if the sheet refused it or it
+  // couldn't be sent
+  const post = fields => postForm({ type, ...fields })
+  // Which wish: its ID (the script refuses a change without one)
+  const which = item => ({ uid: item.uid || '' })
+  const failed = e => setError(saveMessage(e))
 
   async function addItem() {
     const trimmed = addVal.trim()
@@ -81,9 +69,8 @@ export default function WishlistPanel({ type, person }) {
 
   async function deleteItem(item) {
     setItems(items => items.filter(i => i.id !== item.id))
-    try { await post({ action: 'delete', ...which(item) }) }
-    catch (e) { console.warn('wishlist delete', e.message) }
-    finally { load() }
+    const send = () => post({ action: 'delete', ...which(item) }).finally(load)
+    send().catch(e => reportSaveFailure(e, send))
   }
 
   return (
@@ -91,11 +78,14 @@ export default function WishlistPanel({ type, person }) {
       <Panel className="wishlist-panel" data-person={person?.toLowerCase()}>
         <PanelHeader
           title={title}
+          note={<AsOf source="wishlists" at={loadedAt} />}
           actions={<button className="add-btn" onClick={() => setShowAdd(true)}><Icon name="plus" size="1em" /> Add</button>}
         />
 
-        {loading
+        {status === 'loading'
           ? <div className="reminder-empty">Loading…</div>
+          : status === 'error'
+            ? <div className="reminder-empty" role="alert">Couldn't load the list — <button className="gl-link-btn" onClick={load}>try again</button></div>
           : items.length === 0
             ? <EmptyState icon="gift">Nothing on the list yet — tap Add</EmptyState>
             : <FitList className="reminder-list" title={title}>

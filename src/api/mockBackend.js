@@ -349,21 +349,26 @@ function ensureIds() {
   Object.values(wishlistStores).forEach(list => list.forEach(i => { i.uid ||= newUid('W') }))
   Object.values(hubStores).forEach(rows => rows.forEach(r => { r.rowId ||= newUid('H') }))
 }
-// One record by its ID; with no ID (an older app), the row number only if
-// `check` agrees — same rule as rowForWrite in the script
-function recordFor(store, uid, idOf, check) {
-  if (uid) {
-    const hits = store.filter(r => r.uid === uid)
-    return hits.length === 1 ? hits[0] : null
-  }
-  const r = store.find(idOf)
-  return r && check(r) ? r : null
+// One record by its ID, or null — no ID, no record (same rule as
+// rowForWrite in the script since Phase 0.4)
+function recordFor(store, uid) {
+  if (!uid) return null
+  const hits = store.filter(r => r.uid === uid)
+  return hits.length === 1 ? hits[0] : null
+}
+
+// Every failure as { error, code }, the way withErrorCode_ in the script
+// labels it
+function withErrorCode(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !data.error || data.code) return data
+  const msg = String(data.error)
+  return { ...data, code: data.authRequired ? 'auth' : msg === CHANGED_MSG ? 'changed' : /^Two rows in /.test(msg) ? 'conflict' : 'invalid' }
 }
 // Request IDs already answered: a repeated add returns the first answer
 const answered = new Map()
 
 // Same rules as hubWrite in the GAS script: only fields sent are written,
-// and update/delete find the row by `expect` if its number has moved
+// and update/delete find the row by its Row ID only
 function hubWrite(type, action, fields) {
   const store = hubStores[type]
   const nextId = () => store.reduce((m, r) => Math.max(m, r.id), 1) + 1
@@ -379,18 +384,8 @@ function hubWrite(type, action, fields) {
     return { status: 'ok', rowId: addRow(fields) }
   }
   if (action === 'update' || action === 'delete' || action === 'toggle_member' || action === 'vote') {
-    const expect = fields.expect ? JSON.parse(fields.expect) : {}
-    const ok = r => Object.entries(expect).every(([k, v]) => (r[k] ?? '') === String(v))
-    let row
-    if (fields.rowId) {
-      const hits = store.filter(r => r.rowId === fields.rowId)
-      row = hits.length === 1 ? hits[0] : null
-    } else {
-      // Older app: the row number if it still matches, else the one row
-      // that does — never a guess between several
-      const matches = Object.keys(expect).length ? store.filter(ok) : []
-      row = store.find(r => r.id === Number(fields.idx) && ok(r)) || (matches.length === 1 ? matches[0] : null)
-    }
+    const hits = fields.rowId ? store.filter(r => r.rowId === fields.rowId) : []
+    const row = hits.length === 1 ? hits[0] : null
     if (!row) return { error: CHANGED_MSG }
     if (action === 'vote') {
       const voter = String(fields.voter || '').trim()
@@ -498,7 +493,7 @@ function postWrite(base, fields) {
         })
         return { status: 'ok', uid: choresStore[choresStore.length - 1].uid }
       }
-      const chore = () => recordFor(choresStore, fields.uid, c => c.id === Number(fields.idx), c => !fields.expectName || c.name === fields.expectName)
+      const chore = () => recordFor(choresStore, fields.uid)
       if (action === 'update') {
         const c = chore()
         if (!c) return { error: CHANGED_MSG }
@@ -541,7 +536,7 @@ function postWrite(base, fields) {
         })
         return { status: 'ok', uid: bulletinStore[0].uid }
       }
-      const note = () => recordFor(bulletinStore, fields.uid, x => x.row === Number(fields.id ?? fields.row), x => fields.expectText === undefined || x.text === fields.expectText)
+      const note = () => recordFor(bulletinStore, fields.uid)
       if (action === 'update' || action === 'dismiss') {
         const b = note()
         if (!b) return { error: CHANGED_MSG }
@@ -599,13 +594,15 @@ function postWrite(base, fields) {
         mealIdeasStore.push(r)
         return { status: 'ok', mealId: r.mealId }
       }
+      // By Meal ID only; not found → refused, as in the script
+      const r = fields.mealId ? mealIdeasStore.find(x => x.mealId === fields.mealId) : null
+      if ((action === 'update' || action === 'delete') && !r) return { error: CHANGED_MSG }
       if (action === 'update') {
-        const r = fields.mealId ? mealIdeasStore.find(r => r.mealId === fields.mealId) : mealIdeasStore.find(r => r.id === Number(fields.idx))
-        if (r) MEAL_KEYS.forEach(k => { if (fields[k] !== undefined) r[k] = fields[k] })
+        MEAL_KEYS.forEach(k => { if (fields[k] !== undefined) r[k] = fields[k] })
         return { status: 'ok' }
       }
       if (action === 'delete') {
-        mealIdeasStore = mealIdeasStore.filter(r => fields.mealId ? r.mealId !== fields.mealId : r.id !== Number(fields.idx))
+        mealIdeasStore = mealIdeasStore.filter(x => x !== r)
         return { status: 'ok' }
       }
     }
@@ -618,7 +615,7 @@ function postWrite(base, fields) {
         store.push({ id: nextIdFor(store), text: fields.text || '', uid })
         return { status: 'ok', uid }
       }
-      const wish = () => recordFor(store, fields.uid, i => i.id === Number(fields.idx), i => fields.expectText === undefined || i.text === fields.expectText)
+      const wish = () => recordFor(store, fields.uid)
       if (action === 'update') {
         const item = wish()
         if (!item) return { error: CHANGED_MSG }
@@ -646,17 +643,30 @@ export async function mockFetch(url, options = {}) {
   // Small, realistic-feeling latency so loading states are visible; a test
   // can set window.__mockDelay to hold "saving" states open longer
   await delay((typeof window !== 'undefined' && window.__mockDelay) || 150)
+  const isPost = (options.method || 'GET').toUpperCase() === 'POST'
   const [base, qs] = url.split('?')
   const params = new URLSearchParams(qs || '')
   // Every request, as the real script would see it — for measuring how
   // much the app asks for (window.__mockRequests in the browser console)
   if (typeof window !== 'undefined') {
     const type = params.get('type') || (options.body instanceof FormData ? options.body.get('type') : '') || ''
-    ;(window.__mockRequests ||= []).push({ at: Date.now(), method: (options.method || 'GET').toUpperCase(), type })
+    ;(window.__mockRequests ||= []).push({ at: Date.now(), method: isPost ? 'POST' : 'GET', type })
+  }
+  // Failing on purpose (Phase 0.4 checks), set from a test or the console:
+  //   window.__mockFail = 'save'    every save answers a server error
+  //   window.__mockFail = 'load'    every read does
+  //   window.__mockFail = 'all'     both
+  //   window.__mockFail = 'offline' nothing gets through at all
+  const fail = typeof window !== 'undefined' ? window.__mockFail : ''
+  if (fail === 'offline') throw new TypeError('Failed to fetch')
+  if (fail === 'all' || fail === (isPost ? 'save' : 'load')) {
+    return new Response(JSON.stringify({ error: 'The sheet had a problem: mock failure', code: 'server' }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    })
   }
 
   let payload
-  if ((options.method || 'GET').toUpperCase() === 'POST') {
+  if (isPost) {
     const fields = options.body instanceof FormData
       ? Object.fromEntries(options.body.entries())
       : {}
@@ -665,7 +675,7 @@ export async function mockFetch(url, options = {}) {
     payload = handleGet(base, params)
   }
 
-  return new Response(JSON.stringify(payload), {
+  return new Response(JSON.stringify(withErrorCode(payload)), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })

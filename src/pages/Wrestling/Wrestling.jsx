@@ -1,6 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
 import { useIntent } from '../../utils/intents'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
+import AsOf from '../../components/AsOf/AsOf'
 import FitList from '../../components/FitList/FitList'
 import EmptyState from '../../components/EmptyState/EmptyState'
 import Icon from '../../components/Icon/Icon'
@@ -39,10 +40,10 @@ const dateSpan = t => t.endDate !== t.date ? `${longDate(t.date)} – ${longDate
 const leaveText = l => l ? `${l.estimated ? '~' : ''}${l.time}` : ''
 
 // ── Left: the season ──────────────────────────────────────────────────
-function SeasonList({ tournaments, detailRows, selectedKey, onSelect, loaded, failed }) {
+function SeasonList({ tournaments, detailRows, selectedKey, onSelect, loaded, failed, freshness }) {
   return (
     <Panel className="wr-season">
-      <PanelHeader title="Season" badge={tournaments.length ? `${tournaments.length} coming up` : null} />
+      <PanelHeader title="Season" badge={tournaments.length ? `${tournaments.length} coming up` : null} note={<AsOf parts={freshness} />} />
       {!loaded ? (
         <div className="reminder-empty">{failed ? "Couldn't load the calendar" : 'Loading calendar…'}</div>
       ) : tournaments.length === 0 ? (
@@ -108,7 +109,7 @@ function lastFamilyTrip(rows, key, detailRows) {
 }
 
 // ── The checklists on the tournament: Family, then each wrestler ──────
-function Packing({ t, d, kids, rows, lastTrip, onToggle, onEditList, onAddStarter, onAddFamily }) {
+function Packing({ t, d, kids, rows, status, onRetry, lastTrip, onToggle, onEditList, onAddStarter, onAddFamily }) {
   const lists = [FAMILY, ...kids]
   const [pick, setPick] = useState(FAMILY)
   const cur = lists.includes(pick) ? pick : FAMILY
@@ -184,7 +185,12 @@ function Packing({ t, d, kids, rows, lastTrip, onToggle, onEditList, onAddStarte
           <Icon name="pencil" size="1em" /> Edit
         </button>
       </div>
-      {curRows.length === 0 ? (
+      {status !== 'ok' && curRows.length === 0 ? (
+        // Never offer to start a list that just didn't load
+        status === 'loading'
+          ? <div className="hub-muted">Loading…</div>
+          : <div className="hub-muted" role="alert">Couldn't load the packing lists — <button className="gl-link-btn" onClick={onRetry}>try again</button></div>
+      ) : curRows.length === 0 ? (
         cur === FAMILY ? (
           <div className="wr-pack-start">
             <span className="hub-muted">Start this trip's list with everything you usually need:</span>
@@ -498,9 +504,9 @@ function FamilyEditor({ t, packing, lastTrip, onAddMany, onClose }) {
 
 // ── Page ──────────────────────────────────────────────────────────────
 export default function Wrestling() {
-  const { calDays, loaded, failed } = useCalendarDays(SEASON_DAYS)
+  const { calDays, loaded, loadedAt: calAt, failed } = useCalendarDays(SEASON_DAYS)
   const details = useHubTable('wrestling', { key: 'key' })
-  const packing = useHubTable('wrestling_packing', { identity: ['kid', 'item', 'event'] })
+  const packing = useHubTable('wrestling_packing')
   const tournaments = useMemo(() => collectTournaments(calDays), [calDays])
   const [selKey, setSelKey] = useState(null)
   const [editing, setEditing] = useState(false)
@@ -561,6 +567,7 @@ export default function Wrestling() {
           onSelect={select}
           loaded={loaded}
           failed={failed}
+          freshness={[['calendar', calAt], ['wrestling', details.loadedAt], ['wrestling_packing', packing.loadedAt]]}
         />
       </div>
       <div className="wr-col-detail" ref={detailRef}>
@@ -577,6 +584,8 @@ export default function Wrestling() {
               d={d}
               kids={kidsFor(t, d)}
               rows={packing.rows}
+              status={packing.status}
+              onRetry={packing.reload}
               lastTrip={lastTrip}
               onToggle={toggle}
               onEditList={setListName}

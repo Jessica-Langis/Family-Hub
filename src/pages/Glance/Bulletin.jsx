@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
 import PersonTag from '../../components/PersonTag/PersonTag'
-import { SCRIPTS, apiFetch, requestId } from '../../api/scripts'
+import { SCRIPTS, getList, requestId } from '../../api/scripts'
+import { postForm, saveMessage } from '../../api/saving'
+import useLoader from '../../api/useLoader'
+import AsOf from '../../components/AsOf/AsOf'
+import { oldest } from '../../utils/freshness'
 import useHubTable from '../../api/useHubTable'
 import { announceChange } from '../../family/useFamilyData'
 import { dateParts } from '../../utils/calendar'
@@ -47,35 +51,23 @@ export function pollLeader(p) {
   return { counts, top, leaders, total: Object.keys(votes).length }
 }
 
-// Which note a change is for: its ID, plus the row and text for a script
-// from before note IDs
-const whichNote = n => ({ uid: n.uid || '', id: n.row, expectText: n.text })
+// Which note a change is for: its ID (the script refuses a change without one)
+const whichNote = n => ({ uid: n.uid || '' })
 
-async function postBulletin(fields) {
-  const fd = new FormData()
-  fd.append('type', 'bulletin')
-  Object.entries(fields).forEach(([k, v]) => fd.append(k, v ?? ''))
-  const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
-  const data = await res.json().catch(() => ({}))
-  if (data?.error) throw new Error(data.error)
-}
+// Throws (a SaveError) if the sheet refused it or it couldn't be sent
+const postBulletin = fields => postForm({ type: 'bulletin', ...fields })
+const fetchNotes = () => getList(`${SCRIPTS.CHORES}?type=bulletin`)
 
 export default function Bulletin() {
-  const [notes, setNotes] = useState([])
+  // A failed load keeps the notes showing
+  const { data: notes, loadedAt: notesAt, reload: load } = useLoader(fetchNotes, [])
   const [opened, setOpened] = useState(null)     // a note
   const [editing, setEditing] = useState(null)   // a note, or {} for a new one
   const [poll, setPoll] = useState(null)         // a poll to vote on
   const [newPoll, setNewPoll] = useState(false)
-  const polls = useHubTable('polls', { identity: ['question', 'created'], refreshMs: 15 * 60 * 1000 })
+  const polls = useHubTable('polls', { refreshMs: 15 * 60 * 1000 })
 
-  const load = useCallback(async () => {
-    try {
-      const items = await apiFetch(`${SCRIPTS.CHORES}?type=bulletin`).then(r => r.json())
-      if (Array.isArray(items)) setNotes(items)
-    } catch { /* keep what's showing */ }
-  }, [])
   useEffect(() => {
-    load()
     const id = setInterval(load, 15 * 60 * 1000)
     return () => clearInterval(id)
   }, [load])
@@ -99,6 +91,7 @@ export default function Bulletin() {
 
   return (
     <Card className="gl-bulletin" label="Bulletin Board" icon="pin"
+      note={<AsOf source="bulletin" at={oldest(notesAt, polls.loadedAt)} />}
       actions={<>
         <button className="add-btn" onClick={() => setNewPoll(true)} title="Start a family vote"><Icon name="vote" size="1em" /> Vote</button>
         <button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Post</button>
@@ -152,7 +145,7 @@ function NoteModal({ note, onClose, onEdit, onChanged }) {
   const [error, setError] = useState('')
   const act = async (fields) => {
     try { await postBulletin({ ...whichNote(note), ...fields }); onChanged() }
-    catch (err) { setError(/another device/i.test(err.message) ? err.message : "Couldn't save — try again") }
+    catch (err) { setError(saveMessage(err)) }
   }
   return (
     <Modal title={<><Icon name={kindIcon(note.kind)} size="1em" /> {note.kind || 'Note'}</>} onClose={onClose}
@@ -171,7 +164,7 @@ function NoteModal({ note, onClose, onEdit, onChanged }) {
       )}>
       <div className="gl-note-full">{note.text}</div>
       <div className="gl-note-meta"><PersonTag name={note.who || 'Someone'} /> {note.date}{note.expires ? ` · until ${note.expires}` : ''}</div>
-      {error && <div className="gl-error">{error}</div>}
+      {error && <div className="gl-error" role="alert">{error}</div>}
     </Modal>
   )
 }
@@ -195,7 +188,7 @@ function NoteForm({ note, onClose, onSaved }) {
       else await postBulletin({ action: 'update', ...whichNote(note), ...fields })
       if (f.who) rememberVoter(f.who)
       onSaved()
-    } catch (err) { setError(/another device/i.test(err.message) ? err.message : "Couldn't save — try again"); setSaving(false) }
+    } catch (err) { setError(saveMessage(err)); setSaving(false) }
   }
   return (
     <Modal title={isNew ? 'Post to the Bulletin' : 'Edit note'} onClose={onClose}
@@ -214,7 +207,7 @@ function NoteForm({ note, onClose, onSaved }) {
           <input className="fun-overlay-input" type="date" value={f.expires} onChange={e => set('expires', e.target.value)} />
         </Field>
       </div>
-      {error && <div className="gl-error">{error}</div>}
+      {error && <div className="gl-error" role="alert">{error}</div>}
     </Modal>
   )
 }

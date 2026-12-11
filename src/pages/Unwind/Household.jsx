@@ -1,10 +1,13 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
+import AsOf from '../../components/AsOf/AsOf'
 import Icon from '../../components/Icon/Icon'
 import PersonTag from '../../components/PersonTag/PersonTag'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
-import { SCRIPTS, apiFetch, toArr, requestId } from '../../api/scripts'
+import { SCRIPTS, getList, requestId } from '../../api/scripts'
+import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
+import useLoader from '../../api/useLoader'
 import { announceChange } from '../../family/useFamilyData'
 import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
@@ -22,36 +25,20 @@ import { Section } from './unwindShared'
 const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
 const FILTERS = ['Everyone', ...PEOPLE, 'Anyone']
 
-// Throws if the sheet refused it (the task was changed or removed on
-// another device) or it couldn't be sent
-async function postChore(fields) {
-  const fd = new FormData()
-  fd.append('type', 'chores')
-  Object.entries(fields).forEach(([k, v]) => fd.append(k, v ?? ''))
-  const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd }).then(r => r.json()).catch(() => ({ error: "Couldn't save — check the connection and try again" }))
-  if (res?.error) throw new Error(res.error)
-  return res
-}
-// Which task a change is for: its ID, plus the row and name for a script
-// from before task IDs
-const which = t => ({ uid: t.uid || '', idx: t.id, expectName: t.name })
+// Throws (a SaveError) if the sheet refused it or it couldn't be sent
+const postChore = fields => postForm({ type: 'chores', ...fields })
+// Which task a change is for: its ID (the script refuses a change without one)
+const which = t => ({ uid: t.uid || '' })
 const full = t => ({ name: t.name, who: t.who || '', frequency: t.frequency || '', dueDate: t.dueDate || '', notes: t.notes || '', category: t.category || '', season: t.season || '', subtasks: t.subtasks || '', scene: t.scene || '' })
 
 export default function Household() {
-  const [tasks, setTasks] = useState([])
-  const [loading, setLoading] = useState(true)
+  const fetchTasks = useCallback(() => getList(`${SCRIPTS.CHORES}?type=chores`), [])
+  const { data: tasks, setData: setTasks, status, loadedAt, reload: load } = useLoader(fetchTasks, [])
   const [who, setWho] = useState('Everyone')
   const [quick, setQuick] = useState('')
   const [editing, setEditing] = useState(null) // a task, or {} for a new one
   const now = appNow()
 
-  const load = useCallback(async () => {
-    try {
-      const data = await apiFetch(`${SCRIPTS.CHORES}?type=chores`).then(r => r.json())
-      setTasks(toArr(data))
-    } catch (e) { console.error('chores load', e) } finally { setLoading(false) }
-  }, [])
-  useEffect(() => { load() }, [load])
   const changed = () => { load(); announceChange('chores') }
 
   // "Add a Task" from At a Glance
@@ -69,18 +56,18 @@ export default function Household() {
     // Shows straight away, marked as saving until the sheet has it
     const t = { id: -Date.now(), pending: true, name, who: PEOPLE.includes(who) ? who : '', category: inferCategory(name) }
     setTasks(ts => [...ts, t])
-    try { await postChore({ action: 'add', rid: requestId(), ...full(t) }) }
-    catch (err) { console.warn('chores add', err.message) }
-    finally { changed() }
+    // Retry sends the same request ID, so it can't add the task twice
+    const rid = requestId()
+    const send = () => postChore({ action: 'add', rid, ...full(t) }).finally(changed)
+    send().catch(err => reportSaveFailure(err, send))
   }
 
   async function toggle(t) {
     if (t.pending) return // still being added
     const doneNow = isDoneNow(t, now)
     setTasks(ts => ts.map(x => (x.id === t.id ? { ...x, done: !doneNow, completedAt: !doneNow ? new Date().toISOString() : '' } : x)))
-    try { await postChore({ action: 'toggle', ...which(t), done: String(!doneNow) }) }
-    catch (err) { console.warn('chores toggle', err.message) }
-    finally { changed() }
+    const send = () => postChore({ action: 'toggle', ...which(t), done: String(!doneNow) }).finally(changed)
+    send().catch(err => reportSaveFailure(err, send))
   }
 
   const row = t => {
@@ -105,7 +92,7 @@ export default function Household() {
 
   return (
     <Panel className="as-panel as-household">
-      <PanelHeader title="Household" actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
+      <PanelHeader title="Household" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
       <div className="as-filters" role="group" aria-label="Whose tasks">
         {FILTERS.map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
       </div>
@@ -114,12 +101,15 @@ export default function Household() {
         <input className="as-input" placeholder="Add a task and press Enter" value={quick} onChange={e => setQuick(e.target.value)} aria-label="New task" />
       </form>
       <div className="as-scroll" data-fit-scroll>
-        {loading && <div className="as-empty">Loading…</div>}
+        {status === 'loading' && <div className="as-empty">Loading…</div>}
+        {status === 'error' && <div className="as-empty" role="alert">Couldn't load the tasks — <button className="gl-link-btn" onClick={load}>try again</button></div>}
+        {(status !== 'error' || tasks.length > 0) && <>
         <Section id="hh-due" title="Due Soon" count={groups.dueSoon.length} tone="accent" empty="Nothing pressing">{groups.dueSoon.map(row)}</Section>
         <Section id="hh-upcoming" title="Upcoming" count={groups.upcoming.length} empty="Nothing scheduled">{groups.upcoming.map(row)}</Section>
         <Section id="hh-someday" title="Someday" count={groups.someday.length} empty="Projects and ideas without a date go here">{groups.someday.map(row)}</Section>
         <Section id="hh-recurring" title="Recurring" count={groups.recurring.length} defaultOpen={false} empty="No repeating tasks">{groups.recurring.map(row)}</Section>
         <Section id="hh-done" title="Completed" count={groups.completed.length} defaultOpen={false} empty="Nothing finished yet">{groups.completed.slice(0, 40).map(row)}</Section>
+        </>}
       </div>
       {editing && <TaskForm task={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); changed() }} />}
     </Panel>
@@ -155,7 +145,7 @@ function TaskForm({ task, onClose, onSaved }) {
   async function attempt(run) {
     setBusy(true); setError('')
     try { await run(); onSaved() }
-    catch (err) { setError(/another device/i.test(err.message) ? err.message : "Couldn't save — try again"); setBusy(false) }
+    catch (err) { setError(saveMessage(err)); setBusy(false) }
   }
   const remove = () => attempt(() => postChore({ action: 'delete', ...which(task) }))
   const reopen = () => attempt(() => postChore({ action: 'toggle', ...which(task), done: 'false' }))

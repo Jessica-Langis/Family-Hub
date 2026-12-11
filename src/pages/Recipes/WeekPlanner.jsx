@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { saveMessage, reportSaveFailure } from '../../api/saving'
 import { PanelHeader } from '../../components/Panel/Panel'
 import Icon from '../../components/Icon/Icon'
 import { str, isFavorite, recipeKey } from './recipeFields'
@@ -28,12 +29,18 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
   const [status, setStatus] = useState('loading')
   const [busy, setBusy] = useState('')
 
+  // Only the newest load's answer is used: stepping weeks quickly can't
+  // leave an older week's dinners showing. A failed reload keeps them.
+  const seq = useRef(0)
   const load = useCallback(async () => {
+    const mine = ++seq.current
     try {
-      setPlans(await loadPlans(start, 7))
+      const d = await loadPlans(start, 7)
+      if (mine !== seq.current) return
+      setPlans(d)
       setStatus('ok')
     } catch {
-      setStatus('error')
+      if (mine === seq.current) setStatus(s => (s === 'ok' ? 'ok' : 'error'))
     }
   }, [start])
 
@@ -46,7 +53,8 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
 
   async function clear(day) {
     setBusy(day)
-    try { await clearDinner(day) } catch { /* reload shows what's there */ }
+    const send = () => clearDinner(day)
+    try { await send() } catch (err) { reportSaveFailure(err, send) }
     setBusy('')
   }
 
@@ -130,7 +138,7 @@ export function PickRecipeModal({ day, recipes, dinnerTypes, categoryOf, iconFor
   async function pick(r) {
     setSaving(recipeKey(r)); setError('')
     try { await planDinner(day, r); onClose() }
-    catch { setError("Couldn't save — try again"); setSaving('') }
+    catch (err) { setError(saveMessage(err)); setSaving('') }
   }
 
   return (
@@ -189,7 +197,7 @@ export function PlanDayModal({ recipe, onClose }) {
     try {
       await planDinner(day, recipe)
       setPlans(ps => ps.map(p => (p.date === day ? { ...p, name: recipe.name, mealId: recipe.mealId } : p)))
-    } catch { setError("Couldn't save — try again") }
+    } catch (err) { setError(saveMessage(err)) }
     setSaving('')
   }
 
