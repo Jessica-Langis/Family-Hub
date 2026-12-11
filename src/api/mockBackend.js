@@ -581,6 +581,12 @@ export async function mockFetch(url, options = {}) {
   await delay(150) // small, realistic-feeling latency so loading states are visible
   const [base, qs] = url.split('?')
   const params = new URLSearchParams(qs || '')
+  // Every request, as the real script would see it — for measuring how
+  // much the app asks for (window.__mockRequests in the browser console)
+  if (typeof window !== 'undefined') {
+    const type = params.get('type') || (options.body instanceof FormData ? options.body.get('type') : '') || ''
+    ;(window.__mockRequests ||= []).push({ at: Date.now(), method: (options.method || 'GET').toUpperCase(), type })
+  }
 
   let payload
   if ((options.method || 'GET').toUpperCase() === 'POST') {
