@@ -4,7 +4,7 @@ import FitList from '../../components/FitList/FitList'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
 import PersonTag from '../../components/PersonTag/PersonTag'
-import { SCRIPTS, apiFetch } from '../../api/scripts'
+import { SCRIPTS, apiFetch, requestId } from '../../api/scripts'
 import useHubTable from '../../api/useHubTable'
 import { announceChange } from '../../family/useFamilyData'
 import { dateParts } from '../../utils/calendar'
@@ -38,7 +38,6 @@ const rememberVoter = v => { try { localStorage.setItem(VOTER_KEY, v) } catch { 
 
 // Votes are stored as "Tori=2;Nova=0" (name = option number)
 export const parseVotes = s => Object.fromEntries(String(s || '').split(';').map(x => x.split('=')).filter(([n, v]) => n && v !== undefined && v !== '').map(([n, v]) => [n.trim(), Number(v)]))
-export const encodeVotes = v => Object.entries(v).map(([n, i]) => `${n}=${i}`).join(';')
 export const pollOptions = p => String(p.options || '').split('|').map(s => s.trim()).filter(Boolean)
 export function pollLeader(p) {
   const opts = pollOptions(p), votes = parseVotes(p.votes)
@@ -47,6 +46,10 @@ export function pollLeader(p) {
   const leaders = opts.filter((_, i) => counts[i] === top && top > 0)
   return { counts, top, leaders, total: Object.keys(votes).length }
 }
+
+// Which note a change is for: its ID, plus the row and text for a script
+// from before note IDs
+const whichNote = n => ({ uid: n.uid || '', id: n.row, expectText: n.text })
 
 async function postBulletin(fields) {
   const fd = new FormData()
@@ -134,8 +137,8 @@ export default function Bulletin() {
       {editing && <NoteForm note={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
       {newPoll && <PollForm onClose={() => setNewPoll(false)} onSave={p => { polls.add(p); setNewPoll(false); setTimeout(() => announceChange('polls'), 1500) }} />}
       {poll && (
-        <PollModal poll={polls.rows.find(p => p.id === poll.id) || poll} onClose={() => setPoll(null)}
-          onVote={(p, who, i) => savePollChange(p, { votes: encodeVotes({ ...parseVotes(p.votes), [who]: i }) })}
+        <PollModal poll={polls.rows.find(p => (poll.rowId ? p.rowId === poll.rowId : p.id === poll.id)) || poll} onClose={() => setPoll(null)}
+          onVote={(p, who, i) => { polls.vote(p, who, i); setTimeout(() => announceChange('polls'), 1500) }}
           onCloseVote={p => { savePollChange(p, { status: 'Closed', closes: dateParts(new Date()) }); setPoll(null) }}
           onDelete={p => { polls.remove(p); setPoll(null); setTimeout(() => announceChange('polls'), 1500) }} />
       )}
@@ -148,8 +151,8 @@ function NoteModal({ note, onClose, onEdit, onChanged }) {
   const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
   const act = async (fields) => {
-    try { await postBulletin({ id: note.row, expectText: note.text, ...fields }); onChanged() }
-    catch { setError("Couldn't save — try again") }
+    try { await postBulletin({ ...whichNote(note), ...fields }); onChanged() }
+    catch (err) { setError(/another device/i.test(err.message) ? err.message : "Couldn't save — try again") }
   }
   return (
     <Modal title={<><Icon name={kindIcon(note.kind)} size="1em" /> {note.kind || 'Note'}</>} onClose={onClose}
@@ -179,17 +182,20 @@ function NoteForm({ note, onClose, onSaved }) {
   const [f, setF] = useState({ who: note.who || lastVoter(), kind: note.kind || 'Note', text: note.text || '', pinned: yes(note.pinned), expires: note.expires || '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  // One request ID while the form is open: a second press of Post after a
+  // slow save can't post the note twice
+  const [rid] = useState(requestId)
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   async function save() {
     if (!f.text.trim()) return
     setSaving(true); setError('')
     try {
       const fields = { who: f.who.trim() || 'Someone', kind: f.kind, text: f.text.trim(), pinned: f.pinned ? 'Yes' : '', expires: f.expires }
-      if (isNew) await postBulletin({ action: 'add', ...fields })
-      else await postBulletin({ action: 'update', id: note.row, expectText: note.text, ...fields })
+      if (isNew) await postBulletin({ action: 'add', rid, ...fields })
+      else await postBulletin({ action: 'update', ...whichNote(note), ...fields })
       if (f.who) rememberVoter(f.who)
       onSaved()
-    } catch { setError("Couldn't save — try again"); setSaving(false) }
+    } catch (err) { setError(/another device/i.test(err.message) ? err.message : "Couldn't save — try again"); setSaving(false) }
   }
   return (
     <Modal title={isNew ? 'Post to the Bulletin' : 'Edit note'} onClose={onClose}
@@ -251,11 +257,13 @@ export function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
   const opts = pollOptions(poll), votes = parseVotes(poll.votes)
   const { counts, leaders } = pollLeader(poll)
   const closed = /closed/i.test(poll.status)
+  // Just started on this screen and not saved yet: nothing to vote on
+  const saving = !!poll.pending
   return (
     <Modal title={<><Icon name="vote" size="1em" /> {poll.question}</>} onClose={onClose}
       actions={<>
-        <button className="fun-overlay-btn cancel" style={{ color: '#e07070' }} onClick={() => onDelete(poll)}>Delete</button>
-        {!closed && <button className="fun-overlay-btn submit" onClick={() => onCloseVote(poll)}>Close the vote</button>}
+        <button className="fun-overlay-btn cancel" style={{ color: '#e07070' }} disabled={saving} onClick={() => onDelete(poll)}>Delete</button>
+        {!closed && <button className="fun-overlay-btn submit" disabled={saving} onClick={() => onCloseVote(poll)}>Close the vote</button>}
       </>}>
       {!closed && <Field label="Who's voting?" group><Chips options={PEOPLE} people value={who} onChange={v => { setWho(v); if (v) rememberVoter(v) }} label="Who's voting" /></Field>}
       <div className="gl-poll-opts">
@@ -264,7 +272,7 @@ export function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
           const mine = who && votes[who] === i
           return (
             <button key={i} className={`gl-poll-opt${mine ? ' is-mine' : ''}${closed && leaders.includes(o) ? ' is-winner' : ''}`}
-              disabled={closed || !who} onClick={() => onVote(poll, who, i)}>
+              disabled={closed || !who || saving} onClick={() => onVote(poll, who, i)}>
               <span className="gl-poll-name">{o}</span>
               <span className="gl-poll-voters">{voters.map(v => <PersonTag key={v} name={v} />)}</span>
               <span className="gl-poll-count">{counts[i]}</span>
@@ -272,7 +280,8 @@ export function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
           )
         })}
       </div>
-      {!closed && !who && <div className="gl-muted">Pick who's voting first</div>}
+      {saving && <div className="gl-muted">Saving the vote — one moment…</div>}
+      {!saving && !closed && !who && <div className="gl-muted">Pick who's voting first</div>}
       {closed && <div className="gl-muted">Decided: {leaders.join(' / ') || 'no votes'}</div>}
       {poll.closes && !closed && <div className="gl-muted">Decide by {poll.closes}</div>}
     </Modal>

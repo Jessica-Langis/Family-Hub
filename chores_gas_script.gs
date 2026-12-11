@@ -23,6 +23,7 @@
 //  Tab names (case-sensitive):
 //    Chores           A=Name  B=Who  C=Frequency  D=DueDate  E=Done  F=(unused, was Weight — keep the column)  G=Notes  H=CompletedAt
 //                     I=Category  J=Season  K=Subtasks ([x] done|[ ] not)  L=Scene  (I–L optional)
+//                     M=Task ID (T…, filled in by the script — see "Record IDs")
 //    Reminders        A=Name  B=Date
 //    Movies           A=Title  B=Type(movie/show)  C=Status
 //    Books            A=Title  B=Author  C=Category
@@ -35,19 +36,21 @@
 //                     (created automatically the first time a dinner is set)
 //    Bulletin         A=Note  B=Who  C=Date  D=Color  E=Type  F=Pinned  G=Expires
 //                     H=Dismissed  (E–H are optional; older rows leave them blank)
+//                     I=Note ID (N…, filled in by the script)
 //    FamilyReminders  A=Name  B=Date  (home tab reminders)
 //    WhereAmI         A=Name  B=Location  C=Date(start)  D=Time(note)  E=EndDate  F=Phone
-//    ToriWishlist     A=Item
-//    NovaWishlist     A=Item
-//    MomWishlist      A=Item  (created automatically on first add)
-//    DadWishlist      A=Item  (created automatically on first add)
+//    ToriWishlist     A=Item  B=Wish ID (W…, filled in by the script)
+//    NovaWishlist     A=Item  B=Wish ID
+//    MomWishlist      A=Item  B=Wish ID  (created automatically on first add)
+//    DadWishlist      A=Item  B=Wish ID  (created automatically on first add)
 //    tori_this_week   A=GoalText  B=DateSaved  (row1=current, rows2-4=past)
 //    nova_this_week   A=GoalText  B=DateSaved  (row1=current, rows2-4=past)
 //    Sessions         A=Token  B=Email  C=IssuedAt  D=ExpiresAt  (create this
 //                      tab manually — auth sessions live here, see below)
 //
 //  Hub tables (see HUB_TABLES) — created automatically on first save, with
-//  a header row; columns are matched by header text, any order:
+//  a header row; columns are matched by header text, any order. Each also
+//  has a Row ID column (H…), added and filled in by the script:
 //    Wrestling        hub details per calendar tournament: Event Key, Date,
 //                     Title, Kids, Weigh-in, Leave By, Drive (min), Driver,
 //                     Snacks, Notes, Packed Tori, Packed Nova, Packed Family
@@ -178,6 +181,189 @@ function plainRow(row) {
   return row.map(function (v) { return plainText(v); });
 }
 
+// ── One lock per write request ───────────────────────────────────────
+// Every write runs inside one script lock (doPost takes it once), so two
+// devices saving at the same moment take turns instead of interleaving.
+// Helpers that also need the lock (filling in IDs, say) call withLock
+// too; when the lock is already held they just run, so it's never
+// waited on twice.
+var _lockHeld = false;
+function withLock(fn) {
+  if (_lockHeld) return fn();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  _lockHeld = true;
+  try { return fn(); }
+  finally { _lockHeld = false; lock.releaseLock(); }
+}
+
+// ── Record IDs: a permanent ID for every row ─────────────────────────
+// A row's number changes when rows above it are deleted, sorted or
+// inserted, so writes find their row by its ID instead. IDs look like
+// T7K2QF: a letter for the kind of record, then five characters.
+//   Chores     T…  column M          Wishlists  W…  column B
+//   Bulletin   N…  column I          hub tables H…  a "Row ID" column
+// (Chores, Bulletin and the wishlists have no header row, so their IDs
+// sit in a fixed column; the hub tables have headers.) IDs are filled
+// in automatically, the same way Meal IDs are: whenever the tab is read
+// and a row is missing one. A copied row keeps its ID; when two rows
+// share one, the first keeps it and the later one gets a new one.
+var RECORD_ID_CHARS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0/O, 1/I/L
+var CHANGED_MSG = 'This changed on another device — reload and try again';
+
+function newRecordId(prefix, taken) {
+  var id;
+  do {
+    id = prefix;
+    for (var k = 0; k < 5; k++) id += RECORD_ID_CHARS.charAt(Math.floor(Math.random() * RECORD_ID_CHARS.length));
+  } while (taken[id]);
+  taken[id] = true;
+  return id;
+}
+function isRecordId(v, prefix) {
+  return new RegExp('^' + prefix + '[' + RECORD_ID_CHARS + ']{5}$').test(String(v || '').trim());
+}
+
+// The tabs with no header row: where the ID goes, and what makes a row
+// a record (a blank row needs no ID)
+var ID_TABS = {
+  chores:   { sheet: 'Chores',   col: 13, prefix: 'T', has: function (r) { return !!String(r[0] || '').trim(); } },
+  bulletin: { sheet: 'Bulletin', col: 9,  prefix: 'N', has: function (r) { return !!(String(r[0] || '').trim() || String(r[1] || '').trim()); } }
+};
+function idTabFor(type) {
+  if (ID_TABS[type]) return ID_TABS[type];
+  if (WISHLIST_SHEETS.hasOwnProperty(type)) return { sheet: WISHLIST_SHEETS[type], col: 2, prefix: 'W', has: function (r) { return !!String(r[0] || '').trim(); } };
+  return null;
+}
+
+// All of a no-header tab's rows (at least as wide as its ID column), with
+// every record given an ID. Reads without the lock; only if something's
+// missing does it take the lock, read again and fill in. Refuses to touch
+// an ID column that holds something else, so nothing is ever overwritten.
+function readWithIds(sheet, spec) {
+  var read = function () {
+    var last = sheet.getLastRow();
+    if (last < 1) return [];
+    return sheet.getRange(1, 1, last, Math.max(sheet.getLastColumn(), spec.col)).getValues();
+  };
+  var needs = function (rows) {
+    var seen = {};
+    for (var i = 0; i < rows.length; i++) {
+      var id = String(rows[i][spec.col - 1] || '').trim();
+      if (id && !isRecordId(id, spec.prefix)) return true; // refused below
+      if (!spec.has(rows[i])) continue;
+      if (!id || seen[id]) return true;
+      seen[id] = true;
+    }
+    return false;
+  };
+  var rows = read();
+  if (!needs(rows)) return rows;
+  return withLock(function () {
+    rows = read();
+    var taken = {}, seen = {}, changed = false, i, id;
+    for (i = 0; i < rows.length; i++) {
+      id = String(rows[i][spec.col - 1] || '').trim();
+      if (!id) continue;
+      if (!isRecordId(id, spec.prefix)) {
+        throw new Error(spec.sheet + ' row ' + (i + 1) + ' has something in column ' + columnLetter(spec.col) +
+          ' that isn\'t an ID — move it to another column so IDs can go there');
+      }
+      taken[id] = true;
+    }
+    for (i = 0; i < rows.length; i++) {
+      if (!spec.has(rows[i])) continue;
+      id = String(rows[i][spec.col - 1] || '').trim();
+      if (!id || seen[id]) { id = newRecordId(spec.prefix, taken); rows[i][spec.col - 1] = id; changed = true; }
+      seen[id] = true;
+    }
+    if (changed) {
+      sheet.getRange(1, spec.col, rows.length, 1).setNumberFormat('@')
+        .setValues(rows.map(function (r) { return [r[spec.col - 1]]; }));
+    }
+    return rows;
+  });
+}
+function columnLetter(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; }
+function takenIds(rows, col) {
+  var t = {};
+  rows.forEach(function (r) { var id = String(r[col - 1] || '').trim(); if (id) t[id] = true; });
+  return t;
+}
+
+// The sheet row (1-based) a write is for, or 0 if it can't be told for
+// sure — then the write is refused, never guessed.
+//   uid    the record's ID (sent by the app): exactly one row has it
+//   idx    the row number, from an app version without IDs: used only if
+//          `check` (when given) agrees the row is still the one it saw
+function rowForWrite(rows, spec, uid, idx, check) {
+  uid = String(uid || '').trim();
+  if (uid) {
+    var hits = [];
+    for (var i = 0; i < rows.length; i++) if (String(rows[i][spec.col - 1] || '').trim() === uid) hits.push(i + 1);
+    return hits.length === 1 ? hits[0] : 0;
+  }
+  var row = parseInt(idx, 10);
+  if (!(row > 0) || row > rows.length) return 0;
+  if (check && !check(rows[row - 1])) return 0;
+  return row;
+}
+
+// ── A retried add never makes a second row ───────────────────────────
+// The app sends a one-time request ID (rid) with each add. A request that
+// times out on the phone may still have reached here; when the app sends
+// it again, the first answer is returned instead of adding it twice.
+//
+// Remembered in Script Properties, which (unlike Apps Script's cache) keeps
+// what it's given. The check, the add and the record all happen inside the
+// one write lock, so two copies of a request can't both get through.
+// Kept for RID_KEEP_MS, then cleared; only successful answers are kept, so
+// a failed add can be tried again. Cleanup only ever touches "rid:" keys —
+// the same store holds the script's settings.
+//
+// The one gap: if the script were stopped between adding the row and
+// recording the request (Google's 6-minute limit, or an outage), a retry
+// could add a second copy.
+var RID_KEEP_MS = 24 * 60 * 60 * 1000;
+var RID_PREFIX = 'rid:';
+
+function requestOnce(p, run) {
+  var rid = String(p.rid || '').trim().slice(0, 100);
+  if (!rid) return run();
+  var store = PropertiesService.getScriptProperties();
+  var key = RID_PREFIX + rid;
+  var seen = readRid_(store.getProperty(key));
+  if (seen && Date.now() - seen.t < RID_KEEP_MS) {
+    return ContentService.createTextOutput(seen.body).setMimeType(ContentService.MimeType.JSON);
+  }
+  var out = run();
+  var body = out.getContent();
+  var parsed = null;
+  try { parsed = JSON.parse(body); } catch (e) { /* not JSON: don't remember */ }
+  if (parsed && !parsed.error) {
+    // A property holds up to 9 KB; a long add_many answer is kept short
+    var keep = body.length > 8000 ? JSON.stringify({ status: 'ok' }) : body;
+    store.setProperty(key, JSON.stringify({ t: Date.now(), body: keep }));
+    clearOldRids_(store);
+  }
+  return out;
+}
+
+function readRid_(v) {
+  if (!v) return null;
+  try { var o = JSON.parse(v); return o && typeof o.body === 'string' && o.t ? o : null; } catch (e) { return null; }
+}
+
+function clearOldRids_(store) {
+  var all = store.getProperties();
+  var now = Date.now();
+  Object.keys(all).forEach(function (k) {
+    if (k.indexOf(RID_PREFIX) !== 0) return;
+    var o = readRid_(all[k]);
+    if (!o || now - o.t >= RID_KEEP_MS) store.deleteProperty(k);
+  });
+}
+
 // ── MealIdeas columns are found by HEADER NAME, not position ──
 // So columns can be reordered or added in the sheet without breaking the
 // app. Key = name the app uses; value = header text(s) it may appear as
@@ -251,11 +437,27 @@ function newMealId(taken) {
 
 // The MealIdeas tab with every recipe row given a Meal ID (writing only if
 // something was missing). Returns { sheet, rows, cols, taken }.
+// A plain read takes no lock when every recipe already has its own ID (the
+// usual case), so loading Recipes never waits behind other writes; only a
+// missing or shared ID takes the lock, then reads again before filling in.
 function mealSheetWithIds() {
   var sheet = getSheet('MealIdeas');
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
+  if (!_lockHeld) {
+    var rows0 = sheet.getDataRange().getValues();
+    var cols0 = mealColumns(rows0[0] || []);
+    if (cols0.name == null || rows0.length < 1) return { sheet: sheet, rows: rows0, cols: cols0, taken: {} };
+    if (cols0.mealId != null) {
+      var taken0 = {}, complete = true;
+      for (var r0 = 1; r0 < rows0.length; r0++) {
+        var id0 = String(rows0[r0][cols0.mealId] || '').trim();
+        if (!String(rows0[r0][cols0.name] || '').trim()) { if (id0) taken0[id0] = true; continue; }
+        if (!id0 || taken0[id0]) { complete = false; break; }
+        taken0[id0] = true;
+      }
+      if (complete) return { sheet: sheet, rows: rows0, cols: cols0, taken: taken0 };
+    }
+  }
+  return withLock(function () {
     var rows = sheet.getDataRange().getValues();
     var cols = mealColumns(rows[0] || []);
     if (cols.name == null || rows.length < 1) return { sheet: sheet, rows: rows, cols: cols, taken: {} };
@@ -283,9 +485,7 @@ function mealSheetWithIds() {
       range.setValues(rows.slice(1).map(function (r) { return [r[cols.mealId]]; }));
     }
     return { sheet: sheet, rows: rows, cols: cols, taken: taken };
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 // Sheet row (1-based) of the recipe with this Meal ID, or -1
@@ -534,6 +734,11 @@ var HUB_TABLES = {
   } }
 };
 
+// Every hub table also has a Row ID column (H…): the row's permanent ID
+// (see "Record IDs" above). Only the script writes it.
+Object.keys(HUB_TABLES).forEach(function (t) { HUB_TABLES[t].fields.rowId = 'Row ID'; });
+var HUB_ID_PREFIX = 'H';
+
 function hubSheet(cfg, create) {
   var ss = SpreadsheetApp.openById(SS_ID);
   var sheet = ss.getSheetByName(cfg.sheet);
@@ -603,7 +808,60 @@ function hubRead(type) {
   var cfg = HUB_TABLES[type];
   var sheet = hubSheet(cfg, false);
   if (!sheet) return [];
-  return hubRows(sheet, cfg, hubColumns(sheet, cfg, false));
+  var rows = hubRows(sheet, cfg, hubColumns(sheet, cfg, false));
+  if (!hubNeedsIds(rows)) return rows;
+  return withLock(function () {
+    var cols = hubIdColumns(sheet, cfg);
+    hubFillIds(sheet, cfg, cols);
+    return hubRows(sheet, cfg, cols);
+  });
+}
+
+// The table's columns, with a Row ID column added if it has none (and
+// nothing else added)
+function hubIdColumns(sheet, cfg) {
+  var cols = hubColumns(sheet, cfg, false);
+  if (cols.rowId) return cols;
+  var c = sheet.getLastColumn() + 1;
+  sheet.getRange(1, c).setValue(cfg.fields.rowId).setFontWeight('bold');
+  return hubColumns(sheet, cfg, false);
+}
+
+function hubNeedsIds(rows) {
+  var seen = {};
+  for (var i = 0; i < rows.length; i++) {
+    var id = rows[i].rowId;
+    if (!id || seen[id]) return true;
+    seen[id] = true;
+  }
+  return false;
+}
+
+// Gives every row of a hub table a Row ID (call with the lock held and
+// the Row ID column present). Returns the IDs in use, for new rows.
+function hubFillIds(sheet, cfg, cols) {
+  var last = sheet.getLastRow();
+  var taken = {};
+  if (last < 2) return taken;
+  var c = cols.rowId;
+  var ids = sheet.getRange(2, c, last - 1, 1).getValues();
+  var live = {};
+  hubRows(sheet, cfg, cols).forEach(function (r) { live[r.id] = true; });
+  var i, id, seen = {}, changed = false;
+  for (i = 0; i < ids.length; i++) {
+    id = String(ids[i][0] || '').trim();
+    if (!id) continue;
+    if (!isRecordId(id, HUB_ID_PREFIX)) throw new Error(cfg.sheet + ' row ' + (i + 2) + ': the Row ID column holds something that isn\'t an ID');
+    taken[id] = true;
+  }
+  for (i = 0; i < ids.length; i++) {
+    if (!live[i + 2]) continue;
+    id = String(ids[i][0] || '').trim();
+    if (!id || seen[id]) { id = newRecordId(HUB_ID_PREFIX, taken); ids[i][0] = id; changed = true; }
+    seen[id] = true;
+  }
+  if (changed) sheet.getRange(2, c, ids.length, 1).setNumberFormat('@').setValues(ids);
+  return taken;
 }
 
 // Writes the fields present in `src` to one row, as text. A leading
@@ -615,47 +873,94 @@ function hubSetFields(sheet, cols, cfg, row, src) {
   });
 }
 
-// The row to update/delete. The app sends the row number it last saw plus
-// `expect` — the row's identifying fields — so if rows have shifted since
-// (someone else deleted one), the right row is found by those instead of
-// the wrong row being changed. Returns 0 if it's gone.
-function hubFindRow(sheet, cfg, cols, idx, expect) {
+// The row to update/delete, or 0 if it can't be told for sure (then the
+// write is refused). The app sends the row's ID; an app version from
+// before IDs sends the row number it last saw plus `expect` (the row's
+// identifying fields): that row if it still matches, else the one row
+// that does — more than one, and nothing is changed.
+function hubFindRow(sheet, cfg, cols, idx, expect, rowId) {
   var rows = hubRows(sheet, cfg, cols);
+  rowId = String(rowId || '').trim();
+  if (rowId) {
+    var byId = rows.filter(function (r) { return r.rowId === rowId; });
+    return byId.length === 1 ? byId[0].id : 0;
+  }
   var matches = function (r) {
     return Object.keys(expect).every(function (f) { return r[f] === String(expect[f]); });
   };
   for (var i = 0; i < rows.length; i++) if (rows[i].id === idx && matches(rows[i])) return idx;
   if (!Object.keys(expect).length) return 0;
-  for (var j = 0; j < rows.length; j++) if (matches(rows[j])) return rows[j].id;
-  return 0;
+  var hits = rows.filter(matches);
+  return hits.length === 1 ? hits[0].id : 0;
+}
+
+// Votes are stored as "Tori=2;Nova=0" (name = option number)
+function parseVotes(s) {
+  var out = {};
+  String(s || '').split(';').forEach(function (x) {
+    var kv = x.split('=');
+    if (kv.length === 2 && kv[0].trim() && kv[1].trim() !== '') out[kv[0].trim()] = parseInt(kv[1], 10);
+  });
+  return out;
+}
+function encodeVotes(v) {
+  return Object.keys(v).map(function (n) { return n + '=' + v[n]; }).join(';');
 }
 
 function hubWrite(type, action, p) {
   var cfg = HUB_TABLES[type];
-  var lock = LockService.getScriptLock();
-  lock.waitLock(15000);
-  try {
+  return withLock(function () {
     var sheet = hubSheet(cfg, action === 'add' || action === 'add_many' || action === 'upsert');
     if (!sheet) return { error: cfg.sheet + ' tab not found' };
-    var cols = hubColumns(sheet, cfg, action !== 'delete');
+    var cols = hubColumns(sheet, cfg, true);
+    var taken = hubFillIds(sheet, cfg, cols);
     var expect = {};
     try { expect = p.expect ? JSON.parse(p.expect) : {}; } catch (e) { expect = {}; }
+    // Only the script sets a row's ID
+    var fieldsOf = function (src) {
+      var o = {};
+      Object.keys(src).forEach(function (k) { if (k !== 'rowId') o[k] = src[k]; });
+      return o;
+    };
 
     if (action === 'add') {
-      hubSetFields(sheet, cols, cfg, sheet.getLastRow() + 1, p);
-      return { status: 'ok' };
+      var nid = newRecordId(HUB_ID_PREFIX, taken);
+      var f = fieldsOf(p); f.rowId = nid;
+      hubSetFields(sheet, cols, cfg, sheet.getLastRow() + 1, f);
+      return { status: 'ok', rowId: nid };
     }
     if (action === 'add_many') {
       var list = JSON.parse(p.rows || '[]');
-      list.forEach(function (r) { hubSetFields(sheet, cols, cfg, sheet.getLastRow() + 1, r); });
-      return { status: 'ok', added: list.length };
+      var ids = list.map(function (r) {
+        var g = fieldsOf(r); g.rowId = newRecordId(HUB_ID_PREFIX, taken);
+        hubSetFields(sheet, cols, cfg, sheet.getLastRow() + 1, g);
+        return g.rowId;
+      });
+      return { status: 'ok', added: list.length, rowIds: ids };
     }
     if (action === 'upsert') {
       var keyVal = String(p[cfg.key] || '');
       if (!cfg.key || !keyVal) return { error: 'upsert needs ' + cfg.key };
-      var found = hubRows(sheet, cfg, cols).filter(function (r) { return r[cfg.key] === keyVal; })[0];
-      hubSetFields(sheet, cols, cfg, found ? found.id : sheet.getLastRow() + 1, p);
-      return { status: 'ok' };
+      var found = hubRows(sheet, cfg, cols).filter(function (r) { return r[cfg.key] === keyVal; });
+      if (found.length > 1) return { error: 'Two rows in ' + cfg.sheet + ' are both "' + keyVal + '" — remove one in the sheet, then try again' };
+      var u = fieldsOf(p);
+      if (!found.length) u.rowId = newRecordId(HUB_ID_PREFIX, taken);
+      hubSetFields(sheet, cols, cfg, found.length ? found[0].id : sheet.getLastRow() + 1, u);
+      return { status: 'ok', rowId: found.length ? found[0].rowId : u.rowId };
+    }
+    // A vote: one person's choice in a poll, changed here inside the lock
+    // so everyone voting at once is counted (choice '' takes a vote back)
+    if (action === 'vote') {
+      var voter = String(p.voter || '').trim();
+      var choice = String(p.choice == null ? '' : p.choice).trim();
+      if (!cols.votes || !voter || /[=;]/.test(voter) || (choice !== '' && !/^\d+$/.test(choice))) return { error: 'vote needs a voter and a choice' };
+      var vrow = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect, p.rowId);
+      if (!vrow) return { error: CHANGED_MSG };
+      var vcell = sheet.getRange(vrow, cols.votes);
+      var votes = parseVotes(vcell.getValue());
+      if (choice === '') delete votes[voter]; else votes[voter] = parseInt(choice, 10);
+      vcell.setNumberFormat('@').setValue(plainText(encodeVotes(votes)));
+      return { status: 'ok', value: encodeVotes(votes) };
     }
     // One name in or out of a list cell ("Tori;Nova"), done here inside
     // the lock so two devices tapping at once both count. `on` says which
@@ -664,8 +969,8 @@ function hubWrite(type, action, p) {
       var field = p.field || '';
       var member = String(p.member || '').trim();
       if (!cfg.fields.hasOwnProperty(field) || !cols[field] || !member) return { error: 'toggle_member needs field and member' };
-      var trow = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect);
-      if (!trow) return { error: 'row not found — it may have been changed on another device' };
+      var trow = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect, p.rowId);
+      if (!trow) return { error: CHANGED_MSG };
       var cell = sheet.getRange(trow, cols[field]);
       var names = String(cell.getValue() || '').split(';')
         .map(function (n) { return n.trim(); })
@@ -675,16 +980,14 @@ function hubWrite(type, action, p) {
       return { status: 'ok', value: names.join(';') };
     }
     if (action === 'update' || action === 'delete') {
-      var row = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect);
-      if (!row) return { error: 'row not found — it may have been changed on another device' };
-      if (action === 'update') hubSetFields(sheet, cols, cfg, row, p);
+      var row = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect, p.rowId);
+      if (!row) return { error: CHANGED_MSG };
+      if (action === 'update') hubSetFields(sheet, cols, cfg, row, fieldsOf(p));
       else sheet.deleteRow(row);
       return { status: 'ok' };
     }
     return { error: 'unknown action: ' + action };
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
 // ─────────────────────────────────────────────
@@ -747,6 +1050,98 @@ function groceryImport_(dry) {
   if (dry) return;
   toAdd.forEach(function (n) { groceryWrite('add', n); });
   Logger.log('Done. The new list has ' + groceryList().length + ' items.');
+}
+
+// ── One-time: give every existing record an ID (run from the editor) ──
+// 1. Back up the spreadsheet (File → Make a copy, and a named version).
+// 2. previewRecordIds — logs, per tab, how many rows need an ID and
+//    anything that would stop it (something else in an ID column, two
+//    rows with the same key). Changes nothing.
+// 3. assignRecordIds  — fills in the IDs. For each tab it compares the
+//    row count and every cell outside the ID column before and after,
+//    and logs MATCH (or MISMATCH, which means: restore the backup).
+// Safe to run again. IDs also fill in by themselves as tabs are read;
+// this just does it all at once, with the check.
+function previewRecordIds() { recordIds_(true); }
+function assignRecordIds() { recordIds_(false); }
+
+function recordIdTabs_() {
+  var out = [];
+  ['chores', 'bulletin'].concat(Object.keys(WISHLIST_SHEETS)).forEach(function (t) {
+    var spec = idTabFor(t), sheet = getSheet(spec.sheet);
+    if (sheet) out.push({ name: spec.sheet, sheet: sheet, spec: spec });
+  });
+  Object.keys(HUB_TABLES).forEach(function (t) {
+    var cfg = HUB_TABLES[t], sheet = hubSheet(cfg, false);
+    if (sheet) out.push({ name: cfg.sheet + ' (' + t + ')', sheet: sheet, hub: cfg });
+  });
+  return out;
+}
+
+// Row count plus a fingerprint of every cell except the ID column
+function tabFingerprint_(tab) {
+  var sh = tab.sheet, last = sh.getLastRow(), width = sh.getLastColumn();
+  if (!last || !width) return { rows: 0, digest: 'empty' };
+  var vals = sh.getRange(1, 1, last, width).getDisplayValues();
+  var skip = -1;
+  if (tab.spec) skip = tab.spec.col - 1;
+  else skip = vals[0].map(function (h) { return String(h).trim().toLowerCase(); }).indexOf('row id');
+  var text = vals.map(function (r) {
+    // Trailing blanks don't count (adding a column widens every row)
+    var cells = r.filter(function (_, i) { return i !== skip; });
+    while (cells.length && cells[cells.length - 1] === '') cells.pop();
+    return cells.join('\u001f');
+  });
+  while (text.length && text[text.length - 1] === '') text.pop();
+  var bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text.join('\u001e'), Utilities.Charset.UTF_8);
+  return { rows: text.length, digest: bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('').slice(0, 16) };
+}
+
+function recordIds_(dry) {
+  var problems = 0;
+  recordIdTabs_().forEach(function (tab) {
+    var before = tabFingerprint_(tab);
+    var records = 0, missing = 0, dupes = 0, notes = [];
+    if (tab.spec) {
+      var last = tab.sheet.getLastRow();
+      var rows = last ? tab.sheet.getRange(1, 1, last, Math.max(tab.sheet.getLastColumn(), tab.spec.col)).getValues() : [];
+      var seen = {};
+      rows.forEach(function (r, i) {
+        var id = String(r[tab.spec.col - 1] || '').trim();
+        if (id && !isRecordId(id, tab.spec.prefix)) notes.push('row ' + (i + 1) + ' has other data in column ' + columnLetter(tab.spec.col));
+        if (!tab.spec.has(r)) return;
+        records++;
+        if (!id) missing++; else if (seen[id]) dupes++;
+        seen[id] = true;
+      });
+    } else {
+      var cols = hubColumns(tab.sheet, tab.hub, false);
+      var hr = hubRows(tab.sheet, tab.hub, cols), seenH = {}, keys = {};
+      hr.forEach(function (r) {
+        records++;
+        if (!r.rowId) missing++; else if (seenH[r.rowId]) dupes++;
+        if (r.rowId && !isRecordId(r.rowId, HUB_ID_PREFIX)) notes.push('row ' + r.id + ' has other data in the Row ID column');
+        seenH[r.rowId] = true;
+        if (tab.hub.key && r[tab.hub.key]) {
+          if (keys[r[tab.hub.key]]) notes.push('rows ' + keys[r[tab.hub.key]] + ' and ' + r.id + ' are both "' + r[tab.hub.key] + '" — saving that one will be refused until one is removed');
+          keys[r[tab.hub.key]] = r.id;
+        }
+      });
+    }
+    var line = tab.name + ': ' + records + ' records, ' + missing + ' without an ID, ' + dupes + ' sharing one';
+    var blocked = notes.some(function (n) { return /other data/.test(n); });
+    if (notes.length) line += '. NOTE: ' + notes.join('; ');
+    if (blocked) { problems++; Logger.log(line + ' — SKIPPED: move that data first.'); return; }
+    if (dry || (!missing && !dupes)) { Logger.log(line + (dry ? '' : ' — nothing to do')); return; }
+    if (tab.spec) readWithIds(tab.sheet, tab.spec);
+    else withLock(function () { hubFillIds(tab.sheet, tab.hub, hubIdColumns(tab.sheet, tab.hub)); });
+    var after = tabFingerprint_(tab);
+    var same = before.rows === after.rows && before.digest === after.digest;
+    if (!same) problems++;
+    Logger.log(line + ' — filled. Rows ' + before.rows + ' → ' + after.rows + ', content ' + before.digest + ' → ' + after.digest +
+      (same ? ' — MATCH' : ' — MISMATCH: restore the backup and tell the developer'));
+  });
+  Logger.log((dry ? 'PREVIEW — nothing changed. ' : 'Done. ') + (problems ? problems + ' tab(s) need attention (see above).' : 'No problems.'));
 }
 
 // ─────────────────────────────────────────────
@@ -878,6 +1273,11 @@ function setThisWeek(tabName, newValue, previous) {
 //  GET
 // ─────────────────────────────────────────────
 function doGet(e) {
+  try { return getRead(e); }
+  catch (err) { return jsonOut({ error: String(err && err.message || err) }); }
+}
+
+function getRead(e) {
   if (!e || !e.parameter) return jsonOut({ error: 'No parameters' });
   var type = e.parameter.type || '';
 
@@ -889,7 +1289,7 @@ function doGet(e) {
   // ── CHORES ──
   if (type === 'chores') {
     var sheet = getSheet('Chores');
-    var rows = sheet.getDataRange().getValues();
+    var rows = readWithIds(sheet, ID_TABS.chores);
     var result = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
@@ -914,7 +1314,8 @@ function doGet(e) {
         category:  r[8] || '',
         season:    r[9] || '',
         subtasks:  r[10] || '',
-        scene:     r[11] || ''
+        scene:     r[11] || '',
+        uid:       String(r[12] || '')
       });
     }
     return json(result);
@@ -949,11 +1350,11 @@ function doGet(e) {
   if (WISHLIST_SHEETS.hasOwnProperty(type)) {
     var sheet = getSheet(WISHLIST_SHEETS[type]);
     if (!sheet) return json([]);
-    var rows = sheet.getDataRange().getValues();
+    var rows = readWithIds(sheet, idTabFor(type));
     var result = [];
     for (var i = 0; i < rows.length; i++) {
       if (!rows[i][0]) continue;
-      result.push({ id: i + 1, text: rows[i][0] || '' });
+      result.push({ id: i + 1, text: rows[i][0] || '', uid: String(rows[i][1] || '') });
     }
     return json(result);
   }
@@ -1018,7 +1419,7 @@ function doGet(e) {
   // ── BULLETIN ──
   if (type === 'bulletin') {
     var sheet = getSheet('Bulletin');
-    var rows = sheet.getDataRange().getValues();
+    var rows = readWithIds(sheet, ID_TABS.bulletin);
     var result = [];
     for (var i = 0; i < rows.length; i++) {
       if (!rows[i][0] && !rows[i][1]) continue;
@@ -1040,7 +1441,8 @@ function doGet(e) {
         kind:  rows[i][4] || '',
         pinned: rows[i][5] === true ? 'Yes' : String(rows[i][5] || ''),
         expires: expires instanceof Date ? Utilities.formatDate(expires, Session.getScriptTimeZone(), 'yyyy-MM-dd') : String(expires || ''),
-        dismissed: rows[i][7] === true ? 'Yes' : String(rows[i][7] || '')
+        dismissed: rows[i][7] === true ? 'Yes' : String(rows[i][7] || ''),
+        uid:   String(rows[i][8] || '')
       });
     }
     return json(result.reverse());
@@ -1284,21 +1686,36 @@ function doPost(e) {
     return jsonOut({ error: 'unauthorized', authRequired: true });
   }
 
+  // One lock for the whole write; a retried add is answered once
+  return withLock(function () {
+    return requestOnce(p, function () { return postWrite(p, type, action); });
+  });
+}
+
+function postWrite(p, type, action) {
   // ── CHORES ──
   if (type === 'chores') {
     var sheet = getSheet('Chores');
+    var cRows = readWithIds(sheet, ID_TABS.chores);
     if (action === 'add') {
       // Column F (old Weight) is left blank so Notes/CompletedAt stay in G/H
+      var tid = newRecordId('T', takenIds(cRows, 13));
       sheet.appendRow([plainText(p.name || ''), plainText(p.who || ''), plainText(p.frequency || ''), plainText(p.dueDate || ''), false, '', plainText(p.notes || ''), '',
-        plainText(p.category || ''), plainText(p.season || ''), plainText(p.subtasks || ''), plainText(p.scene || '')]);
-      return json({ status: 'ok' });
+        plainText(p.category || ''), plainText(p.season || ''), plainText(p.subtasks || ''), plainText(p.scene || ''), tid]);
+      return json({ status: 'ok', uid: tid });
     }
+    // Which task: by its ID; an older app sends only the row number (and,
+    // for a rename, the name it saw)
+    var row = rowForWrite(cRows, ID_TABS.chores, p.uid, p.idx,
+      p.expectName !== undefined ? function (r) { return String(r[0]) === String(p.expectName); } : null);
+    if (!row && ['update', 'toggle', 'delete'].indexOf(action) !== -1) return json({ error: CHANGED_MSG });
     if (action === 'update') {
-      var row = parseInt(p.idx);
       if (row > 0) {
-        sheet.getRange(row, 1).setValue(plainText(p.name || ''));
-        sheet.getRange(row, 2).setValue(plainText(p.who || ''));
-        sheet.getRange(row, 3).setValue(plainText(p.frequency || ''));
+        // Only the fields sent change, so two people editing different
+        // parts of one task both keep their change
+        if (p.name !== undefined) sheet.getRange(row, 1).setValue(plainText(p.name || ''));
+        if (p.who !== undefined) sheet.getRange(row, 2).setValue(plainText(p.who || ''));
+        if (p.frequency !== undefined) sheet.getRange(row, 3).setValue(plainText(p.frequency || ''));
         if (p.dueDate !== undefined) sheet.getRange(row, 4).setValue(plainText(p.dueDate || ''));
         if (p.notes !== undefined) sheet.getRange(row, 7).setValue(plainText(p.notes || ''));
         var extra = { category: 9, season: 10, subtasks: 11, scene: 12 };
@@ -1307,7 +1724,6 @@ function doPost(e) {
       return json({ status: 'ok' });
     }
     if (action === 'toggle') {
-      var row = parseInt(p.idx);
       if (row > 0) {
         var isNowDone = p.done === 'true';
         sheet.getRange(row, 5).setValue(isNowDone);
@@ -1323,8 +1739,7 @@ function doPost(e) {
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
-      var row = parseInt(p.idx);
-      if (row > 0) sheet.deleteRow(row);
+      sheet.deleteRow(row);
       return json({ status: 'ok' });
     }
   }
@@ -1381,18 +1796,22 @@ function doPost(e) {
   if (WISHLIST_SHEETS.hasOwnProperty(type)) {
     var sheet = action === 'add' ? getOrCreateWishlistSheet(type) : getSheet(WISHLIST_SHEETS[type]);
     if (!sheet) return json({ error: WISHLIST_SHEETS[type] + ' tab not found' });
+    var wSpec = idTabFor(type);
+    var wRows = readWithIds(sheet, wSpec);
     if (action === 'add') {
-      sheet.appendRow([plainText(p.text || '')]);
-      return json({ status: 'ok' });
+      var wid = newRecordId('W', takenIds(wRows, 2));
+      sheet.appendRow([plainText(p.text || ''), wid]);
+      return json({ status: 'ok', uid: wid });
     }
+    var wRow = rowForWrite(wRows, wSpec, p.uid, p.idx,
+      p.expectText !== undefined ? function (r) { return String(r[0]) === String(p.expectText); } : null);
+    if (!wRow && (action === 'update' || action === 'delete')) return json({ error: CHANGED_MSG });
     if (action === 'update') {
-      var row = parseInt(p.idx);
-      if (row > 0) sheet.getRange(row, 1).setValue(plainText(p.text || ''));
+      sheet.getRange(wRow, 1).setValue(plainText(p.text || ''));
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
-      var row = parseInt(p.idx);
-      if (row > 0) sheet.deleteRow(row);
+      sheet.deleteRow(wRow);
       return json({ status: 'ok' });
     }
   }
@@ -1536,30 +1955,29 @@ function doPost(e) {
   // ── BULLETIN ──
   if (type === 'bulletin') {
     var sheet = getSheet('Bulletin');
+    var bRows = readWithIds(sheet, ID_TABS.bulletin);
     if (action === 'add') {
       var dateStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'M/d/yyyy');
+      var nid = newRecordId('N', takenIds(bRows, 9));
       sheet.appendRow([plainText(p.text || ''), plainText(p.who || 'Someone'), dateStr, plainText(p.color || 'amber'),
-        plainText(p.kind || 'Note'), plainText(p.pinned || ''), plainText(p.expires || ''), '']);
-      return json({ status: 'ok' });
+        plainText(p.kind || 'Note'), plainText(p.pinned || ''), plainText(p.expires || ''), '', nid]);
+      return json({ status: 'ok', uid: nid });
     }
+    // Which note: by its ID; an older app sends the row number and the
+    // note's text as it last saw it
+    var bRow = rowForWrite(bRows, ID_TABS.bulletin, p.uid, p.id || p.row,
+      p.expectText !== undefined ? function (r) { return String(r[0]) === String(p.expectText); } : null);
+    if (!bRow && ['update', 'dismiss', 'delete'].indexOf(action) !== -1) return json({ error: CHANGED_MSG });
     // Edit a note (only the fields sent change), or dismiss it: a dismissed
     // note stays in the sheet but leaves the board
     if (action === 'update' || action === 'dismiss') {
-      var bRow = parseInt(p.id || p.row);
-      if (!(bRow > 0)) return json({ error: 'bad row' });
-      // The app sends the note's text as it last saw it, so a row that's
-      // moved (someone deleted one above) isn't the one changed
-      if (p.expectText !== undefined && String(sheet.getRange(bRow, 1).getValue()) !== String(p.expectText)) {
-        return json({ error: 'note changed — reload and try again' });
-      }
       if (action === 'dismiss') { sheet.getRange(bRow, 8).setValue('Yes'); return json({ status: 'ok' }); }
       var bCols = { text: 1, who: 2, kind: 5, pinned: 6, expires: 7 };
       for (var bk in bCols) if (p[bk] !== undefined) sheet.getRange(bRow, bCols[bk]).setNumberFormat('@').setValue(plainText(String(p[bk])));
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
-      var row = parseInt(p.id || p.row);
-      if (row > 0) sheet.deleteRow(row);
+      sheet.deleteRow(bRow);
       return json({ status: 'ok' });
     }
   }

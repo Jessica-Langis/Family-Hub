@@ -88,6 +88,16 @@ export function toArr(d) {
   return []
 }
 
+// ── One-time request IDs ──
+// Sent with every add (as `rid`), so a submission that's sent twice — a
+// retry after a timeout, a second tap on Save — is added once: the script
+// answers a repeat with the first result. A form keeps one for as long as
+// it's open; anything else makes a new one per add.
+export function requestId() {
+  try { if (crypto?.randomUUID) return crypto.randomUUID() } catch { /* older browser */ }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
 // ── Shared fetch wrapper ──
 // GAS web apps occasionally hang instead of erroring — without a timeout a
 // stuck request just leaves the UI spinning forever with no way to recover.
@@ -119,6 +129,20 @@ export async function apiFetch(url, options = {}) {
     }
   }
 
+  // An add carrying a request ID is safe to send again (the script answers
+  // a repeat with the first result), so one that times out or can't get
+  // through is retried once
+  const canRetry = finalOptions.body instanceof FormData && finalOptions.body.has('rid')
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await sendOnce(finalUrl, finalOptions)
+    } catch (e) {
+      if (!canRetry || attempt >= 1 || /^API error 4/.test(e.message)) throw e
+    }
+  }
+}
+
+async function sendOnce(finalUrl, finalOptions) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), finalOptions.timeoutMs ?? DEFAULT_TIMEOUT_MS)
   try {

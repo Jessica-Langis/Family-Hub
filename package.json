@@ -1,5 +1,5 @@
 {
-  "name": "family-hub",
+  "name": "home-base",
   "private": true,
   "version": "0.1.0",
   "type": "module",
@@ -11,7 +11,7 @@
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "check:private": "node scripts/check-private.mjs",
-    "zip": "git archive --format=zip --output=../Family-Hub-source.zip HEAD"
+    "zip": "git archive --format=zip --output=../Home-Base-source.zip HEAD"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -70,7 +70,7 @@ test('the shopping list adds and removes items', async ({ page }, info) => {
   await page.goto('./#unwind')
   const shop = page.locator('.as-shopping')
   const names = () => shop.locator('.as-scroll .sh-name').allInnerTexts().then(l => l.map(s => s.trim()))
-  await expect.poll(names).toContain('Milk')
+  await expect.poll(names, { timeout: 15000 }).toContain('Milk')   // first load can be slow while tests run side by side
   const quick = shop.getByLabel('Quick add')
   await quick.fill('Apples')
   await quick.press('Enter')
@@ -80,4 +80,41 @@ test('the shopping list adds and removes items', async ({ page }, info) => {
   await expect.poll(async () => (await names()).filter(n => /^apples$/i.test(n)).length).toBe(1)
   await shop.getByRole('button', { name: 'Remove Apples' }).click()
   await expect.poll(names).not.toContain('Apples')
+})
+
+test('a new task can\'t be ticked until it has saved', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
+  await page.goto('./#unwind')
+  await expect(page.getByLabel('New task')).toBeVisible()
+  await page.evaluate(() => { window.__mockDelay = 1500 })   // a slow connection
+  const input = page.getByLabel('New task')
+  await input.fill('Wash the car')
+  await input.press('Enter')
+  const tick = page.getByRole('button', { name: 'Done: Wash the car' })
+  // Shown at once, but greyed out until the script has saved it
+  await expect(tick).toBeDisabled()
+  await expect(tick).toBeEnabled()
+  await tick.click()
+  // Done: it moves to the folded-away finished tasks
+  await expect(tick).toHaveCount(0)
+  // One add and one tick reached the script
+  const writes = () => page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && r.type === 'chores').length)
+  await expect.poll(writes).toBe(2)
+  // …and the reload that follows still has it done
+  await expect.poll(writes, { timeout: 8000 }).toBe(2)
+  await expect(tick).toHaveCount(0)
+})
+
+test('a poll vote counts', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('.gl-note.is-poll', { hasText: 'Movie for Friday night?' }).click()
+  const modal = page.locator('.gl-poll-opts')
+  const mom = page.getByRole('group', { name: "Who's voting" }).getByRole('button', { name: 'Mom' })
+  if ((await mom.getAttribute('aria-pressed')) !== 'true') await mom.click()
+  const moana = modal.getByRole('button', { name: /Moana 2/ })
+  await moana.click()
+  await expect(moana).toHaveClass(/is-mine/)
+  // The sample poll already has Tori's and Nova's votes for it
+  await expect(moana.locator('.gl-poll-count')).toHaveText('3')
+  await expect.poll(() => page.evaluate(() => window.__mockRequests.some(r => r.method === 'POST' && r.type === 'polls'))).toBe(true)
 })

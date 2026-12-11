@@ -339,29 +339,69 @@ for (const name of groceryStore) {
 }
 const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key', shopping: 'item', activities: 'name' }
 
+// ── Permanent record IDs, as the GAS script gives them (Phase 0.3) ─────
+const CHANGED_MSG = 'This changed on another device — reload and try again'
+let idSeq = 0
+const newUid = prefix => prefix + String(++idSeq).padStart(5, '0')
+function ensureIds() {
+  choresStore.forEach(c => { c.uid ||= newUid('T') })
+  bulletinStore.forEach(b => { b.uid ||= newUid('N') })
+  Object.values(wishlistStores).forEach(list => list.forEach(i => { i.uid ||= newUid('W') }))
+  Object.values(hubStores).forEach(rows => rows.forEach(r => { r.rowId ||= newUid('H') }))
+}
+// One record by its ID; with no ID (an older app), the row number only if
+// `check` agrees — same rule as rowForWrite in the script
+function recordFor(store, uid, idOf, check) {
+  if (uid) {
+    const hits = store.filter(r => r.uid === uid)
+    return hits.length === 1 ? hits[0] : null
+  }
+  const r = store.find(idOf)
+  return r && check(r) ? r : null
+}
+// Request IDs already answered: a repeated add returns the first answer
+const answered = new Map()
+
 // Same rules as hubWrite in the GAS script: only fields sent are written,
 // and update/delete find the row by `expect` if its number has moved
 function hubWrite(type, action, fields) {
   const store = hubStores[type]
   const nextId = () => store.reduce((m, r) => Math.max(m, r.id), 1) + 1
-  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows', 'field', 'member', 'on'].includes(k)))
-  if (action === 'add') { store.push({ id: nextId(), ...pick(fields) }); return { status: 'ok' } }
-  if (action === 'add_many') {
-    JSON.parse(fields.rows || '[]').forEach(r => store.push({ id: nextId(), ...pick(r) }))
-    return { status: 'ok' }
-  }
+  const pick = src => Object.fromEntries(Object.entries(src).filter(([k]) => !['type', 'action', 'idx', 'expect', 'rows', 'field', 'member', 'on', 'rowId', 'rid', 'voter', 'choice'].includes(k)))
+  const addRow = src => { const r = { id: nextId(), ...pick(src), rowId: newUid('H') }; store.push(r); return r.rowId }
+  if (action === 'add') return { status: 'ok', rowId: addRow(fields) }
+  if (action === 'add_many') return { status: 'ok', rowIds: JSON.parse(fields.rows || '[]').map(addRow) }
   if (action === 'upsert') {
     const key = HUB_KEYS[type]
-    const row = store.find(r => r[key] === fields[key])
-    if (row) Object.assign(row, pick(fields)); else store.push({ id: nextId(), ...pick(fields) })
-    return { status: 'ok' }
+    const rows = store.filter(r => r[key] === fields[key])
+    if (rows.length > 1) return { error: `Two rows in ${type} are both "${fields[key]}" — remove one in the sheet, then try again` }
+    if (rows[0]) { Object.assign(rows[0], pick(fields)); return { status: 'ok', rowId: rows[0].rowId } }
+    return { status: 'ok', rowId: addRow(fields) }
   }
-  if (action === 'update' || action === 'delete' || action === 'toggle_member') {
+  if (action === 'update' || action === 'delete' || action === 'toggle_member' || action === 'vote') {
     const expect = fields.expect ? JSON.parse(fields.expect) : {}
     const ok = r => Object.entries(expect).every(([k, v]) => (r[k] ?? '') === String(v))
-    const row = store.find(r => r.id === Number(fields.idx) && ok(r))
-      || (Object.keys(expect).length ? store.find(ok) : null)
-    if (!row) return { error: 'row not found' }
+    let row
+    if (fields.rowId) {
+      const hits = store.filter(r => r.rowId === fields.rowId)
+      row = hits.length === 1 ? hits[0] : null
+    } else {
+      // Older app: the row number if it still matches, else the one row
+      // that does — never a guess between several
+      const matches = Object.keys(expect).length ? store.filter(ok) : []
+      row = store.find(r => r.id === Number(fields.idx) && ok(r)) || (matches.length === 1 ? matches[0] : null)
+    }
+    if (!row) return { error: CHANGED_MSG }
+    if (action === 'vote') {
+      const voter = String(fields.voter || '').trim()
+      const choice = String(fields.choice ?? '').trim()
+      if (!voter || /[=;]/.test(voter) || (choice !== '' && !/^\d+$/.test(choice))) return { error: 'vote needs a voter and a choice' }
+      const votes = {}
+      String(row.votes || '').split(';').forEach(x => { const kv = x.split('='); if (kv.length === 2 && kv[0].trim() && kv[1].trim() !== '') votes[kv[0].trim()] = parseInt(kv[1], 10) })
+      if (choice === '') delete votes[voter]; else votes[voter] = parseInt(choice, 10)
+      row.votes = Object.entries(votes).map(([n, v]) => n + '=' + v).join(';')
+      return { status: 'ok', value: row.votes }
+    }
     if (action === 'update') Object.assign(row, pick(fields))
     else if (action === 'toggle_member') {
       const names = String(row[fields.field] || '').split(';').map(s => s.trim()).filter(n => n && n !== fields.member)
@@ -394,6 +434,7 @@ function buildUpcoming(numDays) {
 // ── GET router ───────────────────────────────────────────────────────
 function handleGet(base, params) {
   const type = params.get('type') || ''
+  ensureIds()
 
   if (base === 'mock://chores') {
     if (type === 'chores')        return [...choresStore]
@@ -423,6 +464,15 @@ function handleGet(base, params) {
 
 // ── POST router ──────────────────────────────────────────────────────
 function handlePost(base, fields) {
+  ensureIds()
+  const rid = fields.rid
+  if (rid && answered.has(rid)) return answered.get(rid)
+  const out = postWrite(base, fields)
+  if (rid && !out.error) answered.set(rid, out)
+  return out
+}
+
+function postWrite(base, fields) {
   const type   = fields.type   || ''
   const action = fields.action || ''
 
@@ -444,12 +494,15 @@ function handlePost(base, fields) {
           frequency: fields.frequency || '', dueDate: fields.dueDate || '',
           done: false, notes: fields.notes || '', completedAt: '',
           category: fields.category || '', season: fields.season || '', subtasks: fields.subtasks || '', scene: fields.scene || '',
+          uid: newUid('T'),
         })
-        return { status: 'ok' }
+        return { status: 'ok', uid: choresStore[choresStore.length - 1].uid }
       }
+      const chore = () => recordFor(choresStore, fields.uid, c => c.id === Number(fields.idx), c => !fields.expectName || c.name === fields.expectName)
       if (action === 'update') {
-        const c = choresStore.find(c => c.id === Number(fields.idx))
-        if (c) {
+        const c = chore()
+        if (!c) return { error: CHANGED_MSG }
+        {
           c.name      = fields.name ?? c.name
           c.who       = fields.who ?? c.who
           c.frequency = fields.frequency ?? c.frequency
@@ -460,15 +513,19 @@ function handlePost(base, fields) {
         return { status: 'ok' }
       }
       if (action === 'toggle') {
-        const c = choresStore.find(c => c.id === Number(fields.idx))
-        if (c) {
+        const c = chore()
+        if (!c) return { error: CHANGED_MSG }
+        {
           c.done = fields.done === 'true'
           c.completedAt = c.done ? new Date().toISOString() : ''
         }
         return { status: 'ok' }
       }
       if (action === 'delete') {
-        choresStore = choresStore.filter(c => c.id !== Number(fields.idx))
+        const c = chore()
+        if (!c) return { error: CHANGED_MSG }
+        // Rows below move up, like a sheet
+        choresStore = choresStore.filter(x => x !== c).map(x => x.id > c.id ? { ...x, id: x.id - 1 } : x)
         return { status: 'ok' }
       }
     }
@@ -480,19 +537,22 @@ function handlePost(base, fields) {
           text: fields.text || '', who: fields.who || 'Someone',
           date: fields.date || shortDate(0),
           kind: fields.kind || 'Note', pinned: fields.pinned || '', expires: fields.expires || '',
+          uid: newUid('N'),
         })
-        return { status: 'ok' }
+        return { status: 'ok', uid: bulletinStore[0].uid }
       }
+      const note = () => recordFor(bulletinStore, fields.uid, x => x.row === Number(fields.id ?? fields.row), x => fields.expectText === undefined || x.text === fields.expectText)
       if (action === 'update' || action === 'dismiss') {
-        const b = bulletinStore.find(x => x.row === Number(fields.id ?? fields.row))
-        if (!b) return { error: 'note not found' }
+        const b = note()
+        if (!b) return { error: CHANGED_MSG }
         if (action === 'dismiss') b.dismissed = 'Yes'
         else for (const k of ['text', 'who', 'kind', 'pinned', 'expires']) if (fields[k] !== undefined) b[k] = fields[k]
         return { status: 'ok' }
       }
       if (action === 'delete') {
-        const targetRow = Number(fields.id ?? fields.row)
-        bulletinStore = bulletinStore.filter(b => b.row !== targetRow)
+        const b = note()
+        if (!b) return { error: CHANGED_MSG }
+        bulletinStore = bulletinStore.filter(x => x !== b)
         return { status: 'ok' }
       }
     }
@@ -554,16 +614,21 @@ function handlePost(base, fields) {
       const store = wishlistStores[type]
       const setStore = (next) => { wishlistStores[type] = next }
       if (action === 'add') {
-        store.push({ id: nextIdFor(store), text: fields.text || '' })
-        return { status: 'ok' }
+        const uid = newUid('W')
+        store.push({ id: nextIdFor(store), text: fields.text || '', uid })
+        return { status: 'ok', uid }
       }
+      const wish = () => recordFor(store, fields.uid, i => i.id === Number(fields.idx), i => fields.expectText === undefined || i.text === fields.expectText)
       if (action === 'update') {
-        const item = store.find(i => i.id === Number(fields.idx))
-        if (item) item.text = fields.text || ''
+        const item = wish()
+        if (!item) return { error: CHANGED_MSG }
+        item.text = fields.text || ''
         return { status: 'ok' }
       }
       if (action === 'delete') {
-        setStore(store.filter(i => i.id !== Number(fields.idx)))
+        const item = wish()
+        if (!item) return { error: CHANGED_MSG }
+        setStore(store.filter(i => i !== item).map(i => i.id > item.id ? { ...i, id: i.id - 1 } : i))
         return { status: 'ok' }
       }
     }
@@ -578,7 +643,9 @@ function delay(ms) {
 
 // ── Entry point — mirrors the shape apiFetch() expects from a real fetch()
 export async function mockFetch(url, options = {}) {
-  await delay(150) // small, realistic-feeling latency so loading states are visible
+  // Small, realistic-feeling latency so loading states are visible; a test
+  // can set window.__mockDelay to hold "saving" states open longer
+  await delay((typeof window !== 'undefined' && window.__mockDelay) || 150)
   const [base, qs] = url.split('?')
   const params = new URLSearchParams(qs || '')
   // Every request, as the real script would see it — for measuring how

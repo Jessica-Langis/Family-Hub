@@ -4,7 +4,7 @@ import Icon from '../../components/Icon/Icon'
 import PersonTag from '../../components/PersonTag/PersonTag'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
-import { SCRIPTS, apiFetch, toArr } from '../../api/scripts'
+import { SCRIPTS, apiFetch, toArr, requestId } from '../../api/scripts'
 import { announceChange } from '../../family/useFamilyData'
 import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
@@ -22,12 +22,19 @@ import { Section } from './unwindShared'
 const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
 const FILTERS = ['Everyone', ...PEOPLE, 'Anyone']
 
+// Throws if the sheet refused it (the task was changed or removed on
+// another device) or it couldn't be sent
 async function postChore(fields) {
   const fd = new FormData()
   fd.append('type', 'chores')
   Object.entries(fields).forEach(([k, v]) => fd.append(k, v ?? ''))
-  await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+  const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd }).then(r => r.json()).catch(() => ({ error: "Couldn't save — check the connection and try again" }))
+  if (res?.error) throw new Error(res.error)
+  return res
 }
+// Which task a change is for: its ID, plus the row and name for a script
+// from before task IDs
+const which = t => ({ uid: t.uid || '', idx: t.id, expectName: t.name })
 const full = t => ({ name: t.name, who: t.who || '', frequency: t.frequency || '', dueDate: t.dueDate || '', notes: t.notes || '', category: t.category || '', season: t.season || '', subtasks: t.subtasks || '', scene: t.scene || '' })
 
 export default function Household() {
@@ -59,25 +66,31 @@ export default function Household() {
     const name = quick.trim()
     if (!name) return
     setQuick('')
-    const t = { id: -Date.now(), name, who: PEOPLE.includes(who) ? who : '', category: inferCategory(name) }
+    // Shows straight away, marked as saving until the sheet has it
+    const t = { id: -Date.now(), pending: true, name, who: PEOPLE.includes(who) ? who : '', category: inferCategory(name) }
     setTasks(ts => [...ts, t])
-    try { await postChore({ action: 'add', ...full(t) }) } finally { changed() }
+    try { await postChore({ action: 'add', rid: requestId(), ...full(t) }) }
+    catch (err) { console.warn('chores add', err.message) }
+    finally { changed() }
   }
 
   async function toggle(t) {
+    if (t.pending) return // still being added
     const doneNow = isDoneNow(t, now)
     setTasks(ts => ts.map(x => (x.id === t.id ? { ...x, done: !doneNow, completedAt: !doneNow ? new Date().toISOString() : '' } : x)))
-    try { await postChore({ action: 'toggle', idx: t.id, done: String(!doneNow) }) } finally { changed() }
+    try { await postChore({ action: 'toggle', ...which(t), done: String(!doneNow) }) }
+    catch (err) { console.warn('chores toggle', err.message) }
+    finally { changed() }
   }
 
   const row = t => {
     const subs = parseSubtasks(t.subtasks)
     return (
-      <div key={t.id} className={`hh-task${t.doneNow ? ' is-done' : ''}${t.late ? ' is-late' : ''}`}>
-        <button className="hh-check" aria-label={t.doneNow ? `Reopen ${t.name}` : `Done: ${t.name}`} aria-pressed={!!t.doneNow} onClick={() => toggle(t)}>
+      <div key={t.id} className={`hh-task${t.doneNow ? ' is-done' : ''}${t.late ? ' is-late' : ''}${t.pending ? ' is-pending' : ''}`}>
+        <button className="hh-check" aria-label={t.doneNow ? `Reopen ${t.name}` : `Done: ${t.name}`} aria-pressed={!!t.doneNow} onClick={() => toggle(t)} disabled={t.pending}>
           {t.doneNow && <Icon name="check" size="0.9em" />}
         </button>
-        <button className="hh-task-body" onClick={() => setEditing(t)}>
+        <button className="hh-task-body" onClick={() => setEditing(t)} disabled={t.pending} title={t.pending ? 'Saving…' : undefined}>
           <span className="hh-task-name">{t.name}</span>
           <span className="hh-task-meta">
             {t.who ? String(t.who).split(/\s*(?:,|&|and)\s*/).filter(Boolean).map(w => <PersonTag key={w} name={w} />) : <span className="hh-anyone">Anyone</span>}
@@ -115,7 +128,11 @@ export default function Household() {
 
 // ── Add or edit a task: just a name is enough; everything else optional ──
 function TaskForm({ task, onClose, onSaved }) {
-  const isNew = !task.id || task.id < 0
+  const isNew = !task.id
+  // One request ID while the form is open: pressing Add again after a
+  // slow or failed save can't add the task twice
+  const [rid] = useState(requestId)
+  const [error, setError] = useState('')
   const [f, setF] = useState(() => ({ ...full({ name: '', ...task }), steps: parseSubtasks(task.subtasks) }))
   const [more, setMore] = useState(!isNew)
   const [step, setStep] = useState('')
@@ -126,13 +143,22 @@ function TaskForm({ task, onClose, onSaved }) {
 
   async function save() {
     if (!f.name.trim()) return
-    setBusy(true)
+    setBusy(true); setError('')
     const fields = { ...full({ ...f, name: f.name.trim(), category: f.category || auto }), subtasks: encodeSubtasks(f.steps) }
-    try { await postChore(isNew ? { action: 'add', ...fields } : { action: 'update', idx: task.id, ...fields }); onSaved() }
-    catch { setBusy(false) }
+    // An edit sends only what changed, so someone else's change to another
+    // part of the task isn't undone
+    const was = { ...full(task), subtasks: task.subtasks || '' }
+    const changedFields = Object.fromEntries(Object.entries(fields).filter(([k, v]) => String(v ?? '') !== String(was[k] ?? '')))
+    if (!isNew && !Object.keys(changedFields).length) { onClose(); return }
+    await attempt(() => postChore(isNew ? { action: 'add', rid, ...fields } : { action: 'update', ...which(task), ...changedFields }))
   }
-  async function remove() { setBusy(true); try { await postChore({ action: 'delete', idx: task.id }); onSaved() } catch { setBusy(false) } }
-  async function reopen() { setBusy(true); try { await postChore({ action: 'toggle', idx: task.id, done: 'false' }); onSaved() } catch { setBusy(false) } }
+  async function attempt(run) {
+    setBusy(true); setError('')
+    try { await run(); onSaved() }
+    catch (err) { setError(/another device/i.test(err.message) ? err.message : "Couldn't save — try again"); setBusy(false) }
+  }
+  const remove = () => attempt(() => postChore({ action: 'delete', ...which(task) }))
+  const reopen = () => attempt(() => postChore({ action: 'toggle', ...which(task), done: 'false' }))
 
   return (
     <Modal title={isNew ? 'New task' : 'Task'} onClose={onClose}
@@ -143,6 +169,7 @@ function TaskForm({ task, onClose, onSaved }) {
         {!isNew && task.doneNow && <button className="overlay-btn cancel" onClick={reopen} disabled={busy}>Reopen</button>}
         <button className="overlay-btn submit" onClick={save} disabled={busy || !f.name.trim()}>{isNew ? 'Add' : 'Save'}</button>
       </>}>
+      {error && <div className="gl-error" role="alert">{error}</div>}
       <Field label="Task"><input className="overlay-input" autoFocus value={f.name} onChange={e => set('name', e.target.value)} placeholder="e.g. Clean out the gutters" onKeyDown={e => e.key === 'Enter' && save()} /></Field>
       <Field label="Who" group hint="None picked = anyone can claim it"><Chips options={PEOPLE} people multi value={String(f.who).split(/\s*(?:,|&)\s*/).filter(Boolean).join(',')} onChange={v => set('who', v.split(',').filter(Boolean).join(', '))} label="Who" /></Field>
       <div className="as-form-row">

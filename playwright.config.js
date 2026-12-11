@@ -26,6 +26,8 @@ export default defineConfig({
     url: `http://localhost:${PORT}/Family-Hub/`,
     reuseExistingServer: false,
     timeout: 60_000,
-    env: { VITE_SKIP_AUTH: 'true' },
+    // No home location, as on GitHub (no secrets there): the tests never
+    // call the real weather service, and must pass without it
+    env: { VITE_SKIP_AUTH: 'true', VITE_WEATHER_LAT: '', VITE_WEATHER_LON: '' },
   },
 })
