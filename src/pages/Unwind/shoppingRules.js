@@ -2,10 +2,10 @@ import { ingredientsInLine, ingredientLines } from '../Recipes/ingredientIndex'
 import { recipeText } from '../Recipes/recipeFields'
 
 // ── Shopping: sorting items, and pulling them from recipes ─────────────
-// The list itself is still the grocery list (the grocery script's items),
-// so nothing that already adds to it changes. Each item's extras —
-// category, quantity, note, store, bought — sit in the Shopping table by
-// item name. An item with no extras is filed by its name.
+// The list is the Shopping table's rows marked On List (the grocery list
+// moved there from its own script in December 2026). Each row also holds
+// the item's extras — category, quantity, note, store, bought. An item
+// with no category is filed by its name.
 
 export const CATEGORIES = ['Groceries', 'Home & Hardware', 'Household Essentials', 'Pets', 'Other']
 const RULES = [

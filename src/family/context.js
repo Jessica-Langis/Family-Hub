@@ -33,7 +33,7 @@ const at = (ds, t) => { const m = timeToMinutes(t); const d = toDate(ds); d.setM
 export function inWords(ms) {
   const min = Math.round(ms / 60000)
   if (min < 1) return 'now'
-  if (min < 100) return `in ${min} minutes`
+  if (min < 100) return `in ${min} minute${min === 1 ? '' : 's'}`
   const h = Math.round(min / 60)
   if (h < 24) return `in ${numWord(h)} hour${h === 1 ? '' : 's'}`
   const d = Math.round(min / 1440)

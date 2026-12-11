@@ -1,0 +1,55 @@
+name: Checks
+
+# Runs on every pull request, and before every deploy (deploy.yml calls
+# it): nothing reaches the live site unless these pass.
+#   privacy  no email addresses, calendar, script or sheet addresses in
+#            the (public) repository
+#   tests    the family rules (Vitest), the app in a browser on the test
+#            backend (Playwright), and a production build
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  privacy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check for private details
+        run: node scripts/check-private.mjs
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Rule tests
+        run: npm run test:unit
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npm run test:e2e
+        env:
+          CI: 'true'
+      - name: Production build
+        run: npm run build
+      - name: Keep the browser traces if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: test-results/
+          retention-days: 7
