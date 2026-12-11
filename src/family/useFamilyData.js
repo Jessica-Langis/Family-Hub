@@ -41,14 +41,7 @@ const PARTS = {
   recipes:    { load: () => hub('mealideas'), ok: Array.isArray },
   polls:      { load: () => hub('polls'), ok: Array.isArray },
   dinners:    { load: () => hub(`dinner&start=${dateParts(new Date())}&days=${DINNER_DAYS}`), ok: Array.isArray },
-  grocery:    {
-    load: async () => {
-      const d = await getJson(SCRIPTS.GROCERY)
-      const list = Array.isArray(d) ? d : (d?.items || d?.result || d?.data || null)
-      return Array.isArray(list) ? list.map(String) : null
-    },
-    ok: Array.isArray,
-  },
+  grocery:    { load: () => hub('grocery'), ok: Array.isArray }, // names on the list (Shopping tab)
   wishlists:  {
     // How many ideas are on each person's list (for birthday reminders)
     load: async () => {

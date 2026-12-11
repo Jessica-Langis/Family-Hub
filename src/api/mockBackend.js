@@ -331,6 +331,12 @@ const hubStores = {
       votes: 'Tori=2;Nova=2', status: 'Open', createdBy: 'Mom', created: daysFromToday(-1), closes: daysFromToday(2) },
   ],
 }
+// The old grocery list's items, now Shopping rows marked On List
+for (const name of groceryStore) {
+  const row = hubStores.shopping.find(r => r.item.toLowerCase() === name.toLowerCase())
+  if (row) row.onList = 'Yes'
+  else hubStores.shopping.push({ id: hubStores.shopping.reduce((m, r) => Math.max(m, r.id), 1) + 1, item: name, onList: 'Yes', addedAt: daysFromToday(-1) })
+}
 const HUB_KEYS = { wrestling: 'key', sunday_plans: 'date', polls: 'key', shopping: 'item', activities: 'name' }
 
 // Same rules as hubWrite in the GAS script: only fields sent are written,
@@ -406,11 +412,11 @@ function handleGet(base, params) {
       return dinnerPlanStore[date] ? { date, ...dinnerPlanStore[date] } : { date }
     }
     if (type === 'upcoming')      return buildUpcoming(parseInt(params.get('days') || '31', 10))
+    // The grocery list: Shopping rows marked On List (as in the GAS script)
+    if (type === 'grocery')       return hubStores.shopping.filter(r => /^yes$/i.test(r.onList || '')).map(r => r.item)
     if (hubStores[type])          return hubStores[type].map(r => ({ ...r }))
     return { error: 'unknown mock type: ' + type }
   }
-
-  if (base === 'mock://grocery') return [...groceryStore]
 
   return { error: 'unknown mock endpoint: ' + base }
 }
@@ -421,6 +427,14 @@ function handlePost(base, fields) {
   const action = fields.action || ''
 
   if (base === 'mock://chores') {
+    if (type === 'grocery') {
+      const item = String(fields.item || '').trim()
+      if (!item) return { error: 'item needed' }
+      const row = hubStores.shopping.find(r => String(r.item).toLowerCase() === item.toLowerCase())
+      if (action === 'add') return hubWrite('shopping', 'upsert', { item: row ? row.item : item, onList: 'Yes', purchased: '', addedAt: new Date().toISOString() })
+      if (action === 'delete') return row ? hubWrite('shopping', 'upsert', { item: row.item, onList: '' }) : { status: 'ok' }
+      return { error: 'unknown grocery action: ' + action }
+    }
     if (hubStores[type]) return hubWrite(type, action, fields)
 
     if (type === 'chores') {
@@ -552,19 +566,6 @@ function handlePost(base, fields) {
         setStore(store.filter(i => i.id !== Number(fields.idx)))
         return { status: 'ok' }
       }
-    }
-  }
-
-  if (base === 'mock://grocery') {
-    if (action === 'delete') {
-      groceryStore = groceryStore.filter(i => i !== fields.item)
-      return { status: 'ok' }
-    }
-    // No `action` field means add — matches GroceryPanel's quick-add, which
-    // only ever sends `item`.
-    if (fields.item) {
-      groceryStore.push(fields.item)
-      return { status: 'ok' }
     }
   }
 
