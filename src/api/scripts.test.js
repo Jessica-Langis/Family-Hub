@@ -1,5 +1,18 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { getList } from './scripts'
+import { getList, MOCK_MODE, SCRIPTS } from './scripts'
+
+// The unit tests never depend on, or reach, the real script, whatever the
+// local .env files say (vitest.config.js, src/test/env, src/test/setup.js)
+describe('test setup', () => {
+  it('runs on the test backend', () => {
+    expect(MOCK_MODE).toBe(true)
+    expect(Object.values(SCRIPTS).every(u => u.startsWith('mock://'))).toBe(true)
+  })
+
+  it('has no network', async () => {
+    await expect(fetch('https://script.google.com/macros/s/x/exec')).rejects.toThrow(/no network/)
+  })
+})
 
 // An { error } reply is a failed load, never an empty list (Phase 0.4,
 // FRESH-2). Run against the test backend (mockBackend.js).

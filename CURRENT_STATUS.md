@@ -9,7 +9,7 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 0.1 Privacy and security | In production, accepted |
 | 0.2 Tests and deploy safeguards | In production, accepted |
 | 0.3 Record IDs, locking, pending rows | In production, accepted |
-| 0.4 Error recovery and honest freshness | Built and locally tested; not committed, pushed or deployed |
+| 0.4 Error recovery and honest freshness | Committed on `dev`; CI fix committed; not pushed or deployed |
 | 0.5 onward | Not started; waits for 0.4 production acceptance |
 
 ## 0.4: what changed
@@ -20,11 +20,12 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 - **Loads** (`getList`, `useLoader`, `useHubTable`, `useCalendarDays`, `useFamilyData`): `{error}` is a failure, never `[]`; last good data kept; out-of-order answers dropped; last-success time per source (the shared store caches it).
 - **Freshness** (`src/utils/freshness.js`, `components/AsOf`): tiers are 30 min (calendar, dinner), 2 h (tasks, shopping, votes, Bulletin) and 24 h (recipes, wishlists, places, watch list). The "as of" note shows only past the tier.
 - **Test backend**: `window.__mockFail = 'save' | 'load' | 'all' | 'offline'`.
+- **Unit test setup** (CI fix): first CI run failed 2 of 128 tests: Vitest had been reading the local `.env` files, and GitHub has none, so `mock://` reached the real `fetch`. `vitest.config.js` now reads settings only from `src/test/env/.env.test` (test backend on), sets the home location to 0, and `src/test/setup.js` switches the network off. Production code is unchanged.
 
 ## Tests (11 Dec 2026, this machine)
 
-- Unit: 128 passed (`npm run test:unit`).
-- Browser: 24 passed, 4 kiosk-only tests skipped on the phone size (`npx playwright test --workers=1`). With 2 workers, 3 tests hit context teardown timeouts on this synced drive; all pass serially.
+- Unit: 130 passed (`npm run test:unit`), here and in a copy with no `.env` files after a fresh `npm ci` (no missing-setting warnings). The old config reproduces the CI failure in that copy.
+- Browser: 24 passed (also in the no-`.env` copy), 4 kiosk-only tests skipped on the phone size (`npx playwright test --workers=1`). With 2 workers, 3 tests hit context teardown timeouts on this synced drive; all pass serially.
 - `npm run check:private`: clean. `npm run build`: passes.
 - Looked at: the save-failed bar (kiosk, phone), a form's inline message (phone), and the "as of" note and calendar status (kiosk). Not looked at: the "as of" note on a phone, or on the real kiosk.
 
