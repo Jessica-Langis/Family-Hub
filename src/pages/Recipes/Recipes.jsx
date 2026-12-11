@@ -1,8 +1,11 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import useWakeLock from '../../hooks/useWakeLock'
 import { str, splitList, isYes, isFavorite, statusOf, recipeText, recipeKey, formatTime } from './recipeFields'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
-import { SCRIPTS, apiFetch, requestId } from '../../api/scripts'
+import { SCRIPTS, getList, requestId } from '../../api/scripts'
+import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
+import useLoader from '../../api/useLoader'
+import AsOf from '../../components/AsOf/AsOf'
 import './Recipes.css'
 import Icon from '../../components/Icon/Icon'
 import EmptyState from '../../components/EmptyState/EmptyState'
@@ -184,17 +187,13 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
       // stays "Baking"), so a sheet dropdown never rejects the save.
       if (editing && categoryOf(recipe.category) === values.category) out.category = str(recipe.category)
       if (editing && effortOf(recipe.effort) === values.effort) out.effort = str(recipe.effort)
-      const fd = new FormData()
-      fd.append('action', editing ? 'update' : 'add'); fd.append('type', 'mealideas')
-      // Which row: by Meal ID (the row number too, for older script deploys)
-      if (editing) { fd.append('idx', String(recipe.id)); if (recipe.mealId) fd.append('mealId', String(recipe.mealId)) }
-      else fd.append('rid', rid)
-      Object.entries(out).forEach(([k, v]) => fd.append(k, String(v).trim()))
-      await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+      const fields = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, String(v).trim()]))
+      // Which recipe: its Meal ID (the script refuses an edit without one)
+      await postForm({ type: 'mealideas', action: editing ? 'update' : 'add', ...(editing ? { mealId: str(recipe.mealId) } : { rid }), ...fields })
       onSaved()
       onClose()
-    } catch {
-      setError('Failed to save — try again')
+    } catch (err) {
+      setError(saveMessage(err))
       setSaving(false)
     }
   }
@@ -272,7 +271,7 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
             placeholder={'Paste a recipe link, or type it out:\n\nINGREDIENTS\n• 6 apples\n...\n\nSTEPS\n1. ...\n\nNOTES\n...'}
             value={values.recipe} onChange={e => set('recipe', e.target.value)} />
         </label>
-        {error && <div className="rc-overlay-status">{error}</div>}
+        {error && <div className="rc-overlay-status" role="alert">{error}</div>}
         <div className="rc-overlay-actions">
           <button className="rc-btn cancel" onClick={onClose}>Cancel</button>
           <button className="rc-btn submit" onClick={handleSubmit} disabled={saving}>
@@ -405,8 +404,9 @@ const QUICK_MIN = 30
 const isQuick = (r) => { const n = parseInt(r.time, 10); return n > 0 && n <= QUICK_MIN }
 
 export default function Recipes() {
-  const [recipes, setRecipes]       = useState([])
-  const [status, setStatus]         = useState('loading')
+  // A failed load keeps the recipes showing
+  const fetchRecipes = useCallback(() => getList(`${SCRIPTS.CHORES}?type=mealideas`), [])
+  const { data: recipes, status, loadedAt, reload: load } = useLoader(fetchRecipes, [])
   const [f, setF]                   = useState(NO_FILTERS)
   const [showMore, setShowMore]     = useState(false)
   // Roulette: null (closed) or { date, fromWeek } — fromWeek spins every
@@ -433,20 +433,6 @@ export default function Recipes() {
     else return false
     return true
   })
-
-  const load = useCallback(async () => {
-    setStatus('loading')
-    try {
-      const res  = await apiFetch(`${SCRIPTS.CHORES}?type=mealideas`)
-      const data = await res.json()
-      setRecipes(Array.isArray(data) ? data : [])
-      setStatus('ok')
-    } catch {
-      setStatus('error')
-    }
-  }, [])
-
-  useEffect(() => { load() }, [load])
 
   // Every recipe's ingredients — Main Ingredient column plus its full
   // INGREDIENTS list (see ingredientIndex.js) — so "Butter" finds every
@@ -514,14 +500,9 @@ export default function Recipes() {
 
   async function handleDelete(recipe) {
     if (!window.confirm(`Remove "${recipe.name}" from recipes?`)) return
-    try {
-      const fd = new FormData()
-      fd.append('action', 'delete'); fd.append('type', 'mealideas'); fd.append('idx', recipe.id)
-      if (recipe.mealId) fd.append('mealId', String(recipe.mealId))
-      await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
-      setSelectedKey(null)
-      load()
-    } catch { /* silent, matches other lists */ }
+    const send = () => postForm({ type: 'mealideas', action: 'delete', mealId: str(recipe.mealId) })
+      .then(() => { setSelectedKey(null); load() })
+    send().catch(err => reportSaveFailure(err, send))
   }
 
   const quickToggle = (key, label, icon) => (
@@ -543,6 +524,7 @@ export default function Recipes() {
           <PanelHeader
             title="Find a Recipe"
             badge={status === 'ok' ? `${filtered.length} of ${recipes.length}` : null}
+            note={<AsOf source="recipes" at={loadedAt} />}
             actions={
               <>
                 <button className="add-btn rc-week-btn" title="This week's dinners"
@@ -609,7 +591,7 @@ export default function Recipes() {
               auto-fit leaves it alone rather than trimming it to "+N more") */}
           <div className="rc-list" data-fit-scroll>
             {status === 'loading' && <div className="rc-empty">Loading…</div>}
-            {status === 'error'   && <div className="rc-empty">Unavailable</div>}
+            {status === 'error'   && <div className="rc-empty" role="alert">Couldn't load the recipes — <button className="gl-link-btn" onClick={load}>try again</button></div>}
             {status === 'ok' && !filtered.length && (
               recipes.length
                 ? <div className="rc-empty">No recipes match those filters</div>

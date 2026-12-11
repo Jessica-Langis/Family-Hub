@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
 import Screensaver from './components/Screensaver/Screensaver'
+import SaveFailed from './components/SaveFailed/SaveFailed'
 import useSceneTheme from './hooks/useSceneTheme'
 import Unwind    from './pages/Unwind/Unwind'
 import Wishlists from './pages/Wishlists/Wishlists'
@@ -81,6 +82,7 @@ export default function App() {
         })}
       </main>
       <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
+      <SaveFailed />
       <Screensaver />
     </>
   )

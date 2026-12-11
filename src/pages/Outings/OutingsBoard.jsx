@@ -82,7 +82,7 @@ function AdventureCard({ card, onOpen, onPlan, onInterest, onSave, onNotToday })
 
 export default function DiscoveryBoard({
   board, opp, category, onCategory, present, only, onOnly, filters, onFilters, onClearFilter, onShuffle, onVote, onOpen, onPlan, onInterest, onSave, onNotToday,
-  loading, isEmpty, starterCount, onAddStarters, onAdd, saveError,
+  loading, failed, onRetry, isEmpty, starterCount, onAddStarters, onAdd, saveError,
 }) {
   const cats = CATEGORIES.filter(c => present.has(c.id))
   return (
@@ -127,6 +127,9 @@ export default function DiscoveryBoard({
       )}
       {loading ? (
         <div className="reminder-empty">Loading…</div>
+      ) : failed ? (
+        // Never "No places yet" (and the starter button) when the list just didn't load
+        <div className="reminder-empty" role="alert">Couldn't load the places — <button className="gl-link-btn" onClick={onRetry}>try again</button></div>
       ) : isEmpty ? (
         <div className="out-board-empty">
           <EmptyState icon="mountain">No places yet. Add the hikes, cafés, drives and things you’ve been wanting to try.</EmptyState>

@@ -1,3 +1,4 @@
+import { isStale, asOfLabel } from '../../utils/freshness'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
 import WeatherIcon from '../../components/WeatherIcon/WeatherIcon'
@@ -28,12 +29,22 @@ export function weekDays(ctx) {
   })
 }
 
-function CalendarStatus({ status }) {
-  const { loadedAt, calendarFailed } = status || {}
-  const time = loadedAt ? new Date(loadedAt).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''
-  if (!loadedAt) return null
-  if (calendarFailed || Date.now() - loadedAt > 2 * 3600e3) return <span className="glance-cal-status is-warn"><Icon name="alert" size="1em" /> Calendar not updating · last {time}</span>
-  return <span className="glance-cal-status">Updated {time}</span>
+// "Updated 9:42 AM" from the calendar's last load that worked (not the
+// last try). Once anything on this screen is past its freshness tier
+// (utils/freshness), it says which, and since when.
+const WATCHED = { calDays: 'calendar', dinners: 'dinner', chores: 'tasks', grocery: 'shopping', polls: 'votes', plans: 'plans' }
+const clock = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+
+export function CalendarStatus({ status }) {
+  const at = status?.partAt || {}
+  const stale = Object.keys(WATCHED).filter(k => isStale(k, at[k]))
+  if (stale.length) {
+    const oldest = Math.min(...stale.map(k => at[k]))
+    const names = stale.map(k => WATCHED[k]).join(', ')
+    return <span className="glance-cal-status is-warn"><Icon name="alert" size="1em" /> Not updating: {names} · {asOfLabel(oldest)}</span>
+  }
+  if (!at.calDays) return null
+  return <span className="glance-cal-status">Updated {clock(at.calDays)}</span>
 }
 
 export default function WeekStrip({ days, status, onOpen, onDay }) {

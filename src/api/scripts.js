@@ -88,6 +88,15 @@ export function toArr(d) {
   return []
 }
 
+// A list from the script, or a throw: an { error } reply (or anything
+// that isn't a list) is a failed load, never an empty list (Phase 0.4)
+export async function getList(url) {
+  const d = await apiFetch(url).then(r => r.json())
+  if (Array.isArray(d)) return d
+  if (d && !d.error && [d.result, d.items, d.data].some(Array.isArray)) return toArr(d)
+  throw new Error(d?.error || 'unexpected response')
+}
+
 // ── One-time request IDs ──
 // Sent with every add (as `rid`), so a submission that's sent twice — a
 // retry after a timeout, a second tap on Save — is added once: the script

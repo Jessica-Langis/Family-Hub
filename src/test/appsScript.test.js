@@ -82,11 +82,12 @@ describe('writes land on the right record, or are refused', () => {
     expect(gas.sheet('Chores').rows()[2].slice(0, 7)).toEqual(['Mow', '', '', '', false, '', 'Front and back'])
   })
 
-  it('still accepts a row number from an older app, checked by name when sent', () => {
+  it('refuses a row number without an ID (Phase 0.4: no more fallback)', () => {
     const { gas } = setup()
-    expect(gas.post({ type: 'chores', action: 'update', idx: 2, expectName: 'Dishes', name: 'X' }).error).toMatch(CHANGED)
-    expect(gas.post({ type: 'chores', action: 'update', idx: 2, expectName: 'Laundry', name: 'Fold laundry' }).status).toBe('ok')
-    expect(gas.sheet('Chores').get(2, 1)).toBe('Fold laundry')
+    const out = gas.post({ type: 'chores', action: 'update', idx: 2, expectName: 'Laundry', name: 'Fold laundry' })
+    expect(out.error).toMatch(CHANGED)
+    expect(out.code).toBe('changed')
+    expect(gas.sheet('Chores').get(2, 1)).toBe('Laundry')
   })
 
   it('returns the new ID from an add', () => {
@@ -260,46 +261,80 @@ describe('the one-time ID migration', () => {
   })
 })
 
-// Exactly what the app before Phase 0.3 sends (origin/main at b260302), so
-// a kiosk that hasn't reloaded keeps working against the new script
-describe('the previous app version still works', () => {
-  it('tasks: add, edit, tick and delete by row number', () => {
+// What the app before Phase 0.3 sends (origin/main at b260302). Since
+// Phase 0.4 its edits are refused — it must reload — and nothing changes;
+// its adds still work (an add doesn't point at an existing row)
+describe('an app from before record IDs', () => {
+  const unchanged = (gas, tab, run) => {
+    const before = JSON.stringify(gas.sheet(tab).rows())
+    const out = run()
+    expect(out).toMatchObject({ error: expect.stringMatching(CHANGED), code: 'changed' })
+    expect(JSON.stringify(gas.sheet(tab).rows())).toBe(before)
+  }
+
+  it('tasks: can add; edits, ticks and deletes are refused', () => {
     const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes'), chore('Laundry')] } })
-    const full = { name: 'Laundry', who: 'Mom', frequency: '', dueDate: '', notes: 'darks', category: '', season: '', subtasks: '', scene: '' }
-    expect(gas.post({ type: 'chores', action: 'add', ...full, name: 'Mow' }).status).toBe('ok')
-    expect(gas.post({ type: 'chores', action: 'update', idx: 2, ...full }).status).toBe('ok')
-    expect(gas.post({ type: 'chores', action: 'toggle', idx: 2, done: 'true' }).status).toBe('ok')
-    expect(gas.sheet('Chores').get(2, 2)).toBe('Mom')
-    expect(gas.sheet('Chores').get(2, 5)).toBe(true)
-    expect(gas.post({ type: 'chores', action: 'delete', idx: 1 }).status).toBe('ok')
-    expect(gas.sheet('Chores').rows().map(r => r[0])).toEqual(['Laundry', 'Mow'])
+    expect(gas.post({ type: 'chores', action: 'add', name: 'Mow', who: '' }).status).toBe('ok')
+    unchanged(gas, 'Chores', () => gas.post({ type: 'chores', action: 'update', idx: 2, name: 'Laundry', who: 'Mom' }))
+    unchanged(gas, 'Chores', () => gas.post({ type: 'chores', action: 'toggle', idx: 2, done: 'true' }))
+    unchanged(gas, 'Chores', () => gas.post({ type: 'chores', action: 'delete', idx: 1 }))
   })
 
-  it('notes: add, then edit, dismiss and delete checked by text', () => {
+  it('notes: can add; edits, dismissals and deletes are refused', () => {
     const gas = fakeAppsScript({ sheets: { Bulletin: [['First', 'Mom']] } })
     expect(gas.post({ type: 'bulletin', action: 'add', text: 'Second', who: 'Dad', kind: 'Note' }).status).toBe('ok')
-    expect(gas.post({ type: 'bulletin', action: 'update', id: 1, expectText: 'First', pinned: 'Yes' }).status).toBe('ok')
-    expect(gas.post({ type: 'bulletin', action: 'dismiss', id: 1, expectText: 'First' }).status).toBe('ok')
-    expect(gas.post({ type: 'bulletin', action: 'delete', id: 2, expectText: 'Second' }).status).toBe('ok')
-    expect(gas.sheet('Bulletin').rows().map(r => r[0])).toEqual(['First'])
+    unchanged(gas, 'Bulletin', () => gas.post({ type: 'bulletin', action: 'update', id: 1, expectText: 'First', pinned: 'Yes' }))
+    unchanged(gas, 'Bulletin', () => gas.post({ type: 'bulletin', action: 'dismiss', id: 1, expectText: 'First' }))
+    unchanged(gas, 'Bulletin', () => gas.post({ type: 'bulletin', action: 'delete', id: 2, expectText: 'Second' }))
   })
 
-  it('wishes: add, edit and delete by row number', () => {
+  it('wishes: can add; edits and deletes are refused', () => {
     const gas = fakeAppsScript({ sheets: { NovaWishlist: [['Lego'], ['Paints']] } })
     expect(gas.post({ type: 'nova_wishlist', action: 'add', text: 'Kite' }).status).toBe('ok')
-    expect(gas.post({ type: 'nova_wishlist', action: 'update', idx: '2', text: 'Watercolors' }).status).toBe('ok')
-    expect(gas.post({ type: 'nova_wishlist', action: 'delete', idx: '1' }).status).toBe('ok')
-    expect(gas.sheet('NovaWishlist').rows().map(r => r[0])).toEqual(['Watercolors', 'Kite'])
+    unchanged(gas, 'NovaWishlist', () => gas.post({ type: 'nova_wishlist', action: 'update', idx: '2', text: 'Watercolors' }))
+    unchanged(gas, 'NovaWishlist', () => gas.post({ type: 'nova_wishlist', action: 'delete', idx: '1' }))
   })
 
-  it('hub tables: edit and delete by row number plus expect', () => {
+  it('hub tables: edits and deletes by row number plus expect are refused', () => {
     const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
-    const gas = fakeAppsScript({ sheets: { Shopping: [header, ['Milk'], ['Eggs'], ['Bread']] } })
-    expect(gas.post({ type: 'shopping', action: 'update', idx: 3, expect: '{"item":"Eggs"}', note: 'a dozen' }).status).toBe('ok')
-    expect(gas.post({ type: 'shopping', action: 'delete', idx: 2, expect: '{"item":"Milk"}' }).status).toBe('ok')
-    // Row numbers moved up: Bread is now row 3, still found by its name
-    expect(gas.post({ type: 'shopping', action: 'delete', idx: 4, expect: '{"item":"Bread"}' }).status).toBe('ok')
-    expect(gas.sheet('Shopping').rows().slice(1).map(r => r[0])).toEqual(['Eggs'])
+    const gas = fakeAppsScript({ sheets: { Shopping: [header, ['Milk'], ['Eggs']] } })
+    gas.get({ type: 'shopping' })
+    unchanged(gas, 'Shopping', () => gas.post({ type: 'shopping', action: 'update', idx: 3, expect: '{"item":"Eggs"}', note: 'a dozen' }))
+    unchanged(gas, 'Shopping', () => gas.post({ type: 'shopping', action: 'delete', idx: 2, expect: '{"item":"Milk"}' }))
+  })
+})
+
+// Every failure answers { error, code }, so the app can tell a failure
+// from an empty list and knows whether sending again could help
+describe('one shape for every failure', () => {
+  it('names each kind of failure', () => {
+    const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')], Shopping: [header, ['Milk'], ['Milk']] } })
+    expect(gas.post({ type: 'chores', action: 'toggle', uid: 'T99999', done: 'true' }).code).toBe('changed')
+    expect(gas.post({ type: 'shopping', action: 'upsert', item: 'Milk', note: 'x' }).code).toBe('conflict')
+    expect(gas.post({ type: 'shopping', action: 'fly' }).code).toBe('invalid')
+    expect(gas.get({ type: 'chores', session: 'nope' })).toMatchObject({ authRequired: true, code: 'auth' })
+    expect(gas.post({ type: 'chores', action: 'add', name: 'X', session: 'nope' }).code).toBe('auth')
+  })
+
+  it('answers a crash as a server failure, on reads and writes', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    gas.run("getSheet = function () { throw new Error('boom') }")
+    expect(gas.get({ type: 'chores' })).toMatchObject({ code: 'server', error: expect.stringMatching(/boom/) })
+    expect(gas.post({ type: 'chores', action: 'add', name: 'X' })).toMatchObject({ code: 'server' })
+  })
+
+  it('names a crash inside a hub table or the grocery list a server failure', () => {
+    const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
+    const gas = fakeAppsScript({ sheets: { Shopping: [header, ['Milk']] } })
+    gas.run("hubRows = function () { throw new Error('boom') }")
+    expect(gas.get({ type: 'shopping' })).toMatchObject({ code: 'server' })
+    expect(gas.post({ type: 'shopping', action: 'update', rowId: 'H00001', note: 'x' })).toMatchObject({ code: 'server' })
+  })
+
+  it("leaves a list as a list (a list isn't an error)", () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [] } })
+    expect(gas.get({ type: 'chores' })).toEqual([])
   })
 })
 
@@ -329,5 +364,29 @@ describe('comparing with a backup made before the new script ran', () => {
     runCompare(gas)
     expect(gas.logs.find(l => l.startsWith('Chores:'))).toMatch(/2 rows in the backup, 3 now — DIFFERENT.*Only in the backup.*none.*Only now.*row 3 "Mow"/)
     expect(JSON.stringify(gas.sheet('Chores').rows())).toBe(prod)
+  })
+})
+
+// Recipes are found by Meal ID only (Phase 0.4): a row number alone, or a
+// Meal ID that isn't there, is refused — never a silent "ok"
+describe('recipes by Meal ID only', () => {
+  const setup = () => fakeAppsScript({ sheets: { MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222'], ['Soup', 'M33333']] } })
+
+  it('edits and deletes the recipe with that Meal ID', () => {
+    const gas = setup()
+    expect(gas.post({ type: 'mealideas', action: 'update', mealId: 'M33333', name: 'Lentil soup' }).status).toBe('ok')
+    expect(gas.sheet('MealIdeas').get(3, 1)).toBe('Lentil soup')
+    expect(gas.post({ type: 'mealideas', action: 'delete', mealId: 'M22222' }).status).toBe('ok')
+    expect(gas.sheet('MealIdeas').rows().slice(1).map(r => r[0])).toEqual(['Lentil soup'])
+  })
+
+  it('refuses a row number alone, or an unknown Meal ID, and changes nothing', () => {
+    const gas = setup()
+    const before = JSON.stringify(gas.sheet('MealIdeas').rows())
+    for (const fields of [{ idx: 2 }, { mealId: 'M99999' }, {}]) {
+      expect(gas.post({ type: 'mealideas', action: 'update', name: 'X', ...fields })).toMatchObject({ code: 'changed' })
+      expect(gas.post({ type: 'mealideas', action: 'delete', ...fields })).toMatchObject({ code: 'changed' })
+    }
+    expect(JSON.stringify(gas.sheet('MealIdeas').rows())).toBe(before)
   })
 })

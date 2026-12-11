@@ -291,22 +291,15 @@ function takenIds(rows, col) {
   return t;
 }
 
-// The sheet row (1-based) a write is for, or 0 if it can't be told for
-// sure — then the write is refused, never guessed.
-//   uid    the record's ID (sent by the app): exactly one row has it
-//   idx    the row number, from an app version without IDs: used only if
-//          `check` (when given) agrees the row is still the one it saw
-function rowForWrite(rows, spec, uid, idx, check) {
+// The sheet row (1-based) a write is for: the one row holding this record
+// ID, or 0 — then the write is refused, never guessed. Since Phase 0.4 a
+// row number alone (an app from before IDs) is no longer accepted.
+function rowForWrite(rows, spec, uid) {
   uid = String(uid || '').trim();
-  if (uid) {
-    var hits = [];
-    for (var i = 0; i < rows.length; i++) if (String(rows[i][spec.col - 1] || '').trim() === uid) hits.push(i + 1);
-    return hits.length === 1 ? hits[0] : 0;
-  }
-  var row = parseInt(idx, 10);
-  if (!(row > 0) || row > rows.length) return 0;
-  if (check && !check(rows[row - 1])) return 0;
-  return row;
+  if (!uid) return 0; // no ID: an app from before record IDs — it must reload
+  var hits = [];
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][spec.col - 1] || '').trim() === uid) hits.push(i + 1);
+  return hits.length === 1 ? hits[0] : 0;
 }
 
 // ── A retried add never makes a second row ───────────────────────────
@@ -671,10 +664,32 @@ function getOrCreateWishlistSheet(type) {
   }
 }
 function json(data) {
-  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(withErrorCode_(data))).setMimeType(ContentService.MimeType.JSON);
 }
-function jsonOut(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+function jsonOut(obj) { return json(obj); }
+
+// ── One shape for every failure: { error, code } ─────────────────────
+// `error` is the words to show; `code` says what kind of failure, so the
+// app never mistakes a failure for an empty list:
+//   auth     — not signed in (the app asks for sign-in again)
+//   changed  — the record moved, changed or went away on another device
+//              (reload; sending it again won't help)
+//   conflict — the sheet itself needs fixing first (two rows with one key)
+//   invalid  — the request didn't make sense (missing or unknown fields)
+//   server   — the script failed (sending it again may work)
+function withErrorCode_(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data) || !data.error || data.code) return data;
+  var msg = String(data.error);
+  data.code = data.authRequired ? 'auth'
+    : msg === CHANGED_MSG ? 'changed'
+    : /^Two rows in /.test(msg) ? 'conflict'
+    : 'invalid';
+  return data;
+}
+// A crash (or the lock not coming free in time): nothing was saved, so
+// sending it again may work. `what` names the part that failed.
+function serverError_(err, what) {
+  return json({ error: (what || 'The sheet had a problem') + ': ' + String(err && err.message || err), code: 'server' });
 }
 
 // ─────────────────────────────────────────────
@@ -873,25 +888,14 @@ function hubSetFields(sheet, cols, cfg, row, src) {
   });
 }
 
-// The row to update/delete, or 0 if it can't be told for sure (then the
-// write is refused). The app sends the row's ID; an app version from
-// before IDs sends the row number it last saw plus `expect` (the row's
-// identifying fields): that row if it still matches, else the one row
-// that does — more than one, and nothing is changed.
-function hubFindRow(sheet, cfg, cols, idx, expect, rowId) {
-  var rows = hubRows(sheet, cfg, cols);
+// The row to update/delete by its Row ID, or 0 (then the write is
+// refused, never guessed). Since Phase 0.4 the row number and `expect`
+// an older app sent are ignored: without an ID, nothing is changed.
+function hubFindRow(sheet, cfg, cols, rowId) {
   rowId = String(rowId || '').trim();
-  if (rowId) {
-    var byId = rows.filter(function (r) { return r.rowId === rowId; });
-    return byId.length === 1 ? byId[0].id : 0;
-  }
-  var matches = function (r) {
-    return Object.keys(expect).every(function (f) { return r[f] === String(expect[f]); });
-  };
-  for (var i = 0; i < rows.length; i++) if (rows[i].id === idx && matches(rows[i])) return idx;
-  if (!Object.keys(expect).length) return 0;
-  var hits = rows.filter(matches);
-  return hits.length === 1 ? hits[0].id : 0;
+  if (!rowId) return 0; // no ID: an app from before row IDs — it must reload
+  var byId = hubRows(sheet, cfg, cols).filter(function (r) { return r.rowId === rowId; });
+  return byId.length === 1 ? byId[0].id : 0;
 }
 
 // Votes are stored as "Tori=2;Nova=0" (name = option number)
@@ -914,8 +918,6 @@ function hubWrite(type, action, p) {
     if (!sheet) return { error: cfg.sheet + ' tab not found' };
     var cols = hubColumns(sheet, cfg, true);
     var taken = hubFillIds(sheet, cfg, cols);
-    var expect = {};
-    try { expect = p.expect ? JSON.parse(p.expect) : {}; } catch (e) { expect = {}; }
     // Only the script sets a row's ID
     var fieldsOf = function (src) {
       var o = {};
@@ -954,7 +956,7 @@ function hubWrite(type, action, p) {
       var voter = String(p.voter || '').trim();
       var choice = String(p.choice == null ? '' : p.choice).trim();
       if (!cols.votes || !voter || /[=;]/.test(voter) || (choice !== '' && !/^\d+$/.test(choice))) return { error: 'vote needs a voter and a choice' };
-      var vrow = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect, p.rowId);
+      var vrow = hubFindRow(sheet, cfg, cols, p.rowId);
       if (!vrow) return { error: CHANGED_MSG };
       var vcell = sheet.getRange(vrow, cols.votes);
       var votes = parseVotes(vcell.getValue());
@@ -969,7 +971,7 @@ function hubWrite(type, action, p) {
       var field = p.field || '';
       var member = String(p.member || '').trim();
       if (!cfg.fields.hasOwnProperty(field) || !cols[field] || !member) return { error: 'toggle_member needs field and member' };
-      var trow = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect, p.rowId);
+      var trow = hubFindRow(sheet, cfg, cols, p.rowId);
       if (!trow) return { error: CHANGED_MSG };
       var cell = sheet.getRange(trow, cols[field]);
       var names = String(cell.getValue() || '').split(';')
@@ -980,7 +982,7 @@ function hubWrite(type, action, p) {
       return { status: 'ok', value: names.join(';') };
     }
     if (action === 'update' || action === 'delete') {
-      var row = hubFindRow(sheet, cfg, cols, parseInt(p.idx, 10), expect, p.rowId);
+      var row = hubFindRow(sheet, cfg, cols, p.rowId);
       if (!row) return { error: CHANGED_MSG };
       if (action === 'update') hubSetFields(sheet, cols, cfg, row, fieldsOf(p));
       else sheet.deleteRow(row);
@@ -1316,7 +1318,7 @@ function setThisWeek(tabName, newValue, previous) {
 // ─────────────────────────────────────────────
 function doGet(e) {
   try { return getRead(e); }
-  catch (err) { return jsonOut({ error: String(err && err.message || err) }); }
+  catch (err) { return serverError_(err); }
 }
 
 function getRead(e) {
@@ -1589,20 +1591,20 @@ function getRead(e) {
         sunday:   { date: weekend.sunday,   events: sunEvents }
       });
     } catch (err) {
-      return json({ error: 'Weekend fetch error: ' + err.toString() });
+      return serverError_(err, 'Weekend fetch error');
     }
   }
 
   // ── GROCERY LIST ── ?type=grocery → ["Milk", …]
   if (type === 'grocery') {
     try { return json(groceryList()); }
-    catch (err) { return json({ error: 'grocery read error: ' + err.toString() }); }
+    catch (err) { return serverError_(err, 'grocery read error'); }
   }
 
   // ── HUB TABLES (wrestling, packing, adventures, Sunday plans, crafts) ──
   if (HUB_TABLES.hasOwnProperty(type)) {
     try { return json(hubRead(type)); }
-    catch (err) { return json({ error: type + ' read error: ' + err.toString() }); }
+    catch (err) { return serverError_(err, type + ' read error'); }
   }
 
   // ── UPCOMING (N-day window via Calendar API) ──
@@ -1611,7 +1613,7 @@ function getRead(e) {
       var numDays = parseInt(e.parameter.days || '31', 10);
       return json(getUpcomingDays(numDays));
     } catch (err) {
-      return json({ error: 'Upcoming fetch error: ' + err.toString() });
+      return serverError_(err, 'Upcoming fetch error');
     }
   }
 
@@ -1691,6 +1693,13 @@ function getUpcomingDays(numDays) {
 //  POST
 // ─────────────────────────────────────────────
 function doPost(e) {
+  // A crash anywhere (or the lock not coming free in time) still answers
+  // in the usual shape; nothing was saved, so the app may send it again
+  try { return postRequest_(e); }
+  catch (err) { return serverError_(err); }
+}
+
+function postRequest_(e) {
   if (!e || !e.parameter) return jsonOut({ error: 'No parameters' });
   var p = e.parameter;
   var type   = p.type   || '';
@@ -1746,10 +1755,8 @@ function postWrite(p, type, action) {
         plainText(p.category || ''), plainText(p.season || ''), plainText(p.subtasks || ''), plainText(p.scene || ''), tid]);
       return json({ status: 'ok', uid: tid });
     }
-    // Which task: by its ID; an older app sends only the row number (and,
-    // for a rename, the name it saw)
-    var row = rowForWrite(cRows, ID_TABS.chores, p.uid, p.idx,
-      p.expectName !== undefined ? function (r) { return String(r[0]) === String(p.expectName); } : null);
+    // Which task: by its ID only (no ID → refused; the app must reload)
+    var row = rowForWrite(cRows, ID_TABS.chores, p.uid);
     if (!row && ['update', 'toggle', 'delete'].indexOf(action) !== -1) return json({ error: CHANGED_MSG });
     if (action === 'update') {
       if (row > 0) {
@@ -1845,8 +1852,7 @@ function postWrite(p, type, action) {
       sheet.appendRow([plainText(p.text || ''), wid]);
       return json({ status: 'ok', uid: wid });
     }
-    var wRow = rowForWrite(wRows, wSpec, p.uid, p.idx,
-      p.expectText !== undefined ? function (r) { return String(r[0]) === String(p.expectText); } : null);
+    var wRow = rowForWrite(wRows, wSpec, p.uid);
     if (!wRow && (action === 'update' || action === 'delete')) return json({ error: CHANGED_MSG });
     if (action === 'update') {
       sheet.getRange(wRow, 1).setValue(plainText(p.text || ''));
@@ -1892,12 +1898,9 @@ function postWrite(p, type, action) {
     var sheet = m.sheet;
     var width = sheet.getLastColumn();
     var cols = m.cols;
-    // Which row: by Meal ID (the app sends it), else the row number older
-    // app builds send
-    var targetRow = function () {
-      if (String(p.mealId || '').trim()) return mealRowById(m, p.mealId);
-      return parseInt(p.idx);
-    };
+    // Which row: by Meal ID only (since Phase 0.4 a row number alone is
+    // refused). Not found → -1, and the edit is refused, never guessed.
+    var targetRow = function () { return mealRowById(m, p.mealId); };
     if (action === 'add') {
       var newRow = [];
       for (var c = 0; c < width; c++) newRow.push('');
@@ -1909,20 +1912,20 @@ function postWrite(p, type, action) {
     }
     if (action === 'update') {
       var row = targetRow();
-      if (row > 1) {
-        // Read-modify-write: only the fields the app sent change, so
-        // columns the app doesn't edit are never blanked.
-        var range = sheet.getRange(row, 1, 1, width);
-        var current = range.getValues()[0];
-        current = plainRow(current); // cells read back stay text
-        mealApplyParams(current, cols, p);
-        range.setValues([current]);
-      }
+      if (!(row > 1)) return json({ error: CHANGED_MSG });
+      // Read-modify-write: only the fields the app sent change, so
+      // columns the app doesn't edit are never blanked.
+      var range = sheet.getRange(row, 1, 1, width);
+      var current = range.getValues()[0];
+      current = plainRow(current); // cells read back stay text
+      mealApplyParams(current, cols, p);
+      range.setValues([current]);
       return json({ status: 'ok' });
     }
     if (action === 'delete') {
       var row = targetRow();
-      if (row > 1) sheet.deleteRow(row);
+      if (!(row > 1)) return json({ error: CHANGED_MSG });
+      sheet.deleteRow(row);
       return json({ status: 'ok' });
     }
   }
@@ -1985,13 +1988,13 @@ function postWrite(p, type, action) {
   // ── GROCERY LIST ── action=add|delete, item
   if (type === 'grocery') {
     try { return json(groceryWrite(action, p.item)); }
-    catch (err) { return json({ error: 'grocery write error: ' + err.toString() }); }
+    catch (err) { return serverError_(err, 'grocery write error'); }
   }
 
   // ── HUB TABLES ──
   if (HUB_TABLES.hasOwnProperty(type)) {
     try { return json(hubWrite(type, action, p)); }
-    catch (err) { return json({ error: type + ' write error: ' + err.toString() }); }
+    catch (err) { return serverError_(err, type + ' write error'); }
   }
 
   // ── BULLETIN ──
@@ -2005,10 +2008,8 @@ function postWrite(p, type, action) {
         plainText(p.kind || 'Note'), plainText(p.pinned || ''), plainText(p.expires || ''), '', nid]);
       return json({ status: 'ok', uid: nid });
     }
-    // Which note: by its ID; an older app sends the row number and the
-    // note's text as it last saw it
-    var bRow = rowForWrite(bRows, ID_TABS.bulletin, p.uid, p.id || p.row,
-      p.expectText !== undefined ? function (r) { return String(r[0]) === String(p.expectText); } : null);
+    // Which note: by its ID only (no ID → refused; the app must reload)
+    var bRow = rowForWrite(bRows, ID_TABS.bulletin, p.uid);
     if (!bRow && ['update', 'dismiss', 'delete'].indexOf(action) !== -1) return json({ error: CHANGED_MSG });
     // Edit a note (only the fields sent change), or dismiss it: a dismissed
     // note stays in the sheet but leaves the board

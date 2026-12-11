@@ -3,6 +3,7 @@ import Icon from '../../components/Icon/Icon'
 import SpinReel from '../../components/SpinReel/SpinReel'
 import { isFavorite, isUntested, minutes } from './recipeFields'
 import { todayStr, dayName, dinnerFor, loadPlans, planDinner } from './dinnerPlan'
+import { saveMessage } from '../../api/saving'
 
 // ── Recipe Roulette ────────────────────────────────────────────────
 // A slot-machine reel (components/SpinReel): recipe names whirl past and
@@ -65,8 +66,8 @@ export default function RecipeRoulette({ pool: basePool, poolLabel, date, prefer
       await planDinner(day, winner)
       setTonight(winner.name)
       onPlanned?.(day, winner)
-    } catch {
-      setError("Couldn't save — try again")
+    } catch (err) {
+      setError(saveMessage(err))
     } finally {
       setSaving(false)
     }

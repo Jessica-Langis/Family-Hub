@@ -1,4 +1,5 @@
-import { SCRIPTS, apiFetch } from '../../api/scripts'
+import { SCRIPTS, getList } from '../../api/scripts'
+import { postForm } from '../../api/saving'
 import { dateParts } from '../../utils/calendar'
 import { str } from './recipeFields'
 
@@ -31,34 +32,24 @@ export const dayDate = (day) => toDate(day).toLocaleDateString(undefined, { mont
 export const dinnerFor = (day) => (day === todayStr() ? "tonight's dinner" : `${dayName(day)}'s dinner`)
 
 // [{ date, name?, mealId?, recipeId? }] for `days` days from `start`
-export async function loadPlans(start, days = 7) {
-  const res = await apiFetch(`${SCRIPTS.CHORES}?type=dinner&start=${start}&days=${days}`)
-  const data = await res.json()
-  if (!Array.isArray(data)) throw new Error(data?.error || 'Unavailable')
-  return data
-}
+export const loadPlans = (start, days = 7) => getList(`${SCRIPTS.CHORES}?type=dinner&start=${start}&days=${days}`)
 
 function announce() {
   window.dispatchEvent(new CustomEvent('fh-dinner-changed'))
 }
 
-// Plan `recipe` for `day` (replacing whatever was there)
+// Plan `recipe` for `day` (replacing whatever was there). Both throw (a
+// SaveError) if it didn't save.
 export async function planDinner(day, recipe) {
-  const fd = new FormData()
-  fd.append('type', 'dinner'); fd.append('action', 'set'); fd.append('date', day)
-  fd.append('name', str(recipe.name))
-  fd.append('mealId', str(recipe.mealId))
-  fd.append('recipeId', String(recipe.id ?? '')) // the row number, for older script deploys
-  const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
-  const data = await res.json().catch(() => ({}))
-  if (data?.error) throw new Error(data.error)
+  await postForm({
+    type: 'dinner', action: 'set', date: day, name: str(recipe.name), mealId: str(recipe.mealId),
+    recipeId: String(recipe.id ?? ''), // stored with the plan for older readers; not used to find anything
+  })
   announce()
 }
 
 export async function clearDinner(day) {
-  const fd = new FormData()
-  fd.append('type', 'dinner'); fd.append('action', 'clear'); fd.append('date', day)
-  await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+  await postForm({ type: 'dinner', action: 'clear', date: day })
   announce()
 }
 

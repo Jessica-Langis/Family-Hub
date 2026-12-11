@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { SCRIPTS, apiFetch, requestId } from './scripts'
+import { SCRIPTS, getList, requestId } from './scripts'
+import { postForm, saveMessage, reportSaveFailure } from './saving'
 
 // ── One hub table (see HUB_TABLES in the GAS script) ───────────────────
 // Loads the rows and changes them. Changes show on screen right away and
@@ -14,28 +15,40 @@ import { SCRIPTS, apiFetch, requestId } from './scripts'
 // changed or removed on another device), saveError says so and the table
 // reloads.
 //
+// A failed save also shows the shared "Couldn't save" bar, with Retry
+// when sending it again can help (api/saving), and the caller's promise
+// resolves { error, code }. A failed load keeps the rows already showing;
+// loadedAt is the last load that worked, loadFailed whether the latest
+// one didn't (for the "as of" note — utils/freshness). Only the newest
+// load's answer is used, so a slow older one can't overwrite it.
+//
 // Options:
 //   key       — field upsert() finds a row by (e.g. the calendar event key)
-//   identity  — fields that also pick a row out (sent as `expect`, for a
-//               script from before row IDs)
 //   refreshMs — also reload on this interval (the kiosk screen)
-export default function useHubTable(type, { key, identity = [], refreshMs } = {}) {
+export default function useHubTable(type, { key, refreshMs } = {}) {
   const [rows, setRows]         = useState([])
   const [status, setStatus]     = useState('loading') // loading | ok | error
   const [saveError, setSaveError] = useState('') // '' or what went wrong
+  const [loadedAt, setLoadedAt] = useState(0)    // last load that worked
+  const [loadFailed, setLoadFailed] = useState(false)
   const queue   = useRef(Promise.resolve())
   const pending = useRef(0)
-  const identityKey = identity.join(',')
+  const loadSeq = useRef(0)
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current
     try {
-      const data = await apiFetch(`${SCRIPTS.CHORES}?type=${type}`).then(r => r.json())
-      if (!Array.isArray(data)) throw new Error(data?.error || 'unexpected response')
+      const data = await getList(`${SCRIPTS.CHORES}?type=${type}`)
+      if (seq !== loadSeq.current) return // a newer load has started
       // A change made while this was loading would be undone by it
       if (pending.current === 0) setRows(data)
       setStatus('ok')
+      setLoadedAt(Date.now())
+      setLoadFailed(false)
     } catch (e) {
-      console.error(`${type} load`, e)
+      console.warn(`${type} load failed:`, e.message)
+      if (seq !== loadSeq.current) return
+      setLoadFailed(true)
       setStatus(s => (s === 'ok' ? 'ok' : 'error'))
     }
   }, [type])
@@ -47,36 +60,25 @@ export default function useHubTable(type, { key, identity = [], refreshMs } = {}
     return () => clearInterval(id)
   }, [load, refreshMs])
 
-  const send = useCallback((action, fields) => {
+  const send = useCallback(function send(action, fields) {
     pending.current++
-    const run = async () => {
-      const fd = new FormData()
-      fd.append('type', type)
-      fd.append('action', action)
-      Object.entries(fields).forEach(([k, v]) => fd.append(k, v == null ? '' : String(v)))
-      const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd }).then(r => r.json())
-      if (res?.error) throw new Error(res.error)
-      return res
-    }
+    const run = () => postForm({ type, action, ...fields })
     const p = queue.current.then(run, run)
       .then(res => { setSaveError(''); return res })
       .catch(e => {
-        console.warn(`${type} ${action}`, e.message)
-        setSaveError(/another device/i.test(e.message) ? e.message : "Couldn't save — check the connection and try again")
-        return { error: e.message }
+        setSaveError(saveMessage(e))
+        // Same fields again (an add keeps its request ID, so it can't add twice)
+        reportSaveFailure(e, () => send(action, fields))
+        return { error: e.message, code: e.code }
       })
       .finally(() => { if (--pending.current === 0) load() })
     queue.current = p
     return p
   }, [type, load])
 
-  const expectOf = useCallback(row => JSON.stringify(Object.fromEntries(
-    identityKey.split(',').filter(Boolean).map(f => [f, row[f] ?? ''])
-  )), [identityKey])
-
-  // How a change says which row: its ID, plus the old way for a script
-  // from before row IDs
-  const target = useCallback(row => ({ rowId: row.rowId || '', idx: row.id, expect: expectOf(row) }), [expectOf])
+  // How a change says which row: its ID, and nothing else (since Phase
+  // 0.4 the script refuses a change without one, rather than guess)
+  const target = useCallback(row => ({ rowId: row.rowId || '' }), [])
   // A row still being added can't be changed yet
   const notYet = row => {
     if (!row?.pending) return null
@@ -142,5 +144,5 @@ export default function useHubTable(type, { key, identity = [], refreshMs } = {}
     return send('vote', { ...target(row), voter, choice: choice == null ? '' : String(choice) })
   }, [send, target]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { rows, status, saveError, reload: load, add, addMany, update, remove, upsert, toggleMember, vote }
+  return { rows, status, loadedAt, loadFailed, saveError, reload: load, add, addMany, update, remove, upsert, toggleMember, vote }
 }

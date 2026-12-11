@@ -628,6 +628,8 @@ button {
 .hub-add-row { display: flex; gap: 8px; }
 .hub-add-row .overlay-input { flex: 1; min-width: 0; }
 .hub-save-error { color: #e07070; text-transform: none; letter-spacing: 0; }
+/* "as of 9:42 AM" — quiet, only once data is past its freshness tier */
+.as-of { font-size: var(--fs-xs); opacity: 0.7; font-style: italic; text-transform: none; letter-spacing: 0; white-space: normal; }
 
 .hub-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .hub-chip {

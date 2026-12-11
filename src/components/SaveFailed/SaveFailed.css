@@ -1,0 +1,38 @@
+/* The shared "Couldn't save" bar: above the bottom nav, over every tab and
+   dialog (dialogs are z-index 100), under the screensaver (2000). Text
+   wraps rather than truncates. */
+.save-failed {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--nav-h, 56px) + 12px);
+  transform: translateX(-50%);
+  z-index: 150;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 24px));
+  padding: 0.6em 0.75em 0.6em 0.9em;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid #e07070;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  font-size: var(--fs-md);
+}
+.save-failed > svg { color: #e07070; flex: none; }
+.save-failed-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+.save-failed-btn {
+  flex: none;
+  min-height: 2.4em;
+  min-width: 2.4em;
+  padding: 0 0.9em;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.save-failed-btn.is-primary { background: #e07070; border-color: #e07070; color: #fff; font-weight: 600; }
+.save-failed-btn:disabled { opacity: 0.6; cursor: progress; }

@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
+import AsOf from '../../components/AsOf/AsOf'
 import Icon from '../../components/Icon/Icon'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
@@ -98,6 +99,7 @@ export default function Shopping() {
   return (
     <Panel className="as-panel as-shopping">
       <PanelHeader title="Shopping" badge={items.length ? `${items.length - bought.length} to get` : null}
+        note={<AsOf source="shopping" at={meta.loadedAt} />}
         actions={<>
           <button className="add-btn" onClick={() => setFromRecipes(true)} title="Add ingredients from recipes"><Icon name="utensils" size="1em" /> Recipes</button>
           <button className="add-btn sh-mode-btn" onClick={() => setMode(true)} disabled={!items.length}><Icon name="basket" size="1em" /> Shop</button>
@@ -117,7 +119,7 @@ export default function Shopping() {
       </div>
       <div className="as-scroll" data-fit-scroll>
         {status === 'loading' && <div className="as-empty">Loading…</div>}
-        {status === 'error' && <div className="as-empty">The list is unavailable</div>}
+        {status === 'error' && <div className="as-empty" role="alert">Couldn't load the list — <button className="gl-link-btn" onClick={meta.reload}>try again</button></div>}
         {status === 'ok' && !shown.length && <div className="as-empty">{items.length ? 'Nothing in this filter' : 'The list is empty — add something above'}</div>}
         {groups.map(([c, list]) => (
           <Section key={c} id={`sh-${c}`} title={<><Icon name={ICON[c]} size="0.95em" /> {c}</>} count={list.filter(i => !i.purchased).length}>{list.map(i => row(i))}</Section>

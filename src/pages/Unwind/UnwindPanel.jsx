@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
+import AsOf from '../../components/AsOf/AsOf'
 import Icon from '../../components/Icon/Icon'
 import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
@@ -34,9 +35,9 @@ const nowIso = () => appNow().toISOString()
 const asDate = v => { const s = String(v || ''); return new Date(s.length <= 10 ? `${s}T12:00:00` : s) }
 
 export default function UnwindPanel() {
-  const watch = useHubTable('watch', { identity: ['title'] })
+  const watch = useHubTable('watch')
   const acts = useHubTable('activities', { key: 'name' })
-  const polls = useHubTable('polls', { identity: ['question', 'created'] })
+  const polls = useHubTable('polls')
   const { ctx } = useFamilyContext()
   const now = appNow()
   const [time, setTime] = useState('')
@@ -101,7 +102,9 @@ export default function UnwindPanel() {
 
   return (
     <Panel className="as-panel as-unwind">
-      <PanelHeader title="Unwind" actions={<>
+      <PanelHeader title="Unwind"
+        note={<AsOf parts={[['watch', watch.loadedAt], ['activities', acts.loadedAt], ['polls', polls.loadedAt]]} />}
+        actions={<>
         <button className="add-btn" onClick={() => setVoteOpen(candidates.slice(0, 3).map(pickTitle))} title="Let the family vote"><Icon name="vote" size="1em" /> Vote</button>
         <button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Title</button>
       </>} />

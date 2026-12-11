@@ -73,8 +73,8 @@ export default function Outings() {
   useClock() // re-render each minute, so "Right now" stays true
   const t = now()
   const todayStr = dateParts(t)
-  const { calDays, loaded, failed } = useCalendarDays(PLAN_DAYS)
-  const adventures = useHubTable('adventures', { identity: ['name'] })
+  const { calDays, loaded, loadedAt: calAt, failed } = useCalendarDays(PLAN_DAYS)
+  const adventures = useHubTable('adventures')
   const planTable = useHubTable('sunday_plans', { key: 'date' })
   const { days: weather } = useWeather()
 
@@ -96,7 +96,7 @@ export default function Outings() {
   const setFilters = f => { setFiltersState(f); writeJson(FILTERS_KEY, f); setShuffle(0) }
   const [notToday, setNotToday] = useState(() => readJson(NOT_TODAY_KEY, { date: '', names: [] }))
   const [pass, setPass] = useState(() => readJson(PASS_KEY, { count: -1, skips: 0 }))
-  const polls = useHubTable('polls', { identity: ['question', 'created'] })
+  const polls = useHubTable('polls')
 
   const events = useMemo(() => flattenEvents(calDays, t), [calDays, todayStr])
   const planRows = useMemo(() => planTable.rows.filter(r => r.plan), [planTable.rows])
@@ -252,6 +252,8 @@ export default function Outings() {
           onSave={save}
           onNotToday={putOff}
           loading={adventures.status === 'loading'}
+          failed={adventures.status === 'error'}
+          onRetry={adventures.reload}
           isEmpty={adventures.rows.length === 0}
           starterCount={starters.length}
           onAddStarters={addStarters}
@@ -265,6 +267,8 @@ export default function Outings() {
           <UpcomingPanel
             plans={upcoming}
             loaded={planTable.status !== 'loading'}
+            failed={planTable.status === 'error'}
+            freshness={[['calendar', calAt], ['plans', planTable.loadedAt]]}
             chooser={adventures.rows.length ? chooser : null}
             onChooser={() => { setOnly(only === chooser ? '' : chooser); setShuffle(0) }}
             onPass={passTurn}

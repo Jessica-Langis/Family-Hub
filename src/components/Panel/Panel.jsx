@@ -11,13 +11,15 @@ export default function Panel({ className = '', children, style, ...rest }) {
   )
 }
 
-/** Standardised section header — title, optional badge, optional action buttons */
-export function PanelHeader({ title, badge, actions }) {
+/** Standardised section header — title, optional badge, optional note
+ *  (e.g. an <AsOf> freshness note), optional action buttons */
+export function PanelHeader({ title, badge, note, actions }) {
   return (
     <div className="section-header">
       <div className="section-header-left">
         <span className="section-title">{title}</span>
         {badge && <span className="section-badge">{badge}</span>}
+        {note}
       </div>
       {actions && (
         <div className="section-header-actions">{actions}</div>
