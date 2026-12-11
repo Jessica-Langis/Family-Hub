@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import Panel, { PanelHeader } from '../Panel/Panel'
-import { SCRIPTS, apiFetch, toArr } from '../../api/scripts'
+import { SCRIPTS, apiFetch, toArr, requestId } from '../../api/scripts'
 import './WishlistPanel.css'
 import Icon from '../Icon/Icon'
 import FitList from '../FitList/FitList'
@@ -19,6 +19,10 @@ export default function WishlistPanel({ type, person }) {
   const [editItem, setEditItem] = useState(null) // { id, text } | null
   const [editVal, setEditVal] = useState('')
   const [saving, setSaving]   = useState(false)
+  const [error, setError]     = useState('')
+  // One request ID per wish being added: Add pressed twice, or a retry
+  // after a slow save, adds it once
+  const [addRid, setAddRid]   = useState(requestId)
 
   const load = useCallback(async () => {
     try {
@@ -31,54 +35,55 @@ export default function WishlistPanel({ type, person }) {
 
   useEffect(() => { load() }, [load])
 
+  // Sends one change; throws with the sheet's reason if it was refused
+  // (the wish was changed or removed on another device)
+  async function post(fields) {
+    const fd = new FormData()
+    fd.append('type', type)
+    Object.entries(fields).forEach(([k, v]) => fd.append(k, v ?? ''))
+    const res = await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd }).then(r => r.json())
+    if (res?.error) throw new Error(res.error)
+  }
+  const which = item => ({ uid: item.uid || '', idx: String(item.id), expectText: item.text })
+  const failed = e => setError(/another device/i.test(e.message) ? e.message : "Couldn't save — try again")
+
   async function addItem() {
     const trimmed = addVal.trim()
-    if (!trimmed) return
-    setSaving(true)
+    if (!trimmed || saving) return
+    setSaving(true); setError('')
     try {
-      const fd = new FormData()
-      fd.append('action', 'add')
-      fd.append('type', type)
-      fd.append('text', trimmed)
-      await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+      await post({ action: 'add', rid: addRid, text: trimmed })
       setAddVal('')
+      setAddRid(requestId())
       setShowAdd(false)
       load()
-    } catch (e) { console.error('wishlist add', e) }
+    } catch (e) { failed(e) }
     finally { setSaving(false) }
   }
 
   function openEdit(item) {
     setEditVal(item.text)
+    setError('')
     setEditItem(item)
   }
 
   async function saveEdit() {
     const trimmed = editVal.trim()
-    if (!trimmed || !editItem) return
-    setSaving(true)
+    if (!trimmed || !editItem || saving) return
+    setSaving(true); setError('')
     try {
-      const fd = new FormData()
-      fd.append('action', 'update')
-      fd.append('type', type)
-      fd.append('idx', String(editItem.id))
-      fd.append('text', trimmed)
-      await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
+      await post({ action: 'update', ...which(editItem), text: trimmed })
       setEditItem(null)
       load()
-    } catch (e) { console.error('wishlist edit', e) }
+    } catch (e) { failed(e); load() }
     finally { setSaving(false) }
   }
 
-  async function deleteItem(id) {
-    setItems(items => items.filter(i => i.id !== id))
-    try {
-      const fd = new FormData()
-      fd.append('action', 'delete')
-      fd.append('type', type)
-      fd.append('idx', String(id))
-      await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
-    } catch (e) { console.error('wishlist delete', e); load() }
+  async function deleteItem(item) {
+    setItems(items => items.filter(i => i.id !== item.id))
+    try { await post({ action: 'delete', ...which(item) }) }
+    catch (e) { console.warn('wishlist delete', e.message) }
+    finally { load() }
   }
 
   return (
@@ -99,7 +104,7 @@ export default function WishlistPanel({ type, person }) {
                     <span className="reminder-dot" />
                     <span className="reminder-text">{item.text}</span>
                     <button className="reminder-edit" onClick={() => openEdit(item)} title="Edit" aria-label="Edit"><Icon name="pencil" /></button>
-                    <button className="reminder-delete" onClick={() => deleteItem(item.id)} title="Remove" aria-label="Remove"><Icon name="x" /></button>
+                    <button className="reminder-delete" onClick={() => deleteItem(item)} title="Remove" aria-label="Remove"><Icon name="x" /></button>
                   </div>
                 ))}
               </FitList>
@@ -118,6 +123,7 @@ export default function WishlistPanel({ type, person }) {
               onChange={e => setAddVal(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && addItem()}
             />
+            {error && <div className="gl-error" role="alert">{error}</div>}
             <div className="overlay-actions">
               <button className="overlay-btn cancel" onClick={() => setShowAdd(false)}>Cancel</button>
               <button className="overlay-btn submit" onClick={addItem} disabled={saving || !addVal.trim()}>
@@ -139,6 +145,7 @@ export default function WishlistPanel({ type, person }) {
               onChange={e => setEditVal(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && saveEdit()}
             />
+            {error && <div className="gl-error" role="alert">{error}</div>}
             <div className="overlay-actions">
               <button className="overlay-btn cancel" onClick={() => setEditItem(null)}>Cancel</button>
               <button className="overlay-btn submit" onClick={saveEdit} disabled={saving || !editVal.trim()}>

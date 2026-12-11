@@ -11,7 +11,7 @@ import './Unwind.css'
 // you), Shopping (the family's list, beyond groceries) and Unwind (what
 // sounds fun tonight). On a phone, one at a time, picked from the bar at
 // the top. Calendar events live on At a Glance and Wrestling, so this tab
-// no longer repeats them; reading lists moved out of the Family Hub (the
+// no longer repeats them; reading lists moved out of Home Base (the
 // Books sheet is untouched).
 const SECTIONS = [
   { id: 'household', label: 'Household', icon: 'check' },

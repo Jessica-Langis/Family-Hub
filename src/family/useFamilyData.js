@@ -3,7 +3,7 @@ import { SCRIPTS, apiFetch } from '../api/scripts'
 import { cacheGet, cacheSet } from '../utils/cache'
 import { dateParts } from '../utils/calendar'
 
-// ── Everything the family hub knows, loaded once for every screen ──────
+// ── Everything Home Base knows, loaded once for every screen ──────
 // At a Glance, the header scene and the screensaver all read from here,
 // so the kiosk asks the sheet for each thing once rather than once per
 // screen. It's only ever a copy of what's in the sheet (the tabs stay the

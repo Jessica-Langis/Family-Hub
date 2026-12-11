@@ -77,7 +77,13 @@ export function shortCondition(text) {
 // otherwise each hit NWS at the same moment.
 let inflight = null
 
+// No home location (VITE_WEATHER_LAT/LON not set — e.g. the GitHub test
+// build, which has no secrets): no forecast, rather than asking the
+// weather service about 0,0 and getting a 404 every half hour.
+export const hasHomeLocation = () => !!(WEATHER_CONFIG.lat || WEATHER_CONFIG.lon)
+
 function getForecast() {
+  if (!hasHomeLocation()) return Promise.resolve([])
   const cached = cacheGet(forecastCacheKey(), FORECAST_TTL_MS)
   if (cached) return Promise.resolve(cached)
   if (!inflight) inflight = fetchForecast().finally(() => { inflight = null })

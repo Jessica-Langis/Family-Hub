@@ -62,6 +62,9 @@ input.as-input.un-search { background: var(--surface2); border: 1px solid var(--
 /* ── Household ── */
 .hh-task, .sh-item { display: flex; align-items: center; gap: 8px; padding: 2px 4px; border-radius: 8px; }
 .hh-task:hover, .sh-item:hover { background: rgba(255, 255, 255, 0.03); }
+/* Just added, not saved yet: shown, but can't be acted on until it is */
+.hh-task.is-pending { opacity: 0.6; }
+.hh-task.is-pending button { cursor: progress; }
 .hh-check {
   flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px;
   border: 2px solid var(--border); background: var(--surface2); color: #0f1117;

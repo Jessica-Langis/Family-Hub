@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import useWakeLock from '../../hooks/useWakeLock'
 import { str, splitList, isYes, isFavorite, statusOf, recipeText, recipeKey, formatTime } from './recipeFields'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
-import { SCRIPTS, apiFetch } from '../../api/scripts'
+import { SCRIPTS, apiFetch, requestId } from '../../api/scripts'
 import './Recipes.css'
 import Icon from '../../components/Icon/Icon'
 import EmptyState from '../../components/EmptyState/EmptyState'
@@ -165,6 +165,7 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
   }))
   const [saving, setSaving] = useState(false)
   const [error, setError]   = useState('')
+  const [rid] = useState(requestId)   // one per open form: a retried add makes one recipe
 
   const set = (id, val) => setValues(v => ({ ...v, [id]: val }))
 
@@ -187,6 +188,7 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
       fd.append('action', editing ? 'update' : 'add'); fd.append('type', 'mealideas')
       // Which row: by Meal ID (the row number too, for older script deploys)
       if (editing) { fd.append('idx', String(recipe.id)); if (recipe.mealId) fd.append('mealId', String(recipe.mealId)) }
+      else fd.append('rid', rid)
       Object.entries(out).forEach(([k, v]) => fd.append(k, String(v).trim()))
       await apiFetch(SCRIPTS.CHORES, { method: 'POST', body: fd })
       onSaved()

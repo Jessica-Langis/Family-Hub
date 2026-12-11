@@ -1,0 +1,304 @@
+import { describe, it, expect } from 'vitest'
+import { fakeAppsScript } from './fakeAppsScript'
+
+// The Apps Script's write rules (Phase 0.3): every record has a permanent
+// ID, a write lands on exactly the record it was meant for or is refused,
+// votes are counted on the server, a retried add makes one row, and each
+// write takes the lock once.
+const CHANGED = /changed on another device/
+
+// Chores: A name … L scene, no header row
+const chore = (name, extra = []) => [name, '', '', '', false, '', '', '', ...extra]
+// A row without its trailing blanks, for comparing
+const trim = r => { const x = [...r]; while (x.length && (x[x.length - 1] === '' || x[x.length - 1] == null)) x.pop(); return x }
+
+describe('record IDs on the no-header tabs', () => {
+  it('gives every task an ID when the list is read, changing nothing else', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Feed the cat'), chore('Feed the cat'), chore('Mow')] } })
+    const before = gas.sheet('Chores').rows().map(trim)
+    const list = gas.get({ type: 'chores' })
+    expect(list).toHaveLength(3)
+    const ids = list.map(t => t.uid)
+    expect(ids.every(id => /^T[2-9A-Z]{5}$/.test(id))).toBe(true)
+    expect(new Set(ids).size).toBe(3)
+    // Same rows, same cells; the IDs sit in column M
+    expect(gas.sheet('Chores').rows().map(r => trim(r.slice(0, 12)))).toEqual(before)
+    expect(gas.sheet('Chores').rows().map(r => r[12])).toEqual(ids)
+    // Reading again keeps them
+    expect(gas.get({ type: 'chores' }).map(t => t.uid)).toEqual(ids)
+  })
+
+  it('gives a copied row its own ID; the first keeps the original', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('A', ['', '', '', '', 'T22222']), chore('B', ['', '', '', '', 'T22222'])] } })
+    const [a, b] = gas.get({ type: 'chores' })
+    expect(a.uid).toBe('T22222')
+    expect(b.uid).not.toBe('T22222')
+  })
+
+  it('refuses to put IDs over something else in column M', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('A', ['', '', '', '', 'my notes'])] } })
+    expect(gas.get({ type: 'chores' }).error).toMatch(/column M/)
+    expect(gas.sheet('Chores').get(1, 13)).toBe('my notes')
+  })
+
+  it('numbers notes (column I) and wishes (column B)', () => {
+    const gas = fakeAppsScript({ sheets: {
+      Bulletin: [['Hello', 'Mom', '', 'amber', 'Note', '', '', '']],
+      ToriWishlist: [['Lego'], ['Skates']],
+    } })
+    expect(gas.get({ type: 'bulletin' })[0].uid).toMatch(/^N/)
+    expect(gas.get({ type: 'tori_wishlist' }).map(w => w.uid)).toEqual([expect.stringMatching(/^W/), expect.stringMatching(/^W/)])
+  })
+})
+
+describe('writes land on the right record, or are refused', () => {
+  const setup = () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes'), chore('Laundry'), chore('Mow')] } })
+    const [dishes, laundry, mow] = gas.get({ type: 'chores' })
+    return { gas, dishes, laundry, mow }
+  }
+
+  it('finds a task by its ID after a row above it was deleted', () => {
+    const { gas, dishes, mow } = setup()
+    // Another device deletes Dishes; this one still thinks Mow is row 3
+    expect(gas.post({ type: 'chores', action: 'delete', uid: dishes.uid, idx: 1 }).status).toBe('ok')
+    expect(gas.post({ type: 'chores', action: 'toggle', uid: mow.uid, idx: 3, done: 'true' }).status).toBe('ok')
+    const rows = gas.sheet('Chores').rows()
+    expect(rows.map(r => r[0])).toEqual(['Laundry', 'Mow'])
+    expect(rows[1][4]).toBe(true)  // Mow done
+    expect(rows[0][4]).toBe(false) // Laundry untouched
+  })
+
+  it('refuses a write to a task that was deleted', () => {
+    const { gas, laundry } = setup()
+    gas.post({ type: 'chores', action: 'delete', uid: laundry.uid })
+    expect(gas.post({ type: 'chores', action: 'update', uid: laundry.uid, name: 'Fold laundry' }).error).toMatch(CHANGED)
+    expect(gas.sheet('Chores').rows().map(r => r[0])).toEqual(['Dishes', 'Mow'])
+  })
+
+  it('changes only the fields sent', () => {
+    const { gas, mow } = setup()
+    gas.post({ type: 'chores', action: 'update', uid: mow.uid, notes: 'Front and back' })
+    expect(gas.sheet('Chores').rows()[2].slice(0, 7)).toEqual(['Mow', '', '', '', false, '', 'Front and back'])
+  })
+
+  it('still accepts a row number from an older app, checked by name when sent', () => {
+    const { gas } = setup()
+    expect(gas.post({ type: 'chores', action: 'update', idx: 2, expectName: 'Dishes', name: 'X' }).error).toMatch(CHANGED)
+    expect(gas.post({ type: 'chores', action: 'update', idx: 2, expectName: 'Laundry', name: 'Fold laundry' }).status).toBe('ok')
+    expect(gas.sheet('Chores').get(2, 1)).toBe('Fold laundry')
+  })
+
+  it('returns the new ID from an add', () => {
+    const { gas } = setup()
+    const res = gas.post({ type: 'chores', action: 'add', name: 'Vacuum' })
+    expect(res.uid).toMatch(/^T/)
+    expect(gas.get({ type: 'chores' }).find(t => t.name === 'Vacuum').uid).toBe(res.uid)
+  })
+
+  it('refuses a note edit when the text it saw has changed (older app)', () => {
+    const gas = fakeAppsScript({ sheets: { Bulletin: [['First', 'Mom'], ['Second', 'Dad']] } })
+    expect(gas.post({ type: 'bulletin', action: 'update', id: 1, expectText: 'Second', text: 'X' }).error).toMatch(CHANGED)
+    const notes = gas.get({ type: 'bulletin' })
+    const second = notes.find(n => n.text === 'Second')
+    expect(gas.post({ type: 'bulletin', action: 'dismiss', uid: second.uid }).status).toBe('ok')
+    expect(gas.sheet('Bulletin').get(2, 8)).toBe('Yes')
+  })
+
+  it('edits and removes wishes by ID', () => {
+    const gas = fakeAppsScript({ sheets: { NovaWishlist: [['Lego'], ['Paints']] } })
+    const [lego, paints] = gas.get({ type: 'nova_wishlist' })
+    gas.post({ type: 'nova_wishlist', action: 'delete', uid: lego.uid })
+    gas.post({ type: 'nova_wishlist', action: 'update', uid: paints.uid, text: 'Watercolors' })
+    expect(gas.sheet('NovaWishlist').rows().map(r => r[0])).toEqual(['Watercolors'])
+  })
+})
+
+describe('hub tables', () => {
+  const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
+  const shopping = rows => ({ Shopping: [header, ...rows.map(r => [r, '', '', '', '', '', '', '', 'Yes'])] })
+
+  it('adds a Row ID column and fills it, changing nothing else', () => {
+    const gas = fakeAppsScript({ sheets: shopping(['Milk', 'Eggs']) })
+    const before = gas.sheet('Shopping').rows()
+    const rows = gas.get({ type: 'shopping' })
+    expect(rows.map(r => r.rowId)).toEqual([expect.stringMatching(/^H/), expect.stringMatching(/^H/)])
+    expect(gas.sheet('Shopping').rows().map(r => r.slice(0, 9))).toEqual(before)
+    expect(gas.sheet('Shopping').get(1, 10)).toBe('Row ID')
+  })
+
+  it('refuses an ambiguous match from an older app', () => {
+    const gas = fakeAppsScript({ sheets: { Polls: [['Question', 'Created'], ['Pizza?', '2027-01-01'], ['Pizza?', '2027-01-01']] } })
+    gas.get({ type: 'polls' })
+    // Rows moved (idx 9 is gone) and two rows match what it expected
+    const res = gas.post({ type: 'polls', action: 'update', idx: 9, expect: JSON.stringify({ question: 'Pizza?', created: '2027-01-01' }), status: 'Closed' })
+    expect(res.error).toMatch(CHANGED)
+  })
+
+  it('refuses to save over two rows with the same key', () => {
+    const gas = fakeAppsScript({ sheets: shopping(['Milk', 'Milk']) })
+    expect(gas.post({ type: 'shopping', action: 'upsert', item: 'Milk', qty: '2' }).error).toMatch(/both "Milk"/)
+  })
+
+  it('never lets the app set a Row ID', () => {
+    const gas = fakeAppsScript({ sheets: shopping(['Milk']) })
+    const [milk] = gas.get({ type: 'shopping' })
+    gas.post({ type: 'shopping', action: 'update', rowId: milk.rowId, qty: '2' })
+    gas.post({ type: 'shopping', action: 'add', item: 'Eggs', rowId: milk.rowId })
+    const ids = gas.get({ type: 'shopping' }).map(r => r.rowId)
+    expect(new Set(ids).size).toBe(2)
+  })
+
+  it('counts votes cast at the same time, each by name', () => {
+    const gas = fakeAppsScript({ sheets: { Polls: [['Question', 'Options', 'Votes'], ['Movie?', 'A|B', '']] } })
+    const [poll] = gas.get({ type: 'polls' })
+    // Two phones, both showing no votes yet
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Tori', choice: '1' })
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Nova', choice: '0' })
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Tori', choice: '0' })
+    expect(gas.get({ type: 'polls' })[0].votes).toBe('Tori=0;Nova=0')
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Nova', choice: '' })
+    expect(gas.get({ type: 'polls' })[0].votes).toBe('Tori=0')
+    expect(gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'A=B', choice: '1' }).error).toBeTruthy()
+  })
+})
+
+describe('one write, one lock, once', () => {
+  it('makes one row when an add is sent twice', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    const a = gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-123' })
+    const b = gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-123' })
+    expect(b).toEqual(a)
+    expect(gas.sheet('Chores').rows().filter(r => r[0] === 'Vacuum')).toHaveLength(1)
+    gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-456' })
+    expect(gas.sheet('Chores').rows().filter(r => r[0] === 'Vacuum')).toHaveLength(2)
+  })
+
+  it("doesn't remember a failed add, so it can be retried", () => {
+    const gas = fakeAppsScript({ sheets: { Shopping: [['Item']] } })
+    expect(gas.post({ type: 'shopping', action: 'upsert', rid: 'r-9' }).error).toBeTruthy()
+    expect(gas.post({ type: 'shopping', action: 'upsert', item: 'Milk', rid: 'r-9' }).status).toBe('ok')
+  })
+
+  it("remembers a request without Apps Script's cache, which may drop it early", () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-1' })
+    gas.cache.clear()
+    gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-1' })
+    expect(gas.sheet('Chores').rows().filter(r => r[0] === 'Vacuum')).toHaveLength(1)
+  })
+
+  it('clears requests after 24 hours, and never touches the settings', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    const old = Date.now() - 25 * 3600e3
+    gas.props.set('rid:r-old', JSON.stringify({ t: old, body: '{"status":"ok"}' }))
+    gas.props.set('rid:r-junk', 'not json')
+    gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-new' })
+    expect([...gas.props.keys()].sort()).toEqual(['CLIENT_ID', 'rid:r-new'])
+    expect(gas.props.get('CLIENT_ID')).toBe('test-client')
+  })
+
+  it('treats a request older than 24 hours as new', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    gas.props.set('rid:r-1', JSON.stringify({ t: Date.now() - 25 * 3600e3, body: '{"status":"ok"}' }))
+    expect(gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-1' }).uid).toMatch(/^T/)
+  })
+
+  it('loads recipes without the lock, unless a Meal ID is missing', () => {
+    const gas = fakeAppsScript({ sheets: { MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222'], ['Soup', 'M33333']] } })
+    gas.stats.locks = 0
+    expect(gas.get({ type: 'mealideas' }).map(r => r.mealId)).toEqual(['M22222', 'M33333'])
+    expect(gas.stats.locks).toBe(0)
+    gas.sheet('MealIdeas').getRange(3, 2).setValue('')
+    const ids = gas.get({ type: 'mealideas' }).map(r => r.mealId)
+    expect(gas.stats.locks).toBe(1)
+    expect(ids[0]).toBe('M22222')
+    expect(ids[1]).toMatch(/^M[2-9A-Z]{5}$/)
+    expect(gas.sheet('MealIdeas').get(3, 2)).toBe(ids[1])
+  })
+
+  it('takes the lock once per write, even when filling in IDs too', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')], Shopping: [['Item'], ['Milk']] } })
+    gas.stats.locks = 0
+    gas.post({ type: 'chores', action: 'add', name: 'Vacuum' })
+    gas.post({ type: 'shopping', action: 'upsert', item: 'Eggs' })
+    expect(gas.stats.locks).toBe(2)
+    expect(gas.stats.held).toBe(0)
+  })
+})
+
+describe('the one-time ID migration', () => {
+  it('previews without changing anything, then fills in with a matching before/after check', () => {
+    const gas = fakeAppsScript({ sheets: {
+      Chores: [chore('Dishes'), chore('Mow')],
+      Bulletin: [['Hi', 'Mom', '1/1/2027', 'amber', 'Note']],
+      ToriWishlist: [['Lego']],
+      Shopping: [['Item', 'On List'], ['Milk', 'Yes'], ['Milk', '']],
+    } })
+    const snapshot = () => ['Chores', 'Bulletin', 'ToriWishlist', 'Shopping'].map(n => JSON.stringify(gas.sheet(n).rows()))
+    const start = snapshot()
+    gas.run('previewRecordIds()')
+    expect(snapshot()).toEqual(start)
+    expect(gas.logs.join('\n')).toMatch(/Chores: 2 records, 2 without an ID/)
+    expect(gas.logs.join('\n')).toMatch(/both "Milk"/)
+    gas.logs.length = 0
+    gas.run('assignRecordIds()')
+    const log = gas.logs.join('\n')
+    expect(log).not.toMatch(/MISMATCH/)
+    expect(log.match(/MATCH/g)).toHaveLength(4)
+    expect(log).toMatch(/No problems/)
+    gas.logs.length = 0
+    gas.run('assignRecordIds()')
+    expect(gas.logs.join('\n')).toMatch(/nothing to do/)
+  })
+
+  it('skips a tab with other data in its ID column and says so', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes', ['', '', '', '', 'old note'])] } })
+    gas.run('assignRecordIds()')
+    expect(gas.logs.join('\n')).toMatch(/SKIPPED/)
+    expect(gas.sheet('Chores').get(1, 13)).toBe('old note')
+  })
+})
+
+// Exactly what the app before Phase 0.3 sends (origin/main at b260302), so
+// a kiosk that hasn't reloaded keeps working against the new script
+describe('the previous app version still works', () => {
+  it('tasks: add, edit, tick and delete by row number', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes'), chore('Laundry')] } })
+    const full = { name: 'Laundry', who: 'Mom', frequency: '', dueDate: '', notes: 'darks', category: '', season: '', subtasks: '', scene: '' }
+    expect(gas.post({ type: 'chores', action: 'add', ...full, name: 'Mow' }).status).toBe('ok')
+    expect(gas.post({ type: 'chores', action: 'update', idx: 2, ...full }).status).toBe('ok')
+    expect(gas.post({ type: 'chores', action: 'toggle', idx: 2, done: 'true' }).status).toBe('ok')
+    expect(gas.sheet('Chores').get(2, 2)).toBe('Mom')
+    expect(gas.sheet('Chores').get(2, 5)).toBe(true)
+    expect(gas.post({ type: 'chores', action: 'delete', idx: 1 }).status).toBe('ok')
+    expect(gas.sheet('Chores').rows().map(r => r[0])).toEqual(['Laundry', 'Mow'])
+  })
+
+  it('notes: add, then edit, dismiss and delete checked by text', () => {
+    const gas = fakeAppsScript({ sheets: { Bulletin: [['First', 'Mom']] } })
+    expect(gas.post({ type: 'bulletin', action: 'add', text: 'Second', who: 'Dad', kind: 'Note' }).status).toBe('ok')
+    expect(gas.post({ type: 'bulletin', action: 'update', id: 1, expectText: 'First', pinned: 'Yes' }).status).toBe('ok')
+    expect(gas.post({ type: 'bulletin', action: 'dismiss', id: 1, expectText: 'First' }).status).toBe('ok')
+    expect(gas.post({ type: 'bulletin', action: 'delete', id: 2, expectText: 'Second' }).status).toBe('ok')
+    expect(gas.sheet('Bulletin').rows().map(r => r[0])).toEqual(['First'])
+  })
+
+  it('wishes: add, edit and delete by row number', () => {
+    const gas = fakeAppsScript({ sheets: { NovaWishlist: [['Lego'], ['Paints']] } })
+    expect(gas.post({ type: 'nova_wishlist', action: 'add', text: 'Kite' }).status).toBe('ok')
+    expect(gas.post({ type: 'nova_wishlist', action: 'update', idx: '2', text: 'Watercolors' }).status).toBe('ok')
+    expect(gas.post({ type: 'nova_wishlist', action: 'delete', idx: '1' }).status).toBe('ok')
+    expect(gas.sheet('NovaWishlist').rows().map(r => r[0])).toEqual(['Watercolors', 'Kite'])
+  })
+
+  it('hub tables: edit and delete by row number plus expect', () => {
+    const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
+    const gas = fakeAppsScript({ sheets: { Shopping: [header, ['Milk'], ['Eggs'], ['Bread']] } })
+    expect(gas.post({ type: 'shopping', action: 'update', idx: 3, expect: '{"item":"Eggs"}', note: 'a dozen' }).status).toBe('ok')
+    expect(gas.post({ type: 'shopping', action: 'delete', idx: 2, expect: '{"item":"Milk"}' }).status).toBe('ok')
+    // Row numbers moved up: Bread is now row 3, still found by its name
+    expect(gas.post({ type: 'shopping', action: 'delete', idx: 4, expect: '{"item":"Bread"}' }).status).toBe('ok')
+    expect(gas.sheet('Shopping').rows().slice(1).map(r => r[0])).toEqual(['Eggs'])
+  })
+})

@@ -9,7 +9,7 @@ import { announceChange } from '../../family/useFamilyData'
 import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
 import { dateParts } from '../../utils/calendar'
-import { PollForm, PollModal, parseVotes, encodeVotes, pollLeader } from '../Glance/Bulletin'
+import { PollForm, PollModal, parseVotes, pollLeader } from '../Glance/Bulletin'
 import {
   SERVICES, MOODS, AUDIENCES, FLAGS, STATUSES, GROUPS, RATINGS, DURATIONS,
   listOf, watchStatus, isShow, runtimeOf, mergeActivities, pickCandidates, pickReason, freeEvening, eveningHeadline, contentNote,
@@ -266,7 +266,7 @@ export default function UnwindPanel() {
         onSave={p => { polls.add(p); setVoteOpen(null); setTimeout(() => announceChange('polls'), 1500) }} />}
       {poll && (
         <PollModal poll={polls.rows.find(p => p.id === poll.id) || poll} onClose={() => setPoll(null)}
-          onVote={(p, who, i) => polls.update(p, { votes: encodeVotes({ ...parseVotes(p.votes), [who]: i }) })}
+          onVote={(p, who, i) => polls.vote(p, who, i)}
           onCloseVote={p => { polls.update(p, { status: 'Closed', closes: today() }); setPoll(null) }}
           onDelete={p => { polls.remove(p); setPoll(null) }} />
       )}
