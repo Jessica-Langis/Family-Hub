@@ -85,7 +85,7 @@
 .rc-chip.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #0f1117;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -149,7 +149,7 @@
 }
 /* A "Leave out" pick reads red, like the Contains tags */
 .rc-chip.rc-chip-out {
-  color: #e8a0a0;
+  color: var(--danger);
   border-color: rgba(224, 112, 112, 0.5);
 }
 
@@ -236,7 +236,7 @@
 }
 
 .rc-back { display: none; }
-.rc-delete:hover { border-color: #e07070; color: #e07070; }
+.rc-delete:hover { border-color: var(--danger); color: var(--danger); }
 
 .rc-detail-body {
   flex: 1;
@@ -316,7 +316,7 @@
   color: var(--muted);
   white-space: nowrap;
 }
-.rc-contains { color: #e8a0a0; border-color: rgba(224, 112, 112, 0.4); }
+.rc-contains { color: var(--danger); border-color: rgba(224, 112, 112, 0.4); }
 .rc-chipline + .rc-section { margin-top: 14px; }
 
 .rc-para {
@@ -357,7 +357,7 @@
 .rc-open-link {
   display: inline-block;
   background: var(--accent);
-  color: #0f1117 !important;
+  color: var(--on-accent) !important;
   border-radius: 7px;
   padding: 8px 16px;
   font-weight: 600;
@@ -450,7 +450,7 @@
 }
 .rc-btn.submit {
   background: var(--accent);
-  color: #0f1117;
+  color: var(--on-accent);
 }
 
 /* ── Ingredient search + checkbox list (IngredientPicker.jsx) ── */
@@ -613,7 +613,7 @@ button.wp-meal-name:hover { color: var(--accent); }
 }
 .wp-btn:hover { color: var(--accent); border-color: var(--accent); }
 .wp-btn:disabled { opacity: 0.4; cursor: default; }
-.wp-clear:hover { color: #e07070; border-color: #e07070; }
+.wp-clear:hover { color: var(--danger); border-color: var(--danger); }
 
 /* Pick a recipe for a day */
 .wp-pick { max-height: min(90vh, 720px); }

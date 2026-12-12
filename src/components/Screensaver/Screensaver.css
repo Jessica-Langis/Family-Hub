@@ -1,4 +1,4 @@
-/* ── Screensaver: the family scene, full screen ──
+/* ── Screensaver: a painted landscape, full screen ──
    Sized to read from about 15 ft on a 15" screen, so text is in screen
    units (vh / vw) rather than the dashboard's type scale: the clock is
    roughly a fifth of the screen's height and event titles about 1/18. */
@@ -6,7 +6,7 @@
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: #0f1117;
+  background: #17131a;
   cursor: pointer;
   overflow: hidden;
   animation: saver-in 1.2s ease;
@@ -16,20 +16,58 @@
 @keyframes saver-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .saver { animation: none; } }
 
-.saver > .scene-canvas {
+/* The painting: a 16:9 stage that always covers the screen, so the
+   objects stay on the rock shelf whatever shape the screen is */
+.saver-stage {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  display: block;
+  left: 50%;
+  top: 50%;
+  width: max(100vw, 177.7778vh);
+  height: max(100vh, 56.25vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
+.saver-land, .saver-wash, .saver-veil, .saver-specks {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.saver-land { object-fit: cover; transition: filter 0.8s; }
+.saver-wash, .saver-veil { transition: background 0.8s; }
+/* The collection's picture on the shelf, with a soft shadow under it */
+.saver-object {
+  position: absolute;
+  left: var(--object-left);
+  bottom: var(--object-bottom);
+  width: var(--object-width);
+  height: auto;
+  transition: filter 0.8s;
+}
+.saver-contact {
+  position: absolute;
+  left: calc(var(--object-left) + 2%);
+  width: calc(var(--object-width) - 4%);
+  bottom: calc(var(--object-bottom) - 0.8%);
+  height: 2.1%;
+  background: radial-gradient(ellipse, #261b17a0 0%, #261b1730 50%, transparent 74%);
+}
+/* Celebration's lanterns glow, more at night */
+.saver-lantern {
+  position: absolute;
+  left: calc(var(--object-left) + 9%);
+  bottom: calc(var(--object-bottom) + 2%);
+  width: 13%;
+  height: 19%;
+  background: radial-gradient(ellipse, #ffac453a, transparent 68%);
+  animation: saver-glow 4s ease-in-out infinite alternate;
+}
+.saver-lantern.is-night { opacity: 0.95; }
+@keyframes saver-glow { from { transform: scale(0.92); opacity: 0.55; } to { transform: scale(1.05); opacity: 0.9; } }
 
 /* Soft shade behind the clock, top right */
 .saver-scrim {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(70% 60% at 100% 0%, rgba(5, 10, 25, 0.62), rgba(5, 10, 25, 0) 62%);
+    radial-gradient(70% 60% at 100% 0%, rgba(28, 20, 31, 0.6), rgba(28, 20, 31, 0) 62%);
   pointer-events: none;
 }
 
@@ -37,7 +75,7 @@
 .saver-layer {
   position: absolute;
   inset: var(--saver-pad);
-  color: #fff;
+  color: #fff0d1;
   pointer-events: none;
   transition: transform 2s ease;
 }
@@ -50,21 +88,21 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  text-shadow: 0 2px 18px rgba(5, 10, 25, 0.7);
+  text-shadow: 0 3px 16px #191221, 0 1px 4px #191221;
 }
 .saver-clock {
-  font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: min(21vh, 15vw);
-  font-weight: 800;
-  line-height: 0.9;
-  letter-spacing: -0.03em;
+  font-family: var(--font-display);
+  font-size: min(17vh, 12vw);
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 .saver-date {
+  font-family: var(--font-display);
+  font-style: italic;
   font-size: min(4.6vh, 3.6vw);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 400;
   margin-top: 0.3em;
 }
 
@@ -81,11 +119,12 @@
   gap: 0.8em;
   padding: 0.45em 0.8em;
   border-radius: 18px;
-  background: rgba(8, 14, 32, 0.68);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  font-size: min(5.2vh, 3.4vw);
+  background: linear-gradient(135deg, rgba(48, 36, 49, 0.86), rgba(33, 25, 27, 0.93));
+  border: 1px solid rgba(246, 217, 175, 0.3);
+  font-family: var(--font-display);
+  color: #ffeed2;
+  text-shadow: 0 2px 4px #241b18;
+  font-size: min(4.3vh, 2.9vw);
 }
 .saver-events-head { display: flex; flex-direction: column; gap: 0.3em; flex-shrink: 0; max-width: 24%; }
 .saver-events-label {
@@ -93,7 +132,8 @@
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #FFD27A;
+  font-family: 'DM Sans', sans-serif;
+  color: #ecc99b;
 }
 /* Big things (a tournament, a birthday, what's coming up) under "Today" */
 .saver-note {
@@ -106,10 +146,19 @@
   line-height: 1.2;
   overflow-wrap: break-word;
 }
-.saver-note.is-major, .saver-note.is-occasion { border-left-color: #FFD27A; }
-.saver-note.is-occasion { color: #FFD27A; }
-.saver-note small { font-size: 0.8em; font-weight: 500; color: #dfe4ee; }
-.saver-hint { font-size: 0.36em; color: rgba(255, 255, 255, 0.65); }
+.saver-note.is-major, .saver-note.is-occasion { border-left-color: #efaf54; }
+.saver-note.is-occasion { color: #efaf54; }
+.saver-note small { font-size: 0.8em; font-weight: 500; color: #f1dcbc; }
+.saver-hint {
+  position: absolute; left: 0; top: 0;
+  padding: 0.5em 0.9em;
+  font-family: 'DM Sans', sans-serif;
+  font-size: min(2.1vh, 1.5vw);
+  color: rgba(255, 240, 209, 0.8);
+  background: rgba(36, 26, 41, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+}
 .saver-events-empty { flex: 1; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
 
 .saver-events-row {
@@ -139,8 +188,8 @@
   align-items: center;
   gap: 0.5em;
   font-size: min(0.8em, 11cqi);
-  font-weight: 800;
-  color: #FFD27A;
+  font-weight: 700;
+  color: #efaf54;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -172,9 +221,9 @@
   font-size: 0.62em;
   font-weight: 600;
 }
-.saver-sky-dinner { color: #9fd0f0; font-weight: 700; overflow-wrap: break-word; }
+.saver-sky-dinner { color: #c6ce94; font-weight: 700; overflow-wrap: break-word; }
 .saver-sky-wx { font-weight: 700; overflow-wrap: break-word; }
-.saver-sky-sun { display: inline-flex; align-items: center; gap: 0.45em; color: #dfe4ee; white-space: nowrap; }
+.saver-sky-sun { display: inline-flex; align-items: center; gap: 0.45em; color: #f1dcbc; white-space: nowrap; }
 .saver-sky-sun i { width: 0.6em; height: 0.6em; border-radius: 50%; background: #FFD27A; box-shadow: 0 0 10px #FFB84D; }
 .saver-sky-sun.is-night i { background: #E9E6D6; box-shadow: 0 0 8px #C9D4FF; }
 .saver-event.is-more { flex: none; justify-content: center; font-size: 0.8em; font-weight: 700; color: rgba(255, 255, 255, 0.8); }
@@ -186,7 +235,6 @@
   .saver-date { font-size: 3.6vw; }
   .saver-events { font-size: 4.6vw; flex-direction: column; align-items: stretch; gap: 0.35em; }
   .saver-events-head { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.8em; max-width: none; }
-  .saver-hint { margin-left: auto; }
   .saver-events-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .saver-sky { flex-direction: row; justify-content: space-between; max-width: none; padding: 0.35em 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.2); }
 }

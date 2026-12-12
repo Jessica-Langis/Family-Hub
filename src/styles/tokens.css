@@ -1,16 +1,35 @@
 :root {
-  --bg: #0f1117;
-  --surface: #181c27;
-  --surface2: #1e2332;
-  --border: #2a3045;
-  --accent: #e8b86d;
-  --accent2: #7eb8d4;
+  /* ── The Family Almanac palette ──
+     Plum backgrounds and panels, cream text, amber and sage accents, and
+     parchment (the .paper surfaces below) for the cards that should read
+     like a page in a book. Every text/surface pair clears 4.5:1 for small
+     text (checked when the palette was chosen), so tiles still read from
+     across the room. */
+  --bg: #2a202d;
+  --surface: #553c4a;
+  --surface2: #46303f;
+  --border: #7d5a68;
+  --accent: #efaf54;      /* amber */
+  --accent2: #9fcbe0;
   --accent3: #87ceeb;
   --accent4: #f5b8ce;
-  --accent5: #e88d8d;
-  --accent6: #88c9a8;
-  --text: #e8eaf0;
-  --muted: #8891a8;
+  --accent5: #f2a095;
+  --accent6: #b5c47e;     /* sage */
+  --danger: #f2a095;      /* errors and delete: text and icons */
+  --danger-fill: #b3382c; /* …and a solid red button (white text) */
+  --on-accent: #0f1117;   /* text on an amber-filled button or chip */
+  --text: #f9e6c5;        /* cream */
+  --muted: #e3cdb3;
+
+  /* Parchment and ink, for .paper surfaces */
+  --ink: #3b2625;
+  --parchment: #f1dbb4;
+  --paper-img: url('../assets/almanac/paper.webp');
+  --sage-deep: #58622e;
+  --sage-mid: #858c52;
+  --font-display: Georgia, 'Times New Roman', serif;
+  /* The page behind everything */
+  --page-bg: radial-gradient(ellipse at 30% 10%, #51404d, #2a202d 70%);
 
   /* ── One color per person — every name tag, calendar tag and bulletin
      "who" uses these (PersonTag / [data-person]) so a name reads as the
@@ -63,14 +82,51 @@
    backgrounds, surfaces and text stay put, so tiles read exactly the same
    from across the room at any hour. Every accent is light enough for the
    dark background. Evening accents are the warm, firelit versions. */
-:root[data-season="winter"]                   { --accent: #e8877f; } /* cranberry */
-:root[data-season="winter"][data-sky="evening"] { --accent: #e9a157; } /* firelight */
-:root[data-season="spring"]                   { --accent: #ee9ab5; } /* cherry blossom */
-:root[data-season="spring"][data-sky="evening"] { --accent: #edb07e; } /* sunset over the orchard */
-:root[data-season="summer"]                   { --accent: #6cc3cc; } /* lake teal */
+/* Winter and the evening hours are amber; the other seasons lean toward
+   their own color. All light enough for the plum surfaces (4.5:1+). */
+:root[data-season="winter"]                   { --accent: #f2a99d; } /* cranberry blush */
+:root[data-season="winter"][data-sky="evening"] { --accent: #efaf54; } /* firelight */
+:root[data-season="spring"]                   { --accent: #f2a9c0; } /* cherry blossom */
+:root[data-season="spring"][data-sky="evening"] { --accent: #efb27f; } /* sunset over the orchard */
+:root[data-season="summer"]                   { --accent: #8fd3c8; } /* lake teal */
 :root[data-season="summer"][data-sky="evening"] { --accent: #f0a46a; } /* sunset apricot */
-:root[data-season="fall"]                     { --accent: #e89a5c; } /* burnt orange */
-:root[data-season="fall"][data-sky="evening"]   { --accent: #e8834f; } /* ember */
+:root[data-season="fall"]                     { --accent: #ee9f60; } /* burnt orange */
+:root[data-season="fall"][data-sky="evening"]   { --accent: #ea8c58; } /* ember */
+
+/* ── Parchment surfaces ──
+   Cards that read like a page: the paper texture, ink text. The tokens are
+   re-declared so everything inside (inputs, chips, muted text) re-colors
+   itself — build a paper card by adding the class, not by restyling. */
+.paper, .overlay-box, .fun-overlay-box, .rc-overlay-box {
+  --text: var(--ink);
+  --muted: #6e4f3d;
+  --surface: #f6e6c6;
+  --surface2: #ecd5a9;
+  --border: #c9a77c;
+  --accent: #8a4f16;
+  --accent2: #2f6c88;
+  --accent3: #2b6f8c;
+  --accent4: #a23b66;
+  --accent5: #a63a2c;
+  --accent6: #4f5a2b;
+  --danger: #a63a2c;
+  --on-accent: #fff2d6;   /* the accent is deep amber here, so its text is light */
+  /* People keep their own hues, deepened to read on parchment */
+  --person-tori: #a23b66;
+  --person-nova: #2b6f8c;
+  --person-mom:  #6c47ad;
+  --person-dad:  #9a5412;
+  --person-other: #4f5a2b;
+  color: var(--ink);
+}
+.paper {
+  background: var(--paper-img);
+  border: 1px solid #e6c69c;
+  border-radius: 19px 15px 19px 14px;
+  box-shadow: 0 3px 7px #140b1666, inset 0 0 28px #c2874c25;
+  position: relative;
+  overflow: hidden;
+}
 
 /* ── Fit-to-tile scaling ──
    Pages never scroll — every tile gets a fixed share of the screen, and

@@ -90,7 +90,7 @@ export default function Bulletin() {
   const savePollChange = (p, fields) => { polls.update(p, fields); setTimeout(() => announceChange('polls'), 1500) }
 
   return (
-    <Card className="gl-bulletin" label="Bulletin Board" icon="pin"
+    <Card className="gl-bulletin paper" label="Family Bulletin" icon="pin"
       note={<AsOf source="bulletin" at={oldest(notesAt, polls.loadedAt)} />}
       actions={<>
         <button className="add-btn" onClick={() => setNewPoll(true)} title="Start a family vote"><Icon name="vote" size="1em" /> Vote</button>
@@ -152,14 +152,14 @@ function NoteModal({ note, onClose, onEdit, onChanged }) {
       actions={confirming ? (
         <>
           <button className="fun-overlay-btn cancel" onClick={() => setConfirming(false)}>Keep</button>
-          <button className="fun-overlay-btn submit" style={{ background: '#e07070' }} onClick={() => act({ action: 'delete' })}>Delete for good</button>
+          <button className="fun-overlay-btn submit" style={{ background: 'var(--danger-fill)', color: '#fff' }} onClick={() => act({ action: 'delete' })}>Delete for good</button>
         </>
       ) : (
         <>
           <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'update', pinned: yes(note.pinned) ? '' : 'Yes' })}>{yes(note.pinned) ? 'Unpin' : 'Pin'}</button>
           <button className="fun-overlay-btn cancel" onClick={onEdit}>Edit</button>
           <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'dismiss' })} title="Take it off the board (it stays in the sheet)">Dismiss</button>
-          <button className="fun-overlay-btn cancel" style={{ color: '#e07070' }} onClick={() => setConfirming(true)}>Delete</button>
+          <button className="fun-overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirming(true)}>Delete</button>
         </>
       )}>
       <div className="gl-note-full">{note.text}</div>
@@ -255,7 +255,7 @@ export function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
   return (
     <Modal title={<><Icon name="vote" size="1em" /> {poll.question}</>} onClose={onClose}
       actions={<>
-        <button className="fun-overlay-btn cancel" style={{ color: '#e07070' }} disabled={saving} onClick={() => onDelete(poll)}>Delete</button>
+        <button className="fun-overlay-btn cancel" style={{ color: 'var(--danger)' }} disabled={saving} onClick={() => onDelete(poll)}>Delete</button>
         {!closed && <button className="fun-overlay-btn submit" disabled={saving} onClick={() => onCloseVote(poll)}>Close the vote</button>}
       </>}>
       {!closed && <Field label="Who's voting?" group><Chips options={PEOPLE} people value={who} onChange={v => { setWho(v); if (v) rememberVoter(v) }} label="Who's voting" /></Field>}

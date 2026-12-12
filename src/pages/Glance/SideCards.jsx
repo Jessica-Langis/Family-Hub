@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
 import { countdownWhen } from '../../utils/calendar'
@@ -11,8 +12,15 @@ import { Card, tapProps, follow, Who } from './glanceShared'
 // to-do list, and nothing made to sound more urgent than it is.
 export function AttentionCard({ ctx, onOpen }) {
   const items = ctx.attention.slice(0, 3)
+  const urgent = items.some(i => i.urgency >= 60)
+  // On a phone the list folds behind its heading (open by itself when
+  // something's urgent); on a bigger screen it's always open
+  const [open, setOpen] = useState(urgent)
   return (
-    <Card className={`gl-attention${items.some(i => i.urgency >= 60) ? ' is-urgent' : ''}`} label="Needs Attention" icon="alert">
+    <Card className={`gl-attention${urgent ? ' is-urgent' : ''}${open ? ' is-open' : ''}`}
+      label={<button type="button" className="gl-attn-head" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        Needs Attention{ctx.attention.length > 0 && <span className="gl-count">{ctx.attention.length}</span>}
+      </button>}>
       {items.length === 0 ? (
         <div className="gl-caught-up"><Icon name="check" size="1em" /> All caught up</div>
       ) : (

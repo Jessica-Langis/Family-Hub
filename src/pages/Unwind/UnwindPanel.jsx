@@ -293,7 +293,7 @@ function WatchForm({ item, onClose, onSave, onDelete }) {
   return (
     <Modal title={isNew ? 'Add to the watchlist' : f.title || 'Title'} onClose={onClose}
       actions={<>
-        {!isNew && (confirm ? <button className="overlay-btn danger" onClick={onDelete}>Delete for good</button> : <button className="overlay-btn cancel" style={{ color: '#e07070' }} onClick={() => setConfirm(true)}>Delete</button>)}
+        {!isNew && (confirm ? <button className="overlay-btn danger" onClick={onDelete}>Delete for good</button> : <button className="overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirm(true)}>Delete</button>)}
         <button className="overlay-btn submit" disabled={!f.title.trim()} onClick={() => onSave({ ...f, title: f.title.trim() })}>{isNew ? 'Add' : 'Save'}</button>
       </>}>
       <Field label="Title"><input className="overlay-input" autoFocus value={f.title} onChange={e => set('title', e.target.value)} /></Field>
