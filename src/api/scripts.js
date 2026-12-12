@@ -88,10 +88,83 @@ export function toArr(d) {
   return []
 }
 
+// ── Reads: by POST, and several at once (Phase 0.5) ────────────────────
+// Every read is sent by POST with the session token in the body, so the
+// token never appears in a URL (or the script's logs). Reads asked for in
+// the same moment — a refresh of everything, or a tab opening three
+// tables — are collected for a few milliseconds and sent as ONE bundled
+// request: one script run and one session check instead of one each.
+//
+// readData('<script url>?type=chores') resolves the answer or throws (an
+// { error, code } answer throws, with `code` on the error). Two reads
+// asking for exactly the same thing before the bundle is sent share one
+// answer; a read asked for after that is a new request, so one made after
+// a save always sees the save.
+const BATCH_MS = 25
+const BATCH_MAX = 30 // the script refuses more than this in one bundle
+let pendingReads = new Map() // key → { base, spec, waiters: [{ resolve, reject }] }
+let flushTimer = 0
+
+function readError(d, fallback) {
+  const e = new Error(d?.error || fallback)
+  if (d?.code) e.code = d.code
+  return e
+}
+
+export function readData(url) {
+  const [base, qs = ''] = url.split('?')
+  const spec = Object.fromEntries(new URLSearchParams(qs))
+  // The session travels in the body, not the address
+  delete spec.session
+  const key = base + '|' + JSON.stringify(Object.keys(spec).sort().map(k => [k, spec[k]]))
+  return new Promise((resolve, reject) => {
+    let entry = pendingReads.get(key)
+    if (!entry) { entry = { base, spec, waiters: [] }; pendingReads.set(key, entry) }
+    entry.waiters.push({ resolve, reject })
+    if (!flushTimer) flushTimer = setTimeout(flushReads, BATCH_MS)
+  })
+}
+
+function flushReads() {
+  flushTimer = 0
+  const entries = [...pendingReads.values()]
+  pendingReads = new Map()
+  const byBase = new Map()
+  entries.forEach(en => { if (!byBase.has(en.base)) byBase.set(en.base, []); byBase.get(en.base).push(en) })
+  byBase.forEach((list, base) => {
+    for (let i = 0; i < list.length; i += BATCH_MAX) sendReads(base, list.slice(i, i + BATCH_MAX))
+  })
+}
+
+async function sendReads(base, list) {
+  const settle = (en, d) => en.waiters.forEach(w => (d && d.error ? w.reject(readError(d, 'read failed')) : w.resolve(d)))
+  try {
+    const fd = new FormData()
+    fd.append('action', 'read')
+    if (list.length === 1) {
+      Object.entries(list[0].spec).forEach(([k, v]) => fd.append(k, v))
+    } else {
+      fd.append('type', 'bundle')
+      fd.append('reads', JSON.stringify(list.map(en => en.spec)))
+    }
+    // A bundle runs its reads one after another in one script run, so it may
+    // take longer than a single read (which keeps the usual 20 seconds)
+    const d = await apiFetch(base, { method: 'POST', body: fd, timeoutMs: list.length > 1 ? 45000 : undefined }).then(r => r.json())
+    if (list.length === 1) return settle(list[0], d)
+    // The whole bundle refused (not signed in, a bad request): every read failed
+    if (!d || d.error || !Array.isArray(d.results) || d.results.length !== list.length) {
+      throw readError(d, 'unexpected response')
+    }
+    list.forEach((en, i) => settle(en, d.results[i]))
+  } catch (e) {
+    list.forEach(en => en.waiters.forEach(w => w.reject(e)))
+  }
+}
+
 // A list from the script, or a throw: an { error } reply (or anything
 // that isn't a list) is a failed load, never an empty list (Phase 0.4)
 export async function getList(url) {
-  const d = await apiFetch(url).then(r => r.json())
+  const d = await readData(url)
   if (Array.isArray(d)) return d
   if (d && !d.error && [d.result, d.items, d.data].some(Array.isArray)) return toArr(d)
   throw new Error(d?.error || 'unexpected response')

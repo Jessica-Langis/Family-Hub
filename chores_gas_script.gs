@@ -1321,14 +1321,50 @@ function doGet(e) {
   catch (err) { return serverError_(err); }
 }
 
+// ── Reads (Phase 0.5) ────────────────────────────────────────────────
+// A read comes in by GET (older apps) or by POST with action=read (the
+// session token then travels in the body, not the address). Either way:
+// one session check, then readType_ does the reading.
+//
+// type=bundle answers several reads in one execution:
+//   reads = JSON list of read requests, each { type, days?, start?, date? }
+//   → { results: [ <answer of read 1>, … ], stamps: { table: ms } }
+// Each answer is exactly what that read would have said on its own,
+// including { error, code } — one failing read never fails the others.
+// `stamps` says when each table last changed (see noteChange_); the app
+// doesn't poll them yet.
+var BUNDLE_MAX = 30;
+
 function getRead(e) {
   if (!e || !e.parameter) return jsonOut({ error: 'No parameters' });
-  var type = e.parameter.type || '';
 
-  // ── AUTH GATE ── every GET requires a valid, unexpired session token.
+  // ── AUTH GATE ── every read requires a valid, unexpired session token.
   if (!checkSession(e.parameter.session)) {
     return jsonOut({ error: 'unauthorized', authRequired: true });
   }
+
+  if ((e.parameter.type || '') === 'bundle') {
+    var list;
+    try { list = JSON.parse(e.parameter.reads || '[]'); } catch (err) { list = null; }
+    if (!Array.isArray(list)) return json({ error: 'bundle needs reads (a list)' });
+    if (list.length > BUNDLE_MAX) return json({ error: 'bundle holds at most ' + BUNDLE_MAX + ' reads' });
+    var results = list.map(function (spec) {
+      try {
+        if (!spec || typeof spec.type !== 'string' || spec.type === 'bundle') return withErrorCode_({ error: 'unknown type: ' + (spec && spec.type) });
+        var one = {};
+        Object.keys(spec).forEach(function (k) { one[k] = String(spec[k]); });
+        return withErrorCode_(JSON.parse(readType_({ parameter: one }).getContent()));
+      } catch (err) {
+        return { error: 'The sheet had a problem: ' + String(err && err.message || err), code: 'server' };
+      }
+    });
+    return json({ results: results, stamps: readStamps_() });
+  }
+  return readType_(e);
+}
+
+function readType_(e) {
+  var type = e.parameter.type || '';
 
   // ── CHORES ──
   if (type === 'chores') {
@@ -1732,6 +1768,9 @@ function postRequest_(e) {
     }
   }
 
+  // ── READS BY POST ── no lock, nothing written; getRead checks the session
+  if (action === 'read') return getRead(e);
+
   // ── AUTH GATE ── every other POST requires a valid, unexpired session.
   if (!checkSession(p.session)) {
     return jsonOut({ error: 'unauthorized', authRequired: true });
@@ -1739,8 +1778,33 @@ function postRequest_(e) {
 
   // One lock for the whole write; a retried add is answered once
   return withLock(function () {
-    return requestOnce(p, function () { return postWrite(p, type, action); });
+    var out = requestOnce(p, function () { return postWrite(p, type, action); });
+    try { noteChange_(type, out); } catch (err) { /* a stamp must never fail a save */ }
+    return out;
   });
+}
+
+// ── "Last changed" stamps (Phase 0.5) ────────────────────────────────
+// Each saved write stamps its table with the time, kept as one Script
+// Property ("chg": { table: ms }). A bundled read hands the stamps back, so
+// an app can later ask "has anything changed?" without reading the tables.
+// Written now, not polled yet. Called inside the write lock, so two writes
+// can't overwrite each other's stamp. Failed writes don't stamp.
+function noteChange_(type, out) {
+  var parsed = null;
+  try { parsed = JSON.parse(out.getContent()); } catch (err) { return; }
+  if (!parsed || parsed.error) return;
+  var table = type === 'grocery' ? 'shopping' : type;
+  if (!table || table === 'verify_token') return;
+  var stamps = readStamps_();
+  stamps[table] = Date.now();
+  PropertiesService.getScriptProperties().setProperty('chg', JSON.stringify(stamps));
+}
+function readStamps_() {
+  try {
+    var o = JSON.parse(PropertiesService.getScriptProperties().getProperty('chg') || '{}');
+    return o && typeof o === 'object' ? o : {};
+  } catch (err) { return {}; }
 }
 
 function postWrite(p, type, action) {

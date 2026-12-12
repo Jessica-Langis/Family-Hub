@@ -1,8 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { SCRIPTS, getList } from '../api/scripts'
+import useStaleRefresh from '../api/useStaleRefresh'
 
 // ── The family calendar, `days` days ahead from today ──────────────────
-// Refreshes every 15 minutes and when the screen wakes. A failed load
+// Refreshes every 15 minutes, and when the screen is back on and it's
+// more than a minute old. A failed load
 // keeps the last good calendar (`failed` says the latest try didn't work;
 // `loadedAt` is the last one that did). Only the newest load's answer is
 // used, so a slow older one can't replace a newer calendar.
@@ -34,13 +36,9 @@ export default function useCalendarDays(days) {
     return () => clearInterval(id)
   }, [load])
 
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && (!loadedAt || Date.now() - loadedAt > REFRESH_MS)) load()
-    }
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [load, loadedAt])
+  // Back on screen (tab opened, screen woken, screensaver closed) and older
+  // than a minute: load again
+  useStaleRefresh(load, loadedAt || 0)
 
   return { calDays, loaded: !!loadedAt, loadedAt: loadedAt || 0, failed }
 }

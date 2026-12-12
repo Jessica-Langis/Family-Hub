@@ -8,6 +8,7 @@ import useFamilyContext from '../../family/useFamilyContext'
 import { saverMessages } from '../../family/context'
 import { getSky, sunLine, setSaverOpen, preview } from '../../scene/sky'
 import { shortTime } from '../../utils/calendar'
+import { requestRefresh } from '../../api/useStaleRefresh'
 import './Screensaver.css'
 
 // ── Screensaver for the wall screen ───────────────────────────────────
@@ -88,7 +89,8 @@ export default function Screensaver() {
     const onKey = () => setOpen(false)
     window.addEventListener('keydown', onKey)
     const id = setInterval(() => setShift(s => (s + 1) % 6), 4 * 60000)
-    return () => { window.removeEventListener('keydown', onKey); clearInterval(id); setSaverOpen(false) }
+    // Closed (a key, a tap): catch up on whatever changed while it was up
+    return () => { window.removeEventListener('keydown', onKey); clearInterval(id); setSaverOpen(false); requestRefresh() }
   }, [open])
 
   if (!open) return null

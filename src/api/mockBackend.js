@@ -646,11 +646,18 @@ export async function mockFetch(url, options = {}) {
   const isPost = (options.method || 'GET').toUpperCase() === 'POST'
   const [base, qs] = url.split('?')
   const params = new URLSearchParams(qs || '')
+  const fields = isPost && options.body instanceof FormData ? Object.fromEntries(options.body.entries()) : {}
+  // Reads go by POST since Phase 0.5 (action=read); they are not saves
+  const isRead = isPost && fields.action === 'read'
+  const isBundle = isRead && fields.type === 'bundle'
   // Every request, as the real script would see it — for measuring how
-  // much the app asks for (window.__mockRequests in the browser console)
+  // much the app asks for (window.__mockRequests in the browser console).
+  // A bundle is ONE request; `reads` says how many reads it carried.
   if (typeof window !== 'undefined') {
-    const type = params.get('type') || (options.body instanceof FormData ? options.body.get('type') : '') || ''
-    ;(window.__mockRequests ||= []).push({ at: Date.now(), method: isPost ? 'POST' : 'GET', type })
+    const type = fields.type || params.get('type') || ''
+    const entry = { at: Date.now(), method: isPost ? 'POST' : 'GET', type, read: isRead || !isPost }
+    if (isBundle) { try { entry.reads = JSON.parse(fields.reads || '[]').length } catch { entry.reads = 0 } }
+    ;(window.__mockRequests ||= []).push(entry)
   }
   // Failing on purpose (Phase 0.4 checks), set from a test or the console:
   //   window.__mockFail = 'save'    every save answers a server error
@@ -659,17 +666,23 @@ export async function mockFetch(url, options = {}) {
   //   window.__mockFail = 'offline' nothing gets through at all
   const fail = typeof window !== 'undefined' ? window.__mockFail : ''
   if (fail === 'offline') throw new TypeError('Failed to fetch')
-  if (fail === 'all' || fail === (isPost ? 'save' : 'load')) {
+  if (fail === 'all' || fail === (isPost && !isRead ? 'save' : 'load')) {
     return new Response(JSON.stringify({ error: 'The sheet had a problem: mock failure', code: 'server' }), {
       status: 200, headers: { 'Content-Type': 'application/json' },
     })
   }
 
   let payload
-  if (isPost) {
-    const fields = options.body instanceof FormData
-      ? Object.fromEntries(options.body.entries())
-      : {}
+  if (isBundle) {
+    let list = []
+    try { list = JSON.parse(fields.reads || '[]') } catch { /* answered below */ }
+    payload = Array.isArray(list)
+      ? { results: list.map(spec => withErrorCode(handleGet(base, new URLSearchParams(spec || {})))), stamps: {} }
+      : { error: 'bundle needs reads (a list)' }
+  } else if (isRead) {
+    const { action: _a, session: _s, ...rest } = fields
+    payload = handleGet(base, new URLSearchParams(rest))
+  } else if (isPost) {
     payload = handlePost(base, fields)
   } else {
     payload = handleGet(base, params)

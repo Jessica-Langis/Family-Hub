@@ -9,8 +9,9 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 0.1 Privacy and security | In production, accepted |
 | 0.2 Tests and deploy safeguards | In production, accepted |
 | 0.3 Record IDs, locking, pending rows | In production, accepted |
-| 0.4 Error recovery and honest freshness | Script deployed (11 Dec 2026); app not pushed or merged; partly verified: sign-in and chore add/remove syncing across devices work (see "Live script check") |
-| 0.5 onward | Not started; waits for 0.4 production acceptance |
+| 0.4 Error recovery and honest freshness | In production, accepted (11 Dec 2026) |
+| 0.5 Request consolidation and sync | Built and locally tested on branch `phase-0.5` (11 Dec 2026); not committed, merged or deployed |
+| 0.6 onward | Not started; ask the owner before starting each phase |
 
 ## 0.4: what changed
 
@@ -48,6 +49,33 @@ The 0.4 script is deployed. Calls to the live web app without signing in:
 That last answer meant the `CLIENT_ID` Script Property was empty, so sign-in was refused. It has since been fixed (set `CLIENT_ID` to the app's `VITE_GOOGLE_CLIENT_ID`; no redeploy needed). The owner then signed in and confirmed on the live app that chores can be added and removed and the change syncs across devices.
 
 Not yet checked: editing and toggling by record ID from two devices at once, the `changed`, `conflict` and `server` codes, a retried add with the same `rid`, and the other tabs (wishlists, Bulletin, recipes, hub tables). There is no written smoke test; these are the remaining checks.
+
+## 0.5: what changed
+
+- **Reads by POST** (`chores_gas_script.gs`, `src/api/scripts.js`): every read now goes as `action=read` with the session token in the body, so the token is no longer in any URL or in the script's logs. GET reads still work for apps from before this phase; they go in 0.8.
+- **Bundled read**: `type=bundle` with `reads` (a JSON list, up to 30) answers them all in one script run and one session check, as `{ results: [...], stamps }`. Each answer is what that read would say alone, including `{ error, code }`; one failing read never fails the others. `readData()` in `scripts.js` collects reads asked for within 25 ms into one request and merges identical ones; `getList` and the family data store use it. A bundle gets 45 s to answer; a single read keeps 20 s.
+- **Refresh on return** (`src/api/useStaleRefresh.js`): opening a tab, the screen waking, or closing the screensaver reloads anything on screen older than 60 s (`useLoader`, `useHubTable`, `useCalendarDays`, the family store). Loads that happen together go out as one request. Saves still reload their table as before.
+- **Change stamps**: each saved write records the time for its table in one Script Property (`chg`), returned with every bundle. Written, not polled. An empty bundle (`reads: []`) is the cheap "what changed?" check: one session check, one property read, no sheet reads.
+- **Measured** (test backend, opening At a Glance): 21 requests before, 1 after (a bundle of 18 reads). Revisiting a tab sends none. Tab switches show the page in under 1 s (limit in the test), unchanged.
+- **Tests (11 Dec 2026, this machine)**: unit 153 passed; browser 32 passed, 4 kiosk-only skipped on the phone size (`npx playwright test --workers=1`); `npm run check:private` clean; `npm run build` passes. New: script tests for POST reads, bundles and stamps; client tests for bundling; browser tests for the request count, instant tab switching, and a change from another device showing after a minute (also after the screensaver). Not tested against the real script.
+- **Not done**: "one shared store for each table". Reads are shared (merged while waiting), but each screen still keeps its own copy of its table. A true shared store means rewriting every tab's loading; I judged the saving too small for the risk. Say if you want it.
+
+### Cross-device change detection (designed, off)
+
+Polling would be: every minute, a screen on the kiosk sends the empty bundle, compares `stamps` with the last ones it saw, and reloads only tables that changed. Cost: one cheap script run a minute per open screen, about 1,440 a day for the kiosk alone. Not switched on; the open question is the owner's approval (F-2).
+
+## Deploying 0.5 (owner)
+
+**Order matters this time: the script first, then the app.** The new app sends reads the 0.4 script doesn't understand, and would show every screen as failed to load. The new script still answers the old app.
+
+1. Back up the spreadsheet and note the live Apps Script version.
+2. Paste the whole `chores_gas_script.gs`, then Deploy → Manage deployments → New version. Nothing in Script Properties changes (the `chg` stamps appear on first save).
+3. Check the script alone: `?type=chores` without a session still answers `auth`; with the old app open, everything still loads.
+4. Merge the app through a pull request (CI runs the tests first).
+5. Check on the kiosk and a phone: open the app (Executions log shows one bundled read, not about 17), add a chore on the phone, open the kiosk's And Stuff tab after a minute and see it.
+6. Rollback: redeploy the previous script version and revert the app (the old app works with either script).
+
+**Still to measure on the real script:** a bundle runs its reads one after another, where the old app sent them in parallel. Time the first load after deploying. If it is slower than before, say so: the fix is to split the bundle in two.
 
 ## Open items
 

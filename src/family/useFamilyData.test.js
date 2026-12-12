@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest'
-import { loadParts, __test } from './useFamilyData'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { loadParts, reloadFamilyData, __test } from './useFamilyData'
 
 // The shared store (Phase 0.4): out-of-order answers are dropped (DATA-4),
 // a failed part keeps its last good value, and each part's last-success
@@ -52,5 +52,32 @@ describe('the shared store', () => {
     await slow
     expect(__test.get().status.failed.polls).toBe(false)
     expect(__test.get().data.polls).toEqual([{ q: 'Pizza?' }])
+  })
+})
+
+// Phase 0.5: a full refresh used to be 17 requests (13 parts, plus one per
+// person's wishlist). It is now one bundled read.
+describe('a full refresh', () => {
+  beforeEach(() => { __test.reset(); globalThis.window = { __mockDelay: 1, __mockRequests: [] } })
+  afterEach(() => { delete globalThis.window })
+
+  it('asks the script once, for everything', async () => {
+    await reloadFamilyData()
+    const sent = globalThis.window.__mockRequests
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({ method: 'POST', type: 'bundle', read: true, reads: 17 })
+    const { data, status } = __test.get()
+    expect(Object.keys(status.failed).filter(k => status.failed[k])).toEqual([])
+    expect(Array.isArray(data.calDays) && Array.isArray(data.chores) && Array.isArray(data.grocery)).toBe(true)
+    expect(Object.keys(data.wishlists).sort()).toEqual(['Dad', 'Mom', 'Nova', 'Tori'])
+  })
+
+  it('a part the script fails on is marked failed, and the rest still load', async () => {
+    __test.setLoader('plans', async () => null)
+    await loadParts(['plans', 'chores'])
+    const { status, data } = __test.get()
+    expect(status.failed.plans).toBe(true)
+    expect(status.failed.chores).toBe(false)
+    expect(Array.isArray(data.chores)).toBe(true)
   })
 })
