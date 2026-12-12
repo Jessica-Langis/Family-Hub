@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { SCRIPTS, apiFetch } from '../api/scripts'
+import { SCRIPTS, readData } from '../api/scripts'
 import { cacheGet, cacheSet } from '../utils/cache'
 import { dateParts } from '../utils/calendar'
+import { STALE_MS } from '../api/useStaleRefresh'
 
 // ── Everything Home Base knows, loaded once for every screen ──────
 // At a Glance, the header scene and the screensaver all read from here,
@@ -10,7 +11,8 @@ import { dateParts } from '../utils/calendar'
 // source of truth); the tabs that edit something keep doing their own
 // loading and saving, and announce changes so this copy catches up.
 //
-// Reloads every 15 minutes and when the screen wakes. The last good copy
+// Reloads every 15 minutes, and when the screen is back on and it's been
+// more than a minute since the last one. The last good copy
 // is cached, so everything draws straight away on a reload. A part that
 // fails to load keeps its last good value.
 //
@@ -29,7 +31,7 @@ export const DINNER_DAYS = 8 // today, the week ahead, and one more
 
 const getJson = async (url) => {
   try {
-    const data = await apiFetch(url).then(r => r.json())
+    const data = await readData(url)
     return data && !data.error ? data : null
   } catch { return null }
 }
@@ -62,6 +64,8 @@ const PARTS = {
     ok: v => v && typeof v === 'object',
   },
 }
+
+const REAL_LOADERS = Object.fromEntries(Object.entries(PARTS).map(([n, p]) => [n, p.load]))
 
 let store = cacheGet(CACHE_KEY) || null
 // loadedAt: the last full refresh that was tried (not whether it worked)
@@ -113,6 +117,7 @@ export const __test = {
   setLoader: (name, load) => { PARTS[name].load = load },
   get: () => ({ data: store, status }),
   reset: () => {
+    for (const n of Object.keys(PARTS)) PARTS[n].load = REAL_LOADERS[n]
     store = null
     status = { loadedAt: 0, calendarFailed: false, partAt: {}, failed: {} }
     for (const k of Object.keys(started)) { delete started[k]; delete applied[k] }
@@ -139,9 +144,14 @@ let timer = 0
 function startRefreshing() {
   if (timer) return
   timer = setInterval(reloadFamilyData, REFRESH_MS)
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && Date.now() - status.loadedAt > REFRESH_MS) reloadFamilyData()
-  })
+  // Tab opened, screen woken, screensaver closed: catch up if it's been
+  // more than a minute (one bundled request, api/scripts.js)
+  const catchUp = () => {
+    if (document.visibilityState === 'hidden') return
+    if (Date.now() - status.loadedAt > STALE_MS) reloadFamilyData()
+  }
+  document.addEventListener('visibilitychange', catchUp)
+  window.addEventListener('fh-refresh', catchUp)
 }
 
 export default function useFamilyData() {

@@ -195,7 +195,7 @@ describe('one write, one lock, once', () => {
     gas.props.set('rid:r-old', JSON.stringify({ t: old, body: '{"status":"ok"}' }))
     gas.props.set('rid:r-junk', 'not json')
     gas.post({ type: 'chores', action: 'add', name: 'Vacuum', rid: 'r-new' })
-    expect([...gas.props.keys()].sort()).toEqual(['CLIENT_ID', 'rid:r-new'])
+    expect([...gas.props.keys()].sort()).toEqual(['CLIENT_ID', 'chg', 'rid:r-new'])
     expect(gas.props.get('CLIENT_ID')).toBe('test-client')
   })
 
@@ -388,5 +388,113 @@ describe('recipes by Meal ID only', () => {
       expect(gas.post({ type: 'mealideas', action: 'delete', ...fields })).toMatchObject({ code: 'changed' })
     }
     expect(JSON.stringify(gas.sheet('MealIdeas').rows())).toBe(before)
+  })
+})
+
+// Reads by POST, the bundled read and the change stamps (Phase 0.5)
+describe('reads by POST and the bundled read', () => {
+  const setup = () => fakeAppsScript({ sheets: {
+    Chores: [chore('Dishes'), chore('Mow')],
+    ToriWishlist: [['Lego']],
+    MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222']],
+  } })
+  const bundle = (gas, reads, extra = {}) => gas.post({ type: 'bundle', action: 'read', reads: JSON.stringify(reads), ...extra })
+
+  it('answers a read sent by POST exactly like the same read by GET', () => {
+    const gas = setup()
+    const byGet = gas.get({ type: 'chores' })
+    expect(gas.post({ type: 'chores', action: 'read' })).toEqual(byGet)
+    expect(byGet.map(t => t.name)).toEqual(['Dishes', 'Mow'])
+  })
+
+  it('refuses a read by POST without a valid session', () => {
+    const gas = setup()
+    expect(gas.post({ type: 'chores', action: 'read', session: 'nope' })).toMatchObject({ authRequired: true, code: 'auth' })
+    expect(bundle(gas, [{ type: 'chores' }], { session: 'nope' })).toMatchObject({ authRequired: true, code: 'auth' })
+  })
+
+  it('takes no lock for a read, and writes nothing', () => {
+    const gas = fakeAppsScript({ sheets: { ToriWishlist: [['Lego', 'W22222']], MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222']] } })
+    const before = JSON.stringify([gas.sheet('ToriWishlist').rows(), gas.sheet('MealIdeas').rows()])
+    gas.post({ type: 'bundle', action: 'read', reads: JSON.stringify([{ type: 'tori_wishlist' }, { type: 'mealideas' }]) })
+    expect(gas.stats.locks).toBe(0)
+    expect(JSON.stringify([gas.sheet('ToriWishlist').rows(), gas.sheet('MealIdeas').rows()])).toBe(before)
+    expect(gas.props.has('chg')).toBe(false)
+  })
+
+  it('returns every read in one answer, in order, each as it would be alone', () => {
+    const gas = setup()
+    const out = bundle(gas, [{ type: 'chores' }, { type: 'tori_wishlist' }, { type: 'mealideas' }, { type: 'upcoming', days: 2 }].slice(0, 3))
+    expect(out.results).toHaveLength(3)
+    expect(out.results[0]).toEqual(gas.get({ type: 'chores' }))
+    expect(out.results[1]).toEqual(gas.get({ type: 'tori_wishlist' }))
+    expect(out.results[2]).toEqual(gas.get({ type: 'mealideas' }))
+    expect(out.stamps).toEqual({})
+  })
+
+  it("one read failing doesn't fail the others, and says what kind of failure it was", () => {
+    const gas = setup()
+    const out = bundle(gas, [{ type: 'chores' }, { type: 'nonsense' }, { type: 'bundle' }, { type: 'tori_wishlist' }])
+    expect(out.results[0]).toHaveLength(2)
+    expect(out.results[1]).toMatchObject({ error: expect.stringMatching(/unknown type/), code: 'invalid' })
+    expect(out.results[2]).toMatchObject({ code: 'invalid' })
+    expect(out.results[3]).toHaveLength(1)
+  })
+
+  it('refuses a malformed or oversized bundle', () => {
+    const gas = setup()
+    expect(gas.post({ type: 'bundle', action: 'read', reads: 'not json' })).toMatchObject({ code: 'invalid' })
+    expect(gas.post({ type: 'bundle', action: 'read', reads: '{"type":"chores"}' })).toMatchObject({ code: 'invalid' })
+    expect(bundle(gas, Array.from({ length: 31 }, () => ({ type: 'chores' })))).toMatchObject({ code: 'invalid' })
+    expect(bundle(gas, Array.from({ length: 30 }, () => ({ type: 'chores' }))).results).toHaveLength(30)
+  })
+
+  it('still answers a plain GET (apps from before this phase)', () => {
+    const gas = setup()
+    expect(gas.get({ type: 'chores' })).toHaveLength(2)
+    expect(gas.get({ type: 'chores', session: 'nope' })).toMatchObject({ code: 'auth' })
+  })
+})
+
+describe('"last changed" stamps', () => {
+  const stamps = gas => JSON.parse(gas.props.get('chg') || '{}')
+
+  it('stamps the table a saved write changed, and only that one', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')], ToriWishlist: [] } })
+    expect(gas.post({ type: 'chores', action: 'add', name: 'Mow' }).status).toBe('ok')
+    expect(Object.keys(stamps(gas))).toEqual(['chores'])
+    gas.post({ type: 'tori_wishlist', action: 'add', text: 'Skates' })
+    expect(Object.keys(stamps(gas)).sort()).toEqual(['chores', 'tori_wishlist'])
+    expect(stamps(gas).chores).toBeGreaterThan(0)
+  })
+
+  it("doesn't stamp a write that was refused", () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    expect(gas.post({ type: 'chores', action: 'delete', uid: 'T99999' })).toMatchObject({ code: 'changed' })
+    expect(gas.props.has('chg')).toBe(false)
+  })
+
+  it('counts a grocery change as the shopping table, and a bundle hands the stamps back', () => {
+    const gas = fakeAppsScript({ sheets: {} })
+    expect(gas.post({ type: 'grocery', action: 'add', item: 'Milk' }).status).toBe('ok')
+    expect(Object.keys(stamps(gas))).toEqual(['shopping'])
+    const out = gas.post({ type: 'bundle', action: 'read', reads: JSON.stringify([{ type: 'grocery' }]) })
+    expect(out.results[0]).toEqual(['Milk'])
+    expect(out.stamps.shopping).toBe(stamps(gas).shopping)
+  })
+
+  it('an empty bundle is a cheap "what changed?" check: stamps only, no sheet read', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')] } })
+    gas.post({ type: 'chores', action: 'add', name: 'Mow' })
+    const out = gas.post({ type: 'bundle', action: 'read', reads: '[]' })
+    expect(out.results).toEqual([])
+    expect(Object.keys(out.stamps)).toEqual(['chores'])
+  })
+
+  it('keeps the other script settings and any remembered requests', () => {
+    const gas = fakeAppsScript({ sheets: { Chores: [] } })
+    gas.post({ type: 'chores', action: 'add', name: 'A', rid: 'r1' })
+    expect(gas.props.get('CLIENT_ID')).toBe('test-client')
+    expect([...gas.props.keys()].sort()).toEqual(['CLIENT_ID', 'chg', 'rid:r1'])
   })
 })

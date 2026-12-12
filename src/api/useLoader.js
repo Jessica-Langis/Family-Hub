@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import useStaleRefresh from './useStaleRefresh'
 
 // ── Load something, honestly (Phase 0.4) ──────────────────────────────
 // For screens with their own loader (useHubTable does the same for hub
@@ -35,6 +36,7 @@ export default function useLoader(fetcher, initial) {
   }, [fetcher])
 
   useEffect(() => { reload() }, [reload])
+  useStaleRefresh(reload, loadedAt)
 
   return { data, setData, status, loadedAt, loadFailed, reload }
 }

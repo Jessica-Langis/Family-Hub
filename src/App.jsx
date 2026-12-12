@@ -4,6 +4,7 @@ import BottomNav from './components/BottomNav/BottomNav'
 import Screensaver from './components/Screensaver/Screensaver'
 import SaveFailed from './components/SaveFailed/SaveFailed'
 import useSceneTheme from './hooks/useSceneTheme'
+import { requestRefresh } from './api/useStaleRefresh'
 import Unwind    from './pages/Unwind/Unwind'
 import Wishlists from './pages/Wishlists/Wishlists'
 import Glance    from './pages/Glance/Glance'
@@ -45,6 +46,11 @@ export default function App() {
       setVisited(prev => new Set(prev).add(tab))
     }
   }
+
+  // Opening a tab catches up anything on screen that's more than a minute
+  // old (api/useStaleRefresh) — a change made on a phone shows when the
+  // kiosk's tab is opened, without everything polling
+  useEffect(() => { requestRefresh() }, [activeTab])
 
   // Keep the address in step with the tab. replaceState, not a new history
   // entry, so the back button doesn't walk through every tab tapped.

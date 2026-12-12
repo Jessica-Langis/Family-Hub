@@ -98,7 +98,7 @@ test('a new task can\'t be ticked until it has saved', async ({ page }, info) =>
   // Done: it moves to the folded-away finished tasks
   await expect(tick).toHaveCount(0)
   // One add and one tick reached the script
-  const writes = () => page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && r.type === 'chores').length)
+  const writes = () => page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && !r.read && r.type === 'chores').length)
   await expect.poll(writes).toBe(2)
   // …and the reload that follows still has it done
   await expect.poll(writes, { timeout: 8000 }).toBe(2)
@@ -116,7 +116,7 @@ test('a poll vote counts', async ({ page }) => {
   await expect(moana).toHaveClass(/is-mine/)
   // The sample poll already has Tori's and Nova's votes for it
   await expect(moana.locator('.gl-poll-count')).toHaveText('3')
-  await expect.poll(() => page.evaluate(() => window.__mockRequests.some(r => r.method === 'POST' && r.type === 'polls'))).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.__mockRequests.some(r => r.method === 'POST' && !r.read && r.type === 'polls'))).toBe(true)
 })
 
 // ── Phase 0.4: failures are never silent, and stale data says so ───────
@@ -161,7 +161,7 @@ test('a failed save shows the shared message, and Retry saves it (task, own load
   await expect(bar(page)).toBeHidden()
   await expect(task).toHaveCount(1)
   // The retry added it once
-  const adds = await page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && r.type === 'chores').length)
+  const adds = await page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && !r.read && r.type === 'chores').length)
   expect(adds).toBe(2) // the failed try and the retry; the script answers a repeat once
 })
 
@@ -225,4 +225,102 @@ test('offline, the calendar status shows the true last success', async ({ page }
   await page.clock.fastForward('00:31:00')
   await expect(status).toHaveClass(/is-warn/)
   await expect(status).toContainText(`as of ${shown}`)
+})
+
+// ── Phase 0.5: fewer requests, and catching up when someone comes back ──
+const reads = page => page.evaluate(() => (window.__mockRequests || []).filter(r => r.read))
+const settled = async page => {
+  // Wait until no new request has come for a moment
+  let last = -1
+  await expect.poll(async () => { const n = (await reads(page)).length; const calm = n === last; last = n; return calm }, { timeout: 8000, intervals: [400] }).toBe(true)
+}
+
+test('opening the app reads everything in two requests or fewer', async ({ page }) => {
+  await page.goto('./')
+  await expect(page.locator('.page-slot.active')).toBeVisible()
+  await settled(page)
+  const sent = await reads(page)
+  // Before this phase a full refresh alone was 17 separate requests
+  expect(sent.length, JSON.stringify(sent.map(r => [r.type, r.reads]))).toBeLessThanOrEqual(2)
+  // …and nothing it asked for was left out: the biggest one carried the family's data
+  expect(Math.max(...sent.map(r => r.reads || 1))).toBeGreaterThanOrEqual(17)
+})
+
+test('switching tabs stays instant, and revisiting one asks for nothing', async ({ page }) => {
+  await page.goto('./')
+  await settled(page)
+  // First visit to each tab loads that tab's own data
+  for (const [label] of TABS.slice(1)) {
+    await nav(page, label).click()
+    await expect(nav(page, label)).toHaveClass(/active/)
+  }
+  await settled(page)
+  const before = (await reads(page)).length
+  // Going round again: each switch shows the page at once, with no request
+  for (const [label] of [...TABS].reverse()) {
+    const t0 = Date.now()
+    await nav(page, label).click()
+    await expect(page.locator('.page-slot.active')).toBeVisible()
+    await expect(nav(page, label)).toHaveClass(/active/)
+    expect(Date.now() - t0, `${label} took too long to show`).toBeLessThan(1000)
+  }
+  await page.waitForTimeout(600)
+  expect((await reads(page)).length).toBe(before)
+})
+
+test("a change made on another device shows when a tab is opened after a minute", async ({ page }) => {
+  // A clock the test can move forward, to be a minute later without waiting
+  await page.addInitScript(() => {
+    const real = Date.now.bind(Date)
+    window.__skew = 0
+    Date.now = () => real() + window.__skew
+  })
+  await page.goto('./')
+  await settled(page)
+  await nav(page, 'And Stuff').click()
+  await expect(nav(page, 'And Stuff')).toHaveClass(/active/)
+  await settled(page)
+  const name = 'Added from a phone'
+  await expect(page.getByText(name)).toHaveCount(0)
+
+  // Another device adds a task straight to the sheet (not through this page)
+  await page.evaluate(async n => {
+    const m = await import('/Family-Hub/src/api/mockBackend.js')
+    const fd = new FormData()
+    Object.entries({ type: 'chores', action: 'add', name: n, who: 'Mom' }).forEach(([k, v]) => fd.append(k, v))
+    await m.mockFetch('mock://chores', { method: 'POST', body: fd })
+  }, name)
+
+  // Opening another tab straight away (under a minute): nothing is read again
+  const before = (await reads(page)).length
+  await nav(page, 'At A Glance').click()
+  await page.waitForTimeout(500)
+  expect((await reads(page)).length).toBe(before)
+  await expect(page.getByText(name)).toHaveCount(0)
+
+  // A minute later, opening the tab shows it
+  await page.evaluate(() => { window.__skew = 61_000 })
+  await nav(page, 'And Stuff').click()
+  await expect(page.getByText(name).first()).toBeVisible({ timeout: 8000 })
+})
+
+test('closing the screensaver catches up on a change made while it was up', async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = Date.now.bind(Date)
+    window.__skew = 0
+    Date.now = () => real() + window.__skew
+  })
+  await page.goto('./?idle=2#unwind')
+  const name = 'Added while the screensaver was up'
+  await settled(page)
+  await expect(page.locator('.saver')).toBeVisible({ timeout: 10000 })
+  await page.evaluate(async n => {
+    const m = await import('/Family-Hub/src/api/mockBackend.js')
+    const fd = new FormData()
+    Object.entries({ type: 'chores', action: 'add', name: n, who: 'Dad' }).forEach(([k, v]) => fd.append(k, v))
+    await m.mockFetch('mock://chores', { method: 'POST', body: fd })
+    window.__skew = 61_000
+  }, name)
+  await page.locator('.saver').click()
+  await expect(page.getByText(name).first()).toBeVisible({ timeout: 8000 })
 })
