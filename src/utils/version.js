@@ -4,10 +4,10 @@
 // Every build writes version.json next to the app (see vite.config.js).
 // A screen that's been running since before the last deploy is on the
 // old code; this notices that, every half hour and whenever the screen
-// is woken. It only notices: nothing reloads. While a newer version is
-// waiting, <html data-update-ready="…"> carries its version and an
-// "fh-update-ready" event fires once. Reload the kiosk after each deploy
-// (a safe automatic reload comes later).
+// is woken. It only notices; utils/safeReload.js does the reload, when
+// nothing is in use. While a newer version is waiting,
+// <html data-update-ready="…"> carries its version and an
+// "fh-update-ready" event fires once.
 
 export const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev'
 const EVERY_MS = 30 * 60 * 1000

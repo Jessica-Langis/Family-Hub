@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react'
 import useWakeLock from '../../hooks/useWakeLock'
+import { useHoldReload } from '../../utils/safeReload'
 import { str, splitList, isYes, isFavorite, statusOf, recipeText, recipeKey, formatTime } from './recipeFields'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import { SCRIPTS, getList, requestId } from '../../api/scripts'
@@ -287,6 +288,8 @@ function RecipeModal({ recipe, options, onClose, onSaved }) {
 function RecipeDetail({ recipe: r }) {
   // Keep the screen from dimming while a recipe is open (cooking from a phone)
   useWakeLock()
+  // …and the screen mustn't update itself under someone who's cooking
+  useHoldReload('a recipe')
   const facts = [
     ['Time', formatTime(r.time)],
     ['Serves', str(r.servings)],

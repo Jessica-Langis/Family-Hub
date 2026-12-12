@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { SCRIPTS, getList, requestId } from './scripts'
-import { postForm, saveMessage, reportSaveFailure } from './saving'
+import { postForm, saveMessage, reportSaveFailure, trackSave } from './saving'
 import useStaleRefresh from './useStaleRefresh'
 
 // ── One hub table (see HUB_TABLES in the GAS script) ───────────────────
@@ -64,6 +64,7 @@ export default function useHubTable(type, { key, refreshMs } = {}) {
 
   const send = useCallback(function send(action, fields) {
     pending.current++
+    const endTrack = trackSave() // queued saves count as pending for the automatic update too
     const run = () => postForm({ type, action, ...fields })
     const p = queue.current.then(run, run)
       .then(res => { setSaveError(''); return res })
@@ -73,7 +74,7 @@ export default function useHubTable(type, { key, refreshMs } = {}) {
         reportSaveFailure(e, () => send(action, fields))
         return { error: e.message, code: e.code }
       })
-      .finally(() => { if (--pending.current === 0) load() })
+      .finally(() => { endTrack(); if (--pending.current === 0) load() })
     queue.current = p
     return p
   }, [type, load])

@@ -86,6 +86,7 @@ test('a new task can\'t be ticked until it has saved', async ({ page }, info) =>
   test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
   await page.goto('./#unwind')
   await expect(page.getByLabel('New task')).toBeVisible()
+  await settled(page) // the page's own first reads are done, so the slow connection below only slows the save
   await page.evaluate(() => { window.__mockDelay = 1500 })   // a slow connection
   const input = page.getByLabel('New task')
   await input.fill('Wash the car')
@@ -323,4 +324,154 @@ test('closing the screensaver catches up on a change made while it was up', asyn
   }, name)
   await page.locator('.saver').click()
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 8000 })
+})
+
+// ── Phase 0.6: the screen updates itself, but never while it's in use ───
+// utils/safeReload.js. The reload itself is swapped for a counter, and
+// "a newer version is waiting" is announced by hand (the dev server has no
+// version.json).
+const reloader = page => ({
+  // Imports the same module the app is running
+  setup: () => page.evaluate(async () => {
+    const m = await import('/Family-Hub/src/utils/safeReload.js')
+    window.__reloads = 0
+    m.actions.reload = () => { window.__reloads++ }
+    localStorage.removeItem('fh_auto_reload')
+    window.__safe = m
+  }),
+  announce: v => page.evaluate(v => { document.documentElement.dataset.updateReady = v }, 'v-' + v),
+  why: () => page.evaluate(() => window.__safe.whyNot()),
+  reloads: () => page.evaluate(() => window.__reloads),
+})
+const skewClock = page => page.addInitScript(() => {
+  const real = Date.now.bind(Date)
+  window.__skew = 0
+  Date.now = () => real() + window.__skew
+})
+
+test('every tab, left alone, is quiet (nothing counts as open)', async ({ page }) => {
+  await skewClock(page)
+  await page.goto('./')
+  const r = reloader(page)
+  await r.setup()
+  for (const [label] of TABS) {
+    await nav(page, label).click()
+    await expect(nav(page, label)).toHaveClass(/active/)
+    await page.waitForTimeout(300)
+    expect(await page.evaluate(() => window.__safe.facts().openThing), `${label} looks busy by itself`).toBe('')
+  }
+})
+
+test('a screen nobody touches reloads to the new version; one in use does not', async ({ page }) => {
+  await skewClock(page)
+  await page.goto('./#wishlists')
+  const r = reloader(page)
+  await r.setup()
+  await r.announce('new')
+
+  // Just touched: waits
+  await page.mouse.click(5, 5)
+  expect((await r.why()).go).toBe(false)
+  expect(await r.reloads()).toBe(0)
+
+  // An add dialog is open: still waits, even after 10 idle minutes
+  await page.locator('.wishlist-panel .add-btn').first().click()
+  await expect(page.locator('.overlay')).toBeVisible()
+  await page.evaluate(() => { window.__skew += 10 * 60 * 1000 })
+  expect(await r.why()).toMatchObject({ go: false, why: expect.stringMatching(/is open/) })
+  await page.evaluate(() => window.__safe.tryReload())
+  expect(await r.reloads()).toBe(0)
+
+  // Closed: now it goes through, once
+  await page.keyboard.press('Escape')
+  await page.locator('.overlay').click({ position: { x: 3, y: 3 } })
+  await expect(page.locator('.overlay')).toHaveCount(0)
+  await page.evaluate(() => { document.activeElement?.blur?.(); window.__skew += 10 * 60 * 1000 })
+  expect((await r.why())).toEqual({ go: true })
+  await page.evaluate(() => window.__safe.tryReload())
+  expect(await r.reloads()).toBe(1)
+
+  // The same version never reloads again (a stale copy can't loop)
+  await page.evaluate(() => window.__safe.tryReload())
+  expect(await r.reloads()).toBe(1)
+})
+
+test('a pending save holds the update until it is done', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
+  await skewClock(page)
+  await page.goto('./#unwind')
+  const r = reloader(page)
+  await r.setup()
+  await r.announce('save')
+  await expect(page.getByLabel('New task')).toBeVisible()
+  await settled(page)
+  // A slow save (2.5 s), then the screen is left alone for 10 minutes
+  await page.evaluate(() => { window.__mockDelay = 2500 })
+  const input = page.getByLabel('New task')
+  await input.fill('Pending save task')
+  await input.press('Enter')
+  await input.blur()
+  await page.evaluate(() => { window.__skew += 10 * 60 * 1000 })
+  expect(await page.evaluate(() => window.__safe.facts().savesPending)).toBeGreaterThan(0)
+  expect(await r.why()).toMatchObject({ go: false, why: 'a save is pending' })
+  await page.evaluate(() => window.__safe.tryReload())
+  expect(await r.reloads()).toBe(0)
+  // Saved: nothing holds it any more
+  await expect.poll(() => page.evaluate(() => window.__safe.facts().savesPending), { timeout: 10000 }).toBe(0)
+  expect(await r.why()).toEqual({ go: true })
+})
+
+test('a failed save (Retry bar showing) holds the update', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
+  await skewClock(page)
+  await page.goto('./#unwind')
+  const r = reloader(page)
+  await r.setup()
+  await r.announce('failed')
+  await expect(page.getByLabel('New task')).toBeVisible()
+  await settled(page)
+  await page.evaluate(() => { window.__mockFail = 'save' })
+  const input = page.getByLabel('New task')
+  await input.fill('Will not save')
+  await input.press('Enter')
+  await expect(bar(page)).toContainText(SAVE_FAILED)
+  await input.blur()
+  await page.evaluate(() => { window.__skew += 10 * 60 * 1000 })
+  expect(await r.why()).toMatchObject({ go: false, why: expect.stringMatching(/is open/) })
+  // Retried and saved: the bar goes, and so does the hold
+  await page.evaluate(() => { window.__mockFail = '' })
+  await bar(page).getByRole('button', { name: 'Retry' }).click()
+  await expect(bar(page)).toBeHidden()
+  await page.evaluate(() => { document.activeElement?.blur?.(); window.__skew += 10 * 60 * 1000 })
+  await expect.poll(() => page.evaluate(() => window.__safe.facts().savesPending)).toBe(0)
+  expect(await r.why()).toEqual({ go: true })
+})
+
+test('an open recipe holds the update, even when the screen is left alone', async ({ page }) => {
+  await skewClock(page)
+  await page.goto('./#recipes')
+  const r = reloader(page)
+  await r.setup()
+  await r.announce('recipe')
+  await settled(page)
+  // Open the first recipe in the list (on a phone the list gives way to the recipe)
+  await page.locator('.rc-item').first().click()
+  await expect(page.locator('.rc-back')).toBeVisible()
+  await page.evaluate(() => { document.activeElement?.blur?.(); window.__skew += 10 * 60 * 1000 })
+  expect(await r.why()).toMatchObject({ go: false, why: 'a recipe is open' })
+  // Back to the list: nothing holds it
+  await page.locator('.rc-back').click()
+  await page.evaluate(() => { document.activeElement?.blur?.(); window.__skew += 10 * 60 * 1000 })
+  expect(await r.why()).toEqual({ go: true })
+})
+
+test('the screensaver counts as rest', async ({ page }) => {
+  await skewClock(page)
+  await page.goto('./?idle=2')
+  const r = reloader(page)
+  await r.setup()
+  await r.announce('saver')
+  await expect(page.locator('.saver')).toBeVisible({ timeout: 10000 })
+  // Just touched a moment ago, but the screensaver is up
+  expect(await r.why()).toEqual({ go: true })
 })

@@ -10,8 +10,9 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 0.2 Tests and deploy safeguards | In production, accepted |
 | 0.3 Record IDs, locking, pending rows | In production, accepted |
 | 0.4 Error recovery and honest freshness | In production, accepted (11 Dec 2026) |
-| 0.5 Request consolidation and sync | Built and locally tested on branch `phase-0.5` (11 Dec 2026); not committed, merged or deployed |
-| 0.6 onward | Not started; ask the owner before starting each phase |
+| 0.5 Request consolidation and sync | In production, accepted (11 Dec 2026) |
+| 0.6 Safe automatic kiosk updates | Built and locally tested on branch `phase-0.6` (12 Dec 2026); not committed, merged or deployed |
+| 0.7, rest of 0.8 | Deferred by the owner (see Backlog). Technical stabilization stops after 0.6; work moves back to features |
 
 ## 0.4: what changed
 
@@ -76,6 +77,36 @@ Polling would be: every minute, a screen on the kiosk sends the empty bundle, co
 6. Rollback: redeploy the previous script version and revert the app (the old app works with either script).
 
 **Still to measure on the real script:** a bundle runs its reads one after another, where the old app sent them in parallel. Time the first load after deploying. If it is slower than before, say so: the fix is to split the bundle in two.
+
+## 0.6: what changed
+
+A screen reloads itself to a newly deployed version, but only when nothing is being used. `utils/version.js` already noticed a newer `version.json` (every 30 minutes and on wake); `utils/safeReload.js` now acts on it. It reloads only when ALL of these hold:
+
+- No save is pending: saves sent or waiting their turn are counted (`savesPending()` in `api/saving.js`; `useHubTable`'s queue counts too).
+- Nothing is open: anything positioned over the page (`position: fixed`) counts, except `.saver`, `.bottom-nav` and `.out-toast`. So a form, dialog, picker, shop mode or the "Couldn't save" bar holds the update, and a new dialog added later is held by default. An open recipe says so itself (`useHoldReload`, it sits in the page, not over it). A focused text field also holds it.
+- The screensaver is showing, or nothing has been touched for 5 minutes.
+
+If any fails, it looks again every 30 seconds, so a deploy made during an open form or pending save goes through once both are done. An untouched kiosk updates within about 35 minutes of a deploy (up to 30 for the version check, plus 5 minutes' rest).
+
+- **One reload per version**: after reloading for a version it won't reload for the same one again for 6 hours, so a stale cached copy can't cause a loop.
+- **Phones too**: the same rules apply on a phone; an idle phone with nothing open updates itself.
+- **A signed-out screen** (the sign-in page counts as "open") does not reload by itself.
+- **Tests (12 Dec 2026, this machine)**: unit 161 passed; browser 42 passed, 6 kiosk-only skipped on the phone size (`npx playwright test --workers=1`); `npm run check:private` clean; `npm run build` passes. New: unit tests for the decision rules; browser tests that every tab left alone is quiet, an open dialog, a pending save, a failed save (Retry bar), an open recipe and a just-touched screen each hold the update, and an untouched or screensaver screen goes through, once. A smoke test on the production build confirmed a newly published `version.json` is noticed. Not tested: a real deploy on the real kiosk.
+- **Fixed on the way**: the browser test "a new task can't be ticked until it has saved" had been failing about 3 runs in 10 on `main` (not caused by 0.6). It set its slow-connection delay while the page's own first reads were still going out, so they took the delay too. It now waits for them first; 10 of 10 pass.
+
+## Deploying 0.6 (owner)
+
+App only; the Apps Script doesn't change.
+
+1. Merge the app through a pull request (CI runs the tests first). The kiosk is on the old app, which can't update itself, so reload it once by hand after the deploy.
+2. To check it end to end, deploy any small change afterwards and leave the kiosk alone: it should reload within about 35 minutes. Open a form or start a save just before, and it should wait until you're done.
+3. Rollback: revert the app. A screen already on 0.6 would then reload into the reverted version by itself.
+
+## Backlog (not part of Phase 0 any more)
+
+- **Outstanding security cleanup**, including SEC-8 and archiving the old grocery, meal-planner, Tori and Nova script deployments.
+- **Automatic cross-device change detection**: designed under 0.5. The per-table change stamps are already written and returned with every bundled read; only the polling is missing.
+- **Phase 0.7** (one shared vocabulary file for the app and the morning email, with a test that they match) and **non-essential 0.8** (removing the old no-ID endpoints and GET reads, after 30 days of logs).
 
 ## Open items
 

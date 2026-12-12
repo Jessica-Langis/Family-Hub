@@ -37,8 +37,24 @@ export function saveMessage(e) {
   return SAVE_FAILED
 }
 
+// How many saves are on their way right now (sent, or waiting their turn).
+// The kiosk's automatic update never reloads while this isn't zero
+// (utils/safeReload).
+let savesInFlight = 0
+export const savesPending = () => savesInFlight
+export function trackSave() {
+  savesInFlight++
+  let done = false
+  return () => { if (!done) { done = true; savesInFlight-- } }
+}
+
 /** Sends one change to the script; resolves with its answer or throws a SaveError */
 export async function postForm(fields) {
+  const end = trackSave()
+  try { return await sendForm(fields) } finally { end() }
+}
+
+async function sendForm(fields) {
   const fd = new FormData()
   Object.entries(fields).forEach(([k, v]) => fd.append(k, v == null ? '' : String(v)))
   let res
