@@ -475,3 +475,142 @@ test('the screensaver counts as rest', async ({ page }) => {
   // Just touched a moment ago, but the screensaver is up
   expect(await r.why()).toEqual({ go: true })
 })
+
+// ── The Family Almanac redesign ───────────────────────────────────────
+// The look changed; everything it replaced still works: the old picture's
+// tap-through places, every collection of artwork, the day cards, the
+// screensaver's landscapes.
+const SHORTCUT_TABS = { kitchen: 'Recipes', tv: 'And Stuff', tree: 'Wishlists', mailbox: 'At A Glance' }
+
+test('the header shortcuts go where the old picture’s windows and mailbox did', async ({ page }) => {
+  await page.goto('./?now=2027-03-10T10:00')   // not December: the TV, not the tree
+  for (const id of ['kitchen', 'tv', 'mailbox']) {
+    await page.locator('.topbar-brand').click()          // the house: back to At A Glance
+    await expect(nav(page, 'At A Glance')).toHaveClass(/active/)
+    await page.locator(`.topbar-link[data-shortcut="${id}"]`).click()
+    await expect(nav(page, SHORTCUT_TABS[id])).toHaveClass(/active/)
+  }
+  // The truck: the tournament board when one's close, otherwise Outings
+  await page.locator('.topbar-brand').click()
+  const truck = page.locator('.topbar-link[data-shortcut="prep"], .topbar-link[data-shortcut="truck"]')
+  await expect(truck).toHaveCount(1)
+  await truck.click()
+  await expect(page.locator('.bottom-nav .nav-tab.active')).toHaveText(/Wrestling|Outings/)
+})
+
+test('in December the tree (Wishlists) takes the TV’s place', async ({ page }) => {
+  await page.goto('./?now=2026-12-10T10:00')
+  await expect(page.locator('.topbar-link[data-shortcut="tv"]')).toHaveCount(0)
+  await page.locator('.topbar-link[data-shortcut="tree"]').click()
+  await expect(nav(page, 'Wishlists')).toHaveClass(/active/)
+})
+
+test('every shortcut has a name, even when only its icon shows', async ({ page }) => {
+  await page.goto('./')
+  for (const l of await page.locator('.topbar-link').all()) {
+    await expect(l).toHaveAccessibleName(/\w/)
+  }
+})
+
+test('the hero is there for all eight collections, with its picture loaded and a way forward', async ({ page }) => {
+  for (const c of ['everyday', 'relaxation', 'wrestling', 'adventure', 'travel', 'birthday', 'movie', 'celebration']) {
+    await page.goto(`./?collection=${c}`)
+    const hero = page.locator('.gl-hero')
+    await expect(hero).toHaveAttribute('data-collection', c)
+    await expect(hero.locator('.gl-hero-title')).not.toBeEmpty()
+    expect(await hero.locator('.gl-hero-art').evaluate(img => img.complete && img.naturalWidth > 0), `${c} picture`).toBe(true)
+  }
+})
+
+test('the hero’s button goes where the thing is handled', async ({ page }) => {
+  await page.goto('./?collection=movie')
+  await page.getByRole('button', { name: /Choose a movie/ }).first().click()
+  await expect(nav(page, 'And Stuff')).toHaveClass(/active/)
+  await page.goto('./?collection=adventure')
+  await page.locator('.gl-hero .gl-cta').click()
+  await expect(nav(page, 'Outings')).toHaveClass(/active/)
+})
+
+test('a day card opens that day, with its events one tap from their details', async ({ page }) => {
+  await page.goto('./')
+  const card = page.locator('.gl-daycard').nth(1)
+  await expect(page.locator('.gl-daycard')).toHaveCount(7)
+  await expect(card.locator('.gl-dc-tag')).not.toHaveText('Open day') // the calendar has loaded
+  await card.click()
+  const day = page.getByRole('dialog', { name: 'Day details' })
+  await expect(day).toBeVisible()
+  await day.locator('.gl-day-row').first().click()
+  await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible()
+})
+
+test('on a phone, Needs Attention folds behind its heading', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'folding is the phone layout')
+  await page.goto('./')
+  const card = page.locator('.gl-attention')
+  const head = card.locator('.gl-attn-head')
+  const list = card.locator('.gl-attn-list')
+  const open = (await head.getAttribute('aria-expanded')) === 'true'
+  await expect(list).toBeVisible({ visible: open })
+  await head.click()
+  await expect(list).toBeVisible({ visible: !open })
+  await head.click()
+  await expect(list).toBeVisible({ visible: open })
+})
+
+test('the screensaver paints each season, with the objects on the shelf above the band', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
+  for (const [season, file] of [['spring', 'spring'], ['summer', 'summer'], ['fall', 'autumn'], ['winter', 'winter']]) {
+    await page.goto(`./?saver=1&season=${season}&collection=wrestling`)
+    const land = page.locator('.saver-land')
+    await expect(land).toBeVisible()
+    expect(await land.getAttribute('src'), `${season} painting`).toContain(file)
+    expect(await land.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
+    const obj = await page.locator('.saver-object').boundingBox()
+    const band = await page.locator('.saver-events').boundingBox()
+    // The picture sits on the shelf and isn't hidden behind the events band
+    expect(obj.y + obj.height, `${season}: objects clear of the band`).toBeLessThanOrEqual(band.y + 4)
+    expect(obj.x).toBeGreaterThanOrEqual(0)
+  }
+})
+
+test('the celebration lanterns glow on the screensaver', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
+  await page.goto('./?saver=1&collection=celebration')
+  await expect(page.locator('.saver-lantern')).toBeVisible()
+  await page.goto('./?saver=1&collection=movie')
+  await expect(page.locator('.saver-lantern')).toHaveCount(0)
+})
+
+test('weather drifts through the screensaver only when there is weather', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
+  await page.goto('./?saver=1&season=winter&hour=12&weather=snow')
+  await expect(page.locator('.saver-specks')).toBeVisible()
+  await page.goto('./?saver=1&season=winter&hour=12&weather=clear')
+  await expect(page.locator('.saver-specks')).toHaveCount(0)
+})
+
+// The fluid-and-readable rule: every tab fits every screen shape, with no
+// sideways scrolling, and the hero's button is never cut off
+test('every tab fits sizes from a small phone to a wall screen', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'sets its own sizes')
+  test.setTimeout(120_000) // 6 tabs at 8 sizes
+  const sizes = [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [1024, 768], [768, 1024], [412, 915], [360, 640]]
+  for (const [w, h] of sizes) {
+    await page.setViewportSize({ width: w, height: h })
+    for (const [label, hash] of TABS) {
+      await page.goto(`./${hash}`)
+      await expect(page.locator('.page-slot.active')).toBeVisible()
+      await page.waitForTimeout(250)
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(over, `${label} at ${w}×${h} scrolls sideways`).toBeLessThanOrEqual(1)
+    }
+    // The hero's button is fully inside the card and the screen (landscape; narrower screens scroll)
+    if (w > h && w >= 1280) {
+      await page.goto('./?collection=wrestling')
+      const cta = await page.locator('.gl-hero .gl-cta').boundingBox()
+      const hero = await page.locator('.gl-hero').boundingBox()
+      expect(cta.y + cta.height, `button cut off at ${w}×${h}`).toBeLessThanOrEqual(hero.y + hero.height)
+      expect(cta.x + cta.width).toBeLessThanOrEqual(w)
+    }
+  }
+})

@@ -7,6 +7,7 @@ import { planDinner, clearDinner } from '../Recipes/dinnerPlan'
 import { reportSaveFailure } from '../../api/saving'
 import { PickRecipeModal } from '../Recipes/WeekPlanner'
 import RecipeRoulette from '../Recipes/RecipeRoulette'
+import { COLLECTION_ART } from '../../scene/almanacArt'
 import { Card } from './glanceShared'
 
 // ── Tonight's Dinner ──────────────────────────────────────────────────
@@ -39,12 +40,13 @@ export default function DinnerCard({ ctx, recipes = [] }) {
   const openRecipe = () => (plan?.mealId ? goTo('recipes', `open:${plan.mealId}`) : goTo('recipes', 'week'))
 
   return (
-    <Card className="gl-dinner" label={label} icon="utensils"
+    <Card className="gl-dinner paper" label={label} icon="utensils"
       actions={plan && <>
         {plan.recipe && <button className="add-btn" onClick={openRecipe}>View Recipe</button>}
         <button className="add-btn" onClick={() => setPicking(true)}>Change</button>
         {plan.eatingOut && <button className="add-btn" onClick={() => { const send = () => clearDinner(day); send().catch(err => reportSaveFailure(err, send)) }} disabled={busy}>Clear</button>}
       </>}>
+      <img className="gl-accent" src={COLLECTION_ART.everyday} alt="" />
       {plan ? (
         <>
           <div className="gl-dinner-name glance-tappable" role="button" tabIndex={0} onClick={openRecipe}

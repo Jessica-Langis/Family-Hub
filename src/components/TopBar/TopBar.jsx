@@ -1,24 +1,20 @@
 import { useWeather } from '../../hooks/useWeather'
-import SceneCanvas    from '../SceneCanvas/SceneCanvas'
+import Icon from '../Icon/Icon'
 import useFamilyScene, { moodLine } from '../../scene/useFamilyScene'
 import { goTo } from '../../utils/intents'
 import './TopBar.css'
 
-// ── Top bar: the family scene, no words ───────────────────────────────
-// A picture across the top of every tab (src/scene): the house in today's
-// season, sky and weather, the neighborhood down to the school on wider
-// screens, and what the family's been up to lately. No title (the bottom
-// nav already says where you are), no clock (phones and the screensaver
-// have one), no forecast boxes (the forecast is the weather in the
-// picture). Screen readers still get the tab name and the forecast, and
-// hovering shows the forecast and the "lately" line.
-//
-// A few parts of the picture are quiet shortcuts (no labels; the bottom
-// nav stays the main way around):
-//   truck → the tournament board when one's close, otherwise Outings
-//   kitchen window → tonight's dinner · living-room window → the watch list
-//   (in December, the Christmas tree → Wishlists) · the bags by the door →
-//   tournament prep · mailbox → the Bulletin · the house → At a Glance
+// ── Top bar: the Home Base banner, with the family's shortcuts ────────
+// A painted village across the top of every tab, "Home Base" in the
+// middle, and a few quiet shortcuts at the right. They're the same
+// places the old picture's truck, windows, bags and mailbox led to, now
+// as labeled buttons (the bottom nav stays the main way around):
+//   Tournament (when one's close or the bags are out) or Outings → the
+//   tournament board / Outings · Dinner → tonight's recipe or the week
+//   planner · Watch → the watch list (in December, Wishlists instead) ·
+//   Bulletin → At a Glance · the brand itself → At a Glance
+// Screen readers still get the tab name and today's forecast, and
+// hovering the banner shows the forecast and the "lately" line.
 export default function TopBar({ tab }) {
   const { days }          = useWeather()
   const { mood, moments, data } = useFamilyScene()
@@ -26,19 +22,35 @@ export default function TopBar({ tab }) {
   const forecast = today ? `Today: ${today.condition}, ${today.temp}` : ''
   const hint = [forecast, moodLine(mood)].filter(Boolean).join(' · ')
 
-  function onHotspot(id) {
-    const tonight = (data?.dinners || []).find(d => d.name && d.date === new Date().toLocaleDateString('en-CA'))
-    if (id === 'truck') return moments.tournament || moments.bags ? goTo('wrestling', 'prep') : goTo('outings')
-    if (id === 'bags') return goTo('wrestling', 'prep')
-    if (id === 'kitchen') return goTo('recipes', tonight?.mealId ? `open:${tonight.mealId}` : 'week')
-    if (id === 'tv') return goTo('unwind', 'watch')
-    if (id === 'tree') return goTo('wishlists')
-    if (id === 'mailbox' || id === 'house') return goTo('glance')
-  }
+  const tonight = (data?.dinners || []).find(d => d.name && d.date === new Date().toLocaleDateString('en-CA'))
+  const prepTime = !!(moments.tournament || moments.bags)
+  const away = moments.trip?.state === 'active'
+
+  const links = [
+    { id: 'kitchen', icon: 'utensils', label: 'Dinner', run: () => goTo('recipes', tonight?.mealId ? `open:${tonight.mealId}` : 'week') },
+    moments.december
+      ? { id: 'tree', icon: 'gift', label: 'Wishlists', run: () => goTo('wishlists') }
+      : { id: 'tv', icon: 'film', label: 'Watch', run: () => goTo('unwind', 'watch') },
+    prepTime && (moments.bags || !away)
+      ? { id: 'prep', icon: 'backpack', label: 'Tournament', run: () => goTo('wrestling', 'prep') }
+      : !away && { id: 'truck', icon: 'car', label: 'Outings', run: () => goTo('outings') },
+    { id: 'mailbox', icon: 'pin', label: 'Bulletin', run: () => goTo('glance') },
+  ].filter(Boolean)
+
+  const sub = tab?.id === 'glance' ? 'Family Briefing' : tab?.label
 
   return (
     <header className="topbar" title={hint || undefined}>
-      <SceneCanvas variant="strip" mood={mood} moments={moments} condition={today?.condition} high={today?.high} onHotspot={onHotspot} />
+      <button type="button" className="topbar-brand" onClick={() => goTo('glance')}>
+        Home Base<span>{sub}</span>
+      </button>
+      <nav className="topbar-links" aria-label="Shortcuts">
+        {links.map(l => (
+          <button key={l.id} type="button" className="topbar-link" data-shortcut={l.id} onClick={l.run} title={l.label}>
+            <Icon name={l.icon} size="1.15em" /><span>{l.label}</span>
+          </button>
+        ))}
+      </nav>
       <h1 className="topbar-sr">{tab?.label}</h1>
       {forecast && <p className="topbar-sr">{forecast}</p>}
     </header>

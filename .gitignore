@@ -9,3 +9,6 @@ dist/
 # Test output
 test-results/
 playwright-report/
+
+# Design reference packages (prototypes, artwork); not part of the app
+reference/

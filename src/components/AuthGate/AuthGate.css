@@ -47,7 +47,7 @@
 
 .authgate-denied {
   font-size: var(--fs-sm);
-  color: #e08787;
+  color: var(--danger);
   background: rgba(224, 135, 135, 0.1);
   border: 1px solid rgba(224, 135, 135, 0.25);
   border-radius: 8px;

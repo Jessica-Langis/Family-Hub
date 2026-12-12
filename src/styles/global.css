@@ -11,6 +11,8 @@ html {
 
 body {
   background: var(--bg);
+  background-image: var(--page-bg);
+  background-attachment: fixed;
   color: var(--text);
   font-family: 'DM Sans', sans-serif;
   height: 100dvh;
@@ -95,11 +97,11 @@ body {
 /* ── SUBTLE SCROLLBARS (global) ── */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(42, 48, 69, 0.7) transparent;
+  scrollbar-color: rgba(125, 90, 104, 0.7) transparent;
 }
 *::-webkit-scrollbar { width: 3px; }
 *::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { background: rgba(42, 48, 69, 0.8); border-radius: 2px; }
+*::-webkit-scrollbar-thumb { background: rgba(125, 90, 104, 0.8); border-radius: 2px; }
 *::-webkit-scrollbar-thumb:hover { background: var(--border); }
 
 /* ── SHARED BUTTON BASE ── */
@@ -365,7 +367,7 @@ button {
   transition: color 0.15s;
 }
 .reminder-edit:hover  { color: var(--accent2); }
-.reminder-delete:hover { color: #e07070; }
+.reminder-delete:hover { color: var(--danger); }
 
 .reminder-empty {
   padding: 8px 14px;
@@ -404,7 +406,7 @@ button {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(16, 11, 23, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -413,9 +415,10 @@ button {
 
 .overlay-box {
   position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--paper-img);
+  border: 1px solid #d3a575;
+  border-radius: 17px;
+  box-shadow: 0 20px 100px #0008;
   padding: 24px 20px 20px;
   width: min(360px, 92vw);
   display: flex;
@@ -469,21 +472,21 @@ button {
 }
 .overlay-btn.submit {
   background: var(--accent);
-  color: #0f1117;
+  color: var(--on-accent);
 }
 .overlay-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 /* Delete lives in the details pop-up now (not on every row) — kept to the
    left, away from Edit/Close, and outlined rather than filled */
 .overlay-btn.danger {
   background: none;
-  color: #e07070;
-  border: 1px solid rgba(224, 112, 112, 0.5);
+  color: var(--danger);
+  border: 1px solid var(--danger);
   margin-right: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.overlay-btn.danger:hover { background: rgba(224, 112, 112, 0.12); }
+.overlay-btn.danger:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); }
 
 .overlay-close {
   position: absolute;
@@ -512,7 +515,7 @@ button {
 .fun-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgba(16, 11, 23, 0.7);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -522,9 +525,10 @@ button {
 .fun-overlay-box {
   /* Anchors the corner close button (.overlay-close) to the box */
   position: relative;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--paper-img);
+  border: 1px solid #d3a575;
+  border-radius: 17px;
+  box-shadow: 0 20px 100px #0008;
   padding: 24px 20px 20px;
   width: min(360px, 92vw);
   display: flex;
@@ -585,7 +589,7 @@ button {
 }
 .fun-overlay-btn.submit {
   background: var(--accent);
-  color: #0f1117;
+  color: var(--on-accent);
 }
 .fun-overlay-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
@@ -627,7 +631,7 @@ button {
 .hub-edit-list[data-person] .reminder-dot { background: var(--person); }
 .hub-add-row { display: flex; gap: 8px; }
 .hub-add-row .overlay-input { flex: 1; min-width: 0; }
-.hub-save-error { color: #e07070; text-transform: none; letter-spacing: 0; }
+.hub-save-error { color: var(--danger); text-transform: none; letter-spacing: 0; }
 /* "as of 9:42 AM" — quiet, only once data is past its freshness tier */
 .as-of { font-size: var(--fs-xs); opacity: 0.7; font-style: italic; text-transform: none; letter-spacing: 0; white-space: normal; }
 

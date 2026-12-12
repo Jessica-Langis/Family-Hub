@@ -1,16 +1,16 @@
 import { isStale, asOfLabel } from '../../utils/freshness'
 import Icon from '../../components/Icon/Icon'
-import FitList from '../../components/FitList/FitList'
 import WeatherIcon from '../../components/WeatherIcon/WeatherIcon'
-import { dateParts, DAY_ABBR, shortTime } from '../../utils/calendar'
-import { Card, tapProps } from './glanceShared'
+import { dateParts, DAY_ABBR } from '../../utils/calendar'
+import { dayTag } from '../../scene/almanac'
+import { Card } from './glanceShared'
 
-// ── A Week at a Glance ────────────────────────────────────────────────
-// Seven columns from today: each day's forecast and events, plus what's
-// for dinner. Tournaments and other big things stand out (with when to
-// leave, when it's known); weekends are shaded a touch; the same person
-// booked twice at once gets a small warning; an open Sunday gets a gentle
-// "adventure?" nudge. Tap a day's name for everything about that day.
+// ── The Week Ahead ────────────────────────────────────────────────────
+// Seven day cards from today: the date, the forecast, one short line (the
+// big thing and when to leave, "Busy · 3 events", or "Open day") and what's
+// for dinner. The same person booked twice at once gets a small warning.
+// Tap a day for everything about it, with each event tappable (and, on an
+// open Sunday, a way to plan an adventure).
 export function weekDays(ctx) {
   const { t, events, forecast, plans, tournaments, clashes } = ctx
   const dinners = Object.fromEntries((ctx.dinnerPlans || []).filter(p => p.name).map(p => [p.date, p.name]))
@@ -47,47 +47,32 @@ export function CalendarStatus({ status }) {
   return <span className="glance-cal-status">Updated {clock(at.calDays)}</span>
 }
 
-export default function WeekStrip({ days, status, onOpen, onDay }) {
+export default function WeekStrip({ days, status, onDay }) {
   return (
-    <Card className="glance-lookahead-card gl-week" label="A Week at a Glance" actions={<CalendarStatus status={status} />}>
-      <div className="glance-lookahead-grid">
-        {days.map(d => (
-          <div key={d.date} className={`glance-look-day${d.isToday ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`}>
-            <div className="glance-look-dayname glance-tappable" {...tapProps(() => onDay(d.date))} title="See the whole day">
-              {d.label} <span className="glance-look-daynum">{d.dayNum}</span>
-            </div>
-            {d.weather && (
-              <span className="glance-look-weather" title={d.weather.condition}>
-                <WeatherIcon emoji={d.weather.icon} className="glance-look-weather-icon" />
-                <span className="glance-look-weather-hi">{d.weather.high != null ? `${d.weather.high}°` : '—'}</span>
-                {d.weather.low != null && <span className="glance-look-weather-lo">{d.weather.low}°</span>}
+    <Card className="gl-week" label="The Week Ahead" actions={<CalendarStatus status={status} />}>
+      <div className="gl-days">
+        {days.map(d => {
+          const tag = dayTag(d)
+          const clash = d.events.some(e => e.clash)
+          return (
+            <button key={d.date} type="button" className={`gl-daycard${d.isToday ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`}
+              onClick={() => onDay(d.date)} aria-label={`${d.isToday ? 'Today' : d.label} ${d.dayNum}: ${tag.text}${clash ? ', two things at once' : ''}`}>
+              <span className="gl-dc-dow">{d.label}</span>
+              <b className="gl-dc-num">{d.dayNum}</b>
+              {d.weather && (
+                <span className="gl-dc-weather" title={d.weather.condition}>
+                  <WeatherIcon emoji={d.weather.icon} className="gl-dc-icon" />
+                  <span>{d.weather.high != null ? `${d.weather.high}°` : ''}</span>
+                </span>
+              )}
+              <span className={`gl-dc-tag is-${tag.tone}`}>
+                {tag.text}{clash && <Icon name="alert" size="1em" className="gl-clash-icon" />}
               </span>
-            )}
-            <FitList className="glance-look-events" title={d.isToday ? 'Today' : `${d.label} ${d.dayNum}`}>
-              {d.events.length === 0
-                ? (d.openSunday
-                    ? <span className="gl-open-sunday glance-tappable" {...tapProps(() => onDay(d.date))}><Icon name="sparkle" size="1em" /> Open — adventure?</span>
-                    : <span className="glance-look-none">—</span>)
-                : d.events.map((ev, i) => (
-                    <span key={i} className={`glance-look-ev glance-tappable${ev.isSports ? ' is-sport' : ''}${ev.major ? ' is-major' : ''}${ev.routine ? ' is-routine' : ''}${ev.clash ? ' is-clash' : ''}`} {...tapProps(() => onOpen(ev))}>
-                      {ev.person && <span className="glance-look-ev-who" data-person={ev.person.toLowerCase()}>{ev.person}{ev.clash && <Icon name="alert" size="0.95em" className="gl-clash-icon" />}</span>}
-                      <span className="glance-look-ev-title">{ev.kind === 'tournament' && <Icon name="medal" size="1em" />} {ev.title}</span>
-                      {(ev.time || ev.leave) && (
-                        <span className="glance-look-ev-time">{ev.leave && <b className="gl-leave">Leave {ev.leave}</b>}{ev.leave && ev.time && ' · '}{ev.time && shortTime(ev.time)}</span>
-                      )}
-                    </span>
-                  ))}
-            </FitList>
-            {(d.dinner || d.plan) && (
-              <div className="gl-look-extra">
-                {d.plan && <span className="gl-look-plan"><Icon name="mountain" size="1em" /> {d.plan}</span>}
-                {d.dinner && <span className="gl-look-dinner"><Icon name="utensils" size="1em" /> {d.dinner}</span>}
-              </div>
-            )}
-          </div>
-        ))}
+              {d.dinner && <span className="gl-dc-dinner"><Icon name="utensils" size="1em" /> {d.dinner}</span>}
+            </button>
+          )
+        })}
       </div>
     </Card>
   )
 }
-

@@ -8,6 +8,7 @@
 //   ?season=winter|spring|summer|fall   ?hour=17.5   ?weather=snow|rain|cloudy|clear|fog|windy|storm|freezing
 //   ?scene=wrestling|cook|outings|make|nest|play|all   ?moment=garbage,tournament,bags,birthday,december,halloween,july4
 //   ?moon=new|crescent|first|gibbous|full|last (or the moon's age in days, 0–29.5)
+//   ?collection=everyday|relaxation|wrestling|adventure|travel|birthday|movie|celebration (the picture)
 //   ?saver=1 (open the screensaver now)   ?idle=20 (screensaver after 20 seconds)
 import { WEATHER_CONFIG } from '../api/scripts'
 
@@ -171,10 +172,3 @@ export function sunLine(sky = getSky()) {
   const left = s.set - s.h, hrs = Math.floor(left), mins = Math.round((left - hrs) * 60)
   return { night: false, text: `Sunset ${fmtClock(s.set)} · ${hrs ? `${hrs} hr ` : ''}${mins} min of light left` }
 }
-
-// ── Pause the top bar's scene while the screensaver's is up ──
-let saverOpen = false
-const listeners = new Set()
-export const isSaverOpen = () => saverOpen
-export function setSaverOpen(v) { saverOpen = v; listeners.forEach(fn => fn()) }
-export function onSaverChange(fn) { listeners.add(fn); return () => listeners.delete(fn) }
