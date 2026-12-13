@@ -105,9 +105,9 @@ function SnowCap({ quad, cover }) {
   const t = 0.3 + 0.5 * cover
   const L = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
   const edge = []
-  const n = 7
+  const n = 18
   for (let i = 0; i <= n; i++) {
-    const u = i / n, wob = 0.9 + 0.1 * ((i * 37) % 5) / 4 + (i % 2 ? -0.07 : 0.05)
+    const u = i / n, wob = .94 + .045 * Math.sin(13 * u) + .025 * Math.sin(31 * u)
     edge.push(L(L(r0, e0, Math.min(1, t * wob)), L(r1, e1, Math.min(1, t * wob)), u))
   }
   return <polygon points={pts([...[r0, r1].map(q => p(...q)), ...edge.reverse().map(q => p(...q))])} style={fill('snow')} />
@@ -124,6 +124,7 @@ export function GableRoof({ x, y, w, d, z, rise, over = 0.35, left = 'roof-l', e
   const slope = [[x0, ym, z + rise], [x1, ym, z + rise], [x1, y1, ez], [x0, y1, ez]]
   return (
     <g>
+      <Poly p={[[x0, y - over, ez], [x1, y - over, ez], [x1, ym, z + rise], [x0, ym, z + rise]]} f="roof-r" />
       <Poly p={[[x + w, y, z], [x + w, y + d, z], [x + w, ym, z + rise]]} f={end} />
       <Poly p={slope} f={left} />
       {[0.28, 0.5, 0.72].map(t => <Ln key={t} a={[x0, ym + (y1 - ym) * t, z + rise + (ez - z - rise) * t]} b={[x1, ym + (y1 - ym) * t, z + rise + (ez - z - rise) * t]} color="rgba(12,24,44,.17)" />)}
@@ -146,9 +147,12 @@ export function GableFront({ x, y, w, d, z, rise, over = 0.3, end = 'wall-l', sn
   const ws = useWorldState()
   const cover = snow ?? ws.snow
   const x0 = x - over, x1 = x + w + over, y0 = y - over, y1 = y + d + over, xm = x + w / 2, ez = z - 3
+  const left = [[xm, y0, z + rise], [xm, y1, z + rise], [x0, y1, ez], [x0, y0, ez]]
   const slope = [[xm, y0, z + rise], [xm, y1, z + rise], [x1, y1, ez], [x1, y0, ez]]
   return (
     <g>
+      <Poly p={left} f="roof-l" />
+      <SnowCap quad={left} cover={cover} />
       <Poly p={slope} f="roof-r" />
       {[0.3, 0.55, 0.78].map(t => <Ln key={t} a={[xm + (x1 - xm) * t, y0, z + rise + (ez - z - rise) * t]} b={[xm + (x1 - xm) * t, y1, z + rise + (ez - z - rise) * t]} color="rgba(12,24,44,.2)" />)}
       <SnowCap quad={slope} cover={cover} />
@@ -158,26 +162,6 @@ export function GableFront({ x, y, w, d, z, rise, over = 0.3, end = 'wall-l', sn
       <Poly p={[[x0, y1, ez], [xm, y1, z + rise + 1], [xm, y1, z + rise - 3], [x0, y1, ez - 4]]} f="trim" />
       <Poly p={[[xm, y1, z + rise + 1], [x1, y1, ez], [x1, y1, ez - 4], [xm, y1, z + rise - 3]]} f="trim-r" />
       <Poly p={[[x0, y1, ez - 4], [x1, y1, ez - 4], [x1, y1, ez - 8], [x0, y1, ez - 8]]} f="trim" opacity={0.0} />
-    </g>
-  )
-}
-
-// A hip roof over a rectangle that leans on a wall at y0 (a porch): a low
-// slope toward the viewer and one toward the right, both ending in trim.
-export function HipRoof({ x, w, y0, y1, ze, rise, over = 0.3, snow }) {
-  const ws = useWorldState()
-  const cover = snow ?? ws.snow
-  const xa = x - over, xb = x + w + over, yf = y1 + over, rd = Math.min((yf - y0) * 0.55, w * 0.3)
-  const front = [[xa + rd, y0, ze + rise], [xb - rd, y0, ze + rise], [xb, yf, ze], [xa, yf, ze]]
-  return (
-    <g>
-      <Poly p={[[xb - rd, y0, ze + rise], [xb, yf, ze], [xb, y0, ze + rise * 0.15]]} f="roof-r" />
-      <Poly p={front} f="roof-l" />
-      <Poly p={front} f="glint" opacity={0.14} />
-      {[0.33, 0.66].map(t => <Ln key={t} a={[xa + rd * (1 - t), y0 + (yf - y0) * t, ze + rise * (1 - t)]} b={[xb - rd * (1 - t), y0 + (yf - y0) * t, ze + rise * (1 - t)]} color="rgba(12,24,44,.17)" />)}
-      <SnowCap quad={front} cover={cover} />
-      <Poly p={[[xa, yf, ze], [xb, yf, ze], [xb, yf, ze - 4], [xa, yf, ze - 4]]} f="trim" />
-      <Poly p={[[xb, yf, ze], [xb, y0, ze + rise * 0.15], [xb, y0, ze + rise * 0.15 - 4], [xb, yf, ze - 4]]} f="trim-r" />
     </g>
   )
 }
@@ -201,6 +185,7 @@ export function Shadow({ x, y, rx = 30, ry = 12, dx = 8 }) {
 // (--w-glow says how lit it is).
 export function Win({ axis = 'y', at, a, b, z, h = 26, lit = true, tv = false, sill = true, panes = 2 }) {
   const { p, detail, s } = useCam()
+  const trim = useFillName()('trim')
   const P = (u, zz) => (axis === 'y' ? [u, at, zz] : [at, u, zz])
   const f = Math.min(0.075, (b - a) * 0.07)
   const quad = [P(a, z), P(b, z), P(b, z + h), P(a, z + h)]
@@ -213,11 +198,13 @@ export function Win({ axis = 'y', at, a, b, z, h = 26, lit = true, tv = false, s
   }
   return (
     <g className="w-win">
+      <Shade p={[P(a, z - 2), P(b + .11, z - 4), P(b + .11, z + h - 3), P(a, z + h)]} />
       <Poly p={quad} f="trim" />
+      <Poly p={[P(a - .06, z + h), P(b + .06, z + h), P(b + .06, z + h + 2), P(a - .06, z + h + 2)]} f="door" />
       <Poly p={inset} f="glass" />
       <Poly p={glint} f="glint" opacity={0.5} />
       {lit && <Poly p={inset} f="lamp" className={tv ? 'w-tv' : 'w-lit'} />}
-      {bars.map(([a2, b2], i) => { const [x1, y1] = p(...a2), [x2, y2] = p(...b2); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: 'var(--w-trim)', strokeWidth: 1.5 * Math.max(1, Math.sqrt(s)) }} /> })}
+      {bars.map(([a2, b2], i) => { const [x1, y1] = p(...a2), [x2, y2] = p(...b2); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: `var(--w-${trim})`, strokeWidth: 1.5 * Math.max(1, Math.sqrt(s)) }} /> })}
       {sill && <Poly p={[P(a - f, z), P(b + f, z), P(b + f, z - 3), P(a - f, z - 3)]} f="trim" />}
     </g>
   )

@@ -1,3 +1,4 @@
+import Illustration from './Illustration'
 // ── Family belongings and activity objects ────────────────────────────
 // A registry: id → a small vector drawing whose origin is where it touches
 // the ground. The director (director.js) says which ids appear and where;
@@ -7,80 +8,23 @@
 // only the light overlay changes them, never the season.
 const sh = <ellipse cx="3" cy="2" rx="22" ry="6.5" fill="rgba(20,28,44,.2)" />
 
-const Duffel = () => (
-  <g>
-    <ellipse cx="4" cy="2" rx="30" ry="6.5" fill="rgba(20,28,44,.22)" />
-    {/* the handles and strap */}
-    <path d="M-12 -30 Q-8 -46 0 -46 Q8 -46 12 -30" stroke="#2a2233" strokeWidth="4.2" fill="none" strokeLinecap="round" />
-    <path d="M-24 -22 Q-4 -41 24 -22" stroke="#3a2f4a" strokeWidth="2.4" fill="none" />
-    {/* the body: a rounded barrel with end caps, lit on top */}
-    <path d="M-30 -6 L-30 -24 Q-30 -34 -18 -34 L18 -34 Q30 -34 30 -24 L30 -6 Q30 2 20 2 L-20 2 Q-30 2 -30 -6Z" fill="#6b3fa6" />
-    <path d="M-30 -24 Q-30 -34 -18 -34 L18 -34 Q30 -34 30 -24 L30 -20 L-30 -20Z" fill="#8559c2" />
-    <path d="M18 -34 Q30 -34 30 -24 L30 -6 Q30 2 20 2 L14 2 L14 -34Z" fill="#552f8a" />
-    <path d="M-30 -24 Q-30 -34 -18 -34 L-14 -34 L-14 2 L-20 2 Q-30 2 -30 -6Z" fill="#552f8a" />
-    {/* two white stripes, the zipper, and a logo */}
-    <rect x="-22" y="-34" width="3.2" height="36" fill="#f4f1fa" />
-    <rect x="-17" y="-34" width="1.8" height="36" fill="#f4f1fa" />
-    <rect x="9" y="-34" width="1.8" height="36" fill="#f4f1fa" />
-    <rect x="13.5" y="-34" width="3.2" height="36" fill="#f4f1fa" />
-    <path d="M-12 -28 H8" stroke="#2f1d4d" strokeWidth="1.6" />
-    <circle cx="-4" cy="-14" r="6" fill="#f4f1fa" /><path d="M-7 -14 h6 M-4 -17 v6" stroke="#6b3fa6" strokeWidth="1.8" />
-  </g>
-)
-const Shoes = () => (
-  <g>
-    <ellipse cx="3" cy="2" rx="34" ry="6" fill="rgba(20,28,44,.2)" />
-    {[0, 1].map(i => (
-      <g key={i} transform={`translate(${i ? 18 : -18} ${i ? -3 : 0})`}>
-        {/* sole, high-top upper, toe, laces, ankle strap, white stripe */}
-        <path d="M-17 1 L-17 -3 L19 -3 Q22 -3 21 0 L20 3 L-16 3Z" fill="#f4f1fa" />
-        <path d="M-17 -3 L-17 -28 Q-17 -31 -13 -31 L-6 -31 L-3 -20 L8 -14 Q18 -11 20 -5 L20 -3Z" fill="#7a47b8" />
-        <path d="M-3 -20 L8 -14 Q18 -11 20 -5 L20 -3 L-3 -3Z" fill="#8f5bd0" />
-        <path d="M-14 -26 L-8 -26 M-14 -22 L-6 -22 M-12 -18 L-4 -18 M-6 -14 L2 -12 M-1 -11 L6 -9" stroke="#f4f1fa" strokeWidth="1.7" />
-        <path d="M-17 -12 Q-4 -8 -3 -20" stroke="#f4f1fa" strokeWidth="2.4" fill="none" />
-        <path d="M-17 -28 Q-17 -31 -13 -31 L-6 -31" stroke="#4b2a7a" strokeWidth="2.2" fill="none" />
+function belonging(name, width, height) {
+  return function Item() {
+    return (
+      <g>
+        <ellipse cx="2" cy="-1" rx={width * .48} ry={width * .09} style={{ fill: 'var(--w-shadow)' }} />
+        <Illustration name={name} width={width} height={height} className="w-art" />
       </g>
-    ))}
-  </g>
-)
-const Headgear = () => (
-  <g>
-    <ellipse cx="3" cy="2" rx="22" ry="5" fill="rgba(20,28,44,.2)" />
-    {/* a shell with two ear guards, straps and a chin cup */}
-    <path d="M-18 -2 Q-22 -24 0 -26 Q22 -24 18 -2 Q14 -9 0 -9 Q-14 -9 -18 -2Z" fill="#eceaf2" />
-    <path d="M-18 -2 Q-22 -24 0 -26 L0 -9 Q-14 -9 -18 -2Z" fill="#fafafc" />
-    <circle cx="-17" cy="-8" r="7.5" fill="#cfcbdb" /><circle cx="-17" cy="-8" r="4.6" fill="#8c86a0" />
-    <circle cx="17" cy="-8" r="7.5" fill="#bdb8cc" /><circle cx="17" cy="-8" r="4.6" fill="#78728c" />
-    <path d="M-10 -24 L-8 -8 M0 -26 L0 -9 M10 -24 L8 -8" stroke="#6b3fa6" strokeWidth="3.2" />
-    <path d="M-14 -1 Q0 6 14 -1" stroke="#6b3fa6" strokeWidth="2.6" fill="none" />
-    <ellipse cx="0" cy="3" rx="6" ry="3.4" fill="#d8d4e4" />
-  </g>
-)
-const Bench = () => (
-  <g>
-    <ellipse cx="6" cy="2" rx="40" ry="6" fill="rgba(20,28,44,.2)" />
-    {/* legs, seat, back slats */}
-    <rect x="-34" y="-18" width="4.6" height="19" fill="#7a5130" /><rect x="29" y="-18" width="4.6" height="19" fill="#6b4529" />
-    <rect x="-37" y="-24" width="74" height="7" rx="1.5" fill="#a56f3f" /><rect x="-37" y="-18" width="74" height="2.4" fill="#7c5230" />
-    <rect x="-35" y="-52" width="70" height="4.4" rx="1" fill="#a56f3f" /><rect x="-35" y="-45" width="70" height="4.4" rx="1" fill="#a56f3f" /><rect x="-35" y="-38" width="70" height="4.4" rx="1" fill="#a56f3f" />
-    <rect x="-35" y="-54" width="4.4" height="32" fill="#7c5230" /><rect x="30" y="-54" width="4.4" height="32" fill="#6b4529" />
-    {/* a plaid blanket over the arm and a cream pillow */}
-    <path d="M-26 -50 L-6 -50 L0 -24 L-22 -24Z" fill="#b5455c" /><path d="M-24 -44 H-2 M-23 -36 H-1 M-22 -30 H-1 M-18 -50 L-16 -24 M-10 -50 L-6 -24" stroke="#ecd9b8" strokeWidth="1.8" opacity=".85" />
-    <path d="M-26 -50 L-6 -50" stroke="#7a2a3c" strokeWidth="2" />
-    <path d="M6 -46 Q8 -52 20 -52 Q30 -52 30 -44 L28 -30 Q16 -26 8 -30Z" fill="#f1e6cc" /><path d="M8 -44 Q18 -48 28 -44" stroke="#d9c9a4" strokeWidth="1.6" fill="none" />
-  </g>
-)
-const Suitcase = ({ c = '#1f8f96' }) => (
-  <g>
-    {sh}
-    <rect x="-17" y="-40" width="34" height="40" rx="5" fill={c} />
-    <rect x="-17" y="-40" width="34" height="9" rx="4" fill="rgba(255,255,255,.18)" />
-    <path d="M-6 -40 v-6 h12 v6" stroke="#23303a" strokeWidth="3" fill="none" />
-    <path d="M-9 -28 v26 M9 -28 v26" stroke="rgba(0,0,0,.2)" strokeWidth="1.4" />
-    <circle cx="-11" cy="2" r="2.6" fill="#23303a" /><circle cx="11" cy="2" r="2.6" fill="#23303a" />
-  </g>
-)
-const Luggage = () => (<g><g transform="translate(-14 0)"><Suitcase /></g><g transform="translate(18 1) scale(.78)"><Suitcase c="#d4793a" /></g></g>)
+    )
+  }
+}
+const Duffel = belonging('duffel', 53, 38)
+const Shoes = belonging('shoes', 32, 23)
+const Headgear = belonging('headgear', 22, 23)
+const Bench = belonging('bench', 56, 40)
+const Plant = belonging('plant', 36, 40)
+const Luggage = belonging('luggage', 30, 53)
+
 const Camping = () => (
   <g>
     <ellipse cx="6" cy="2" rx="46" ry="10" fill="rgba(20,28,44,.2)" />
@@ -90,22 +34,10 @@ const Camping = () => (
     <g transform="translate(-48 0)"><path d="M-9 -2 L-6 -22 H8 L11 -2 M-6 -22 L-10 -34 M8 -22 L12 -34" stroke="#3a4a5c" strokeWidth="3" fill="none" /><rect x="-8" y="-24" width="17" height="6" fill="#6f8fb0" /></g>
   </g>
 )
-const Toolbox = () => (
-  <g>
-    {sh}
-    <rect x="-18" y="-20" width="36" height="20" rx="3" fill="#c0392b" /><rect x="-18" y="-20" width="36" height="6" rx="3" fill="#d95545" />
-    <path d="M-8 -20 v-7 h16 v7" stroke="#3a3f47" strokeWidth="3" fill="none" />
-    <rect x="-3" y="-12" width="6" height="5" fill="#3a3f47" />
-    <g transform="translate(26 0) rotate(-30)"><rect x="-1.6" y="-26" width="3.2" height="26" fill="#8b5a2b" /><rect x="-7" y="-30" width="14" height="6" rx="1" fill="#6c7782" /></g>
-  </g>
-)
-const Books = () => (
-  <g>
-    {sh}
-    <rect x="-16" y="-8" width="32" height="8" rx="1.5" fill="#2f5d8a" /><rect x="-13" y="-16" width="28" height="8" rx="1.5" fill="#b9553c" /><rect x="-15" y="-23" width="27" height="7" rx="1.5" fill="#d8c27a" />
-    <path d="M-12 -4 h20 M-9 -12 h20" stroke="rgba(255,255,255,.4)" strokeWidth="1" />
-  </g>
-)
+const Toolbox = belonging('tools', 42, 37)
+const Books = belonging('books', 26, 21)
+const Coffee = belonging('coffee', 15, 15)
+
 const Blanket = () => (
   <g>
     {sh}
@@ -116,9 +48,7 @@ const Blanket = () => (
 )
 const Mug = () => (
   <g>
-    <ellipse cx="2" cy="1" rx="12" ry="4" fill="rgba(20,28,44,.2)" />
-    <rect x="-8" y="-16" width="16" height="16" rx="3" fill="#f2efe6" /><path d="M8 -12 q8 0 8 6 q0 6 -8 6" stroke="#f2efe6" strokeWidth="3" fill="none" />
-    <ellipse cx="0" cy="-16" rx="8" ry="2.4" fill="#5b3a29" />
+    <Coffee />
     <path className="w-steam" d="M-3 -22 q-3 -5 0 -9 q3 -4 0 -9" stroke="rgba(255,255,255,.7)" strokeWidth="1.8" fill="none" strokeLinecap="round" />
   </g>
 )
@@ -181,13 +111,6 @@ const Chair = () => (
     <path d="M-14 -22 L-16 0 M14 -22 L16 0 M-14 -22 H14" stroke="#8a5a34" strokeWidth="3.2" fill="none" />
     <path d="M-18 -26 Q0 -34 18 -26 L16 -14 H-16Z" fill="#c05a43" opacity=".95" />
     <path d="M-18 -14 H18" stroke="#8a5a34" strokeWidth="3.4" />
-  </g>
-)
-const Plant = () => (
-  <g>
-    {sh}
-    <path d="M-10 -14 H10 L8 0 H-8Z" fill="#b8613f" />
-    <g fill="#4f9a4a">{[[-8, -24, -30], [0, -30, 0], [8, -24, 30]].map(([a, b, r], i) => <ellipse key={i} cx={a} cy={b} rx="5" ry="11" transform={`rotate(${r} ${a} ${b + 8})`} />)}</g>
   </g>
 )
 const Bike = () => (<g>{sh}<circle cx="-14" cy="-10" r="10" fill="none" stroke="#2b3138" strokeWidth="2.4" /><circle cx="14" cy="-10" r="10" fill="none" stroke="#2b3138" strokeWidth="2.4" /><path d="M-14 -10 L-2 -26 H8 L14 -10 M-2 -26 L2 -10 H-14 M8 -26 l-2 -6 h6" stroke="#3b8fd9" strokeWidth="2.6" fill="none" /></g>)

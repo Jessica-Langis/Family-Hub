@@ -1,0 +1,137 @@
+/* Shared surfaces inherit the current light and season. */
+:root {
+  --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --hairline: color-mix(in srgb, var(--border) 53%, transparent);
+  --lift: 0 3px 12px color-mix(in srgb, var(--text) 6%, transparent);
+}
+body { font-family: 'DM Sans', system-ui, sans-serif; }
+:is(.section-title,.topbar-brand,.gl-brief-text,.out-card-name,.wr-row-title,.rc-item-title,.rf-title,.saver-event-title) {
+  font-family: var(--font-display);
+  letter-spacing: -.025em;
+  line-height: 1.17;
+}
+.panel, .gl-card, .rf-card, .ib-item, .out-card, .un-pick-card, .rc-land-card, .modal {
+  border-radius: 16px;
+  border-color: var(--hairline);
+  box-shadow: var(--lift);
+}
+.section-header { border-color: var(--hairline); }
+:is(input:not([type]),input[type=text],input[type=search],select,textarea) {
+  border-radius: 11px;
+  font-family: inherit;
+}
+:where(button,input,textarea,select):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:enabled:active { filter: brightness(.92); }
+.bottom-nav {
+  border-color: var(--hairline);
+  padding: 5px max(4px, 1vw);
+  gap: 3px;
+}
+.bottom-nav .nav-tab {
+  min-width: 0;
+  padding: 0;
+  border-radius: 13px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.nav-tab.active { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.nav-tab.active::after { display: none; }
+@media (min-width: 900px) {
+  .bottom-nav .nav-tab { flex-direction: row; gap: .55em; font-size: var(--fs-md); }
+}
+@media (max-width: 640px) {
+  :root { --nav-h: calc(66px + env(safe-area-inset-bottom)); }
+  .bottom-nav { padding: 4px 1px calc(4px + env(safe-area-inset-bottom)); gap: 0; }
+  .nav-label { font-size: clamp(10px, 3vw, 13px); overflow-wrap: anywhere; }
+  .sh-big-name, .as-switch-btn, .out-view { min-height: 44px; }
+}
+.gl-top { background: linear-gradient(#10233794,transparent); }
+.gl-views { gap: 3px; padding: 4px; background: #12243bc9; border-radius: 18px; }
+.gl-views .gl-view { border: none; background: transparent; backdrop-filter: none; border-radius: 14px; }
+.gl-views .is-on { color: var(--text); background: var(--surface); }
+.gl-outlook .gl-od { border-color: transparent; border-radius: 11px; }
+.gl-outlook .gl-od.is-important { box-shadow: inset 0 3px var(--accent5); }
+.gl-outlook .gl-od.is-today { background: var(--surface); box-shadow: inset 4px 0 var(--accent); }
+.gl-od-head { font-variant-numeric: tabular-nums; }
+@media (min-width: 1000px) and (orientation: landscape) {
+  .gl-stage[data-ribbon] .gl-ribbon {
+    background: linear-gradient(transparent, var(--bg) 19%, var(--bg));
+    border: 0;
+    padding-top: 0;
+  }
+  .gl-ribbon::before {
+    content: ''; position: absolute; inset: -6vh 0 80%; z-index: -1;
+    background: linear-gradient(transparent,var(--bg) 61%);
+    pointer-events: none;
+  }
+}
+.saver .saver-scrim {
+  background: linear-gradient(180deg,#0c1b308a,transparent 26%, transparent 56%,#071525e8);
+}
+.saver-cw, .saver-event-time { font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
+.rc-landing { gap: 1.3em; }
+.rc-land-row { gap: .65em; }
+.rc-land-row .rc-land-card { background: linear-gradient(140deg,var(--surface),var(--surface2)); padding: .85em; }
+.rc-land-icon :is(img,.rc-icon) { width: 2.3em; height: 2.3em; object-fit: cover; border-radius: 12px; }
+.rc-detail-title, .rc-land-name { font-family: Georgia, serif; font-size: var(--fs-lg); }
+.as-switch, .out-views { background: var(--surface2); border-radius: 16px; padding: 4px; }
+.as-switch .as-switch-btn, .out-views .out-view { border-radius: 12px; border-color: transparent; }
+.as-switch-btn.is-on, .out-view.is-on { background: var(--accent); color: var(--on-accent); box-shadow: var(--lift); }
+.ib-item, .rf-card { border-inline-start: 4px solid var(--accent); }
+.un-pick-card, .out-cards .out-card {
+  background: linear-gradient(155deg,color-mix(in srgb,var(--accent6) 12%,var(--surface)),var(--surface) 52%);
+}
+.out-card-name { font-size: var(--fs-xl); }
+.wishlist-panel[data-person] .section-header {
+  background: linear-gradient(100deg,color-mix(in srgb,var(--person) 15%,transparent),transparent);
+  border-radius: 10px;
+  padding-inline: .5em;
+}
+.wishlist-panel[data-person] .section-title { color: var(--text); }
+.wr-row-date { border-radius: 10px; background: var(--surface2); font-variant-numeric: tabular-nums; }
+.wr-row.is-selected { box-shadow: inset 4px 0 var(--accent2); }
+.wr-row .wr-row-num { font-size: var(--fs-xl); }
+
+.topbar { border: 0; background: transparent; }
+.topbar .topbar-brand { display: flex; gap: .75em; align-items: center; }
+.topbar .topbar-brand span { border-inline-start: 1px solid var(--border); padding-inline-start: 1em; }
+.as-switch { max-width: 1240px; width: 100%; margin-inline: auto; }
+.as-section-head { padding-block: .5em; }
+.as-section-body .hh-task { border-bottom: 1px solid var(--hairline); padding-block: .7em; }
+.as-scroll .as-empty { padding: 1em; font-style: normal; text-align: center; }
+.as-quick, .as-filters .as-chip:not(.is-on) { border-color: var(--hairline); }
+.out-card-body { background: linear-gradient(115deg,color-mix(in srgb,var(--tint) 9%,transparent),transparent 66%); }
+.out-card-top { padding-bottom: .4em; }
+.out-card .out-card-icon { width: 2.6em; height: 2.6em; }
+.wp-days .wp-day { background: var(--surface); border-color: var(--hairline); }
+.wp-days .is-today { background: var(--surface2); }
+.rc-item-title { line-height: 1.35; }
+@media (min-width: 900px) and (min-height: 760px) {
+  html:not([data-tab=glance]) #root { padding-inline: 1.4vw; gap: 12px; }
+  .panel .section-header { padding: .85em 1.1em; }
+  .rc-land-row { grid-template-columns: repeat(auto-fit,minmax(min(13em,100%),1fr)); }
+  .rc-land-row .rc-land-card { padding: 1em; gap: .35em; }
+  .rc-land-icon :is(img,.rc-icon) { width: 3em; height: 3em; }
+  .wp-days .wp-day { padding: 1em; }
+  .wr-row { padding-block: .78em; }
+  .wr-row .wr-row-date { padding: .4em; }
+  .out-cards .out-card-body { padding: 1.05em; gap: .5em; }
+  .as-switch-btn { flex: 1; justify-content: center; }
+  .wishlists-content { gap: 14px; }
+}
+@media (max-width: 640px) {
+  .as-switch { flex-wrap: wrap; }
+  .as-switch .as-switch-btn { flex: auto; justify-content: center; padding-inline: 7px; font-size: var(--fs-sm); }
+  .gl-od .gl-od-text { flex-basis: 8em; }
+  .gl-od .gl-od-prep { flex-basis: 100%; }
+  .topbar .topbar-brand { gap: .4em; }
+}
+
+.overlay-box, .gl-sheet { border-color: var(--hairline); box-shadow: 0 16px 55px #091b3333; }
+.wishlist-panel .reminder-item { border-color: var(--hairline); }
+.wishlist-panel .reminder-dot { width: .55em; height: .55em; border-radius: 50%; }
+@media (max-width: 640px) {
+  .out-page .out-views { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .out-views .out-view { min-width: 0; padding: 5px 8px; white-space: normal; }
+  .out-view small { overflow-wrap: anywhere; }
+}

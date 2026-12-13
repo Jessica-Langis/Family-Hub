@@ -6,6 +6,7 @@ import { startVersionCheck } from './utils/version'
 import { startSafeReload } from './utils/safeReload'
 import './styles/tokens.css'
 import './styles/global.css'
+import './styles/presentation.css'
 
 startVersionCheck()
 startSafeReload()

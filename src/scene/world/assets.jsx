@@ -1,176 +1,76 @@
-import { useCam, useWorldState, Poly, Ln, Box, Siding, Board, GableRoof, GableFront, HipRoof, CastShadow, Win, Look, fill } from './iso'
+import Illustration from './Illustration'
+import { useCam, useWorldState, Poly, Ln, Box, Siding, Board, GableRoof, GableFront, CastShadow, Win, Look, fill } from './iso'
 
 // ── Reusable assets ───────────────────────────────────────────────────
 // Each is drawn through whichever camera is current (iso.jsx), so the same
 // house, trees and truck appear in all three views from their own angle.
-// Foliage is grouped blobs with a highlight and a shade, not single solid
-// shapes; buildings are layered: siding, corner boards, trim, framed
-// windows, a fascia on every roof edge. Colors are palette variables; a
-// building's own colors come from its "look" (property.js).
-
 const hash = n => { let t = (n * 2654435761) >>> 0; t ^= t >>> 15; return (t % 1000) / 1000 }
-const FLOWER = { purple: '#a572d6', pink: '#ee86b0', white: '#f4f2ec', yellow: '#f3c845', red: '#d9534f' }
-
-// ── Trees ──
-// 'round' (a broad deciduous tree: trunk with a fork, a canopy of grouped
-// leaf clusters, lit on the upper left), 'pine' (layered boughs with a
-// shaded side). In winter the deciduous trees are bare branches carrying
-// snow; the pines stay green. `seed` varies the sway.
-const CANOPY = {
-  base: [[-22, -54, 17], [2, -46, 20], [24, -52, 17], [-13, -70, 17], [15, -70, 17], [2, -86, 16], [-26, -70, 12], [28, -70, 11]],
-  mid: [[-16, -58, 15], [12, -56, 16], [-3, -72, 17], [-20, -76, 11], [19, -78, 11], [4, -92, 12]],
-  hi: [[-14, -80, 8], [-3, -95, 8], [-24, -64, 6], [8, -84, 6], [-8, -66, 6]],
-  dark: [[14, -48, 7], [24, -60, 6], [-2, -56, 5]],
-}
-function Branches({ snow, winter }) {
-  return (
-    <g style={{ stroke: 'var(--w-bare)', strokeWidth: 3.2, strokeLinecap: 'round', fill: 'none' }}>
-      <path d="M0 -30 L-18 -60 M0 -34 L4 -72 M1 -32 L20 -58 M-10 -50 L-26 -66 M-4 -58 L-12 -84 M8 -52 L24 -76 M3 -68 L-2 -92" />
-      {winter && snow > 0.2 && (
-        <g style={{ stroke: 'none', fill: 'var(--w-snow)' }}>
-          {[[-18, -61], [4, -73], [20, -59], [-26, -67], [-12, -85], [24, -77], [-2, -93]].map(([a, b], i) => <ellipse key={i} cx={a} cy={b} rx="5.5" ry="2.6" />)}
-        </g>
-      )}
-    </g>
-  )
-}
 export function Tree({ x, y, kind = 'round', s = 1, seed = 1, winter = false, still = false }) {
-  const { p, s: cs } = useCam()
+  const { p, s: cs, horizon } = useCam()
   const ws = useWorldState()
   const [px, py] = p(x, y, 0)
+  if (py < horizon || px < -150 || px > 1750) return null
   const k = s * cs
   const sway = { animationDelay: `${-hash(seed) * 6}s`, animationDuration: `${5 + hash(seed + 7) * 3}s` }
   const swayCls = still ? '' : 'w-sway'
-  if (kind === 'pine') {
-    const tiers = [[-100, -66, 15], [-86, -46, 22], [-68, -26, 29], [-48, -6, 35], [-28, 8, 40]]
-    const edge = (tip, base, half) => {
-      const out = [[0, tip]]
-      const n = 4, dy = (base - tip) / n
-      for (let i = 1; i <= n; i++) { out.push([-half * ((i - 0.45) / n) * 0.7, tip + dy * (i - 0.4)]); out.push([-half * (i / n), tip + dy * i]) }
-      for (let i = n; i >= 1; i--) { out.push([half * (i / n), tip + dy * i]); out.push([half * ((i - 0.45) / n) * 0.7, tip + dy * (i - 0.4)]) }
-      return out.map(q => q.join(',')).join(' ')
-    }
-    return (
-      <g transform={`translate(${px} ${py}) scale(${k})`}>
-        <ellipse cx="22" cy="4" rx="30" ry="8" style={{ fill: 'var(--w-shadow)' }} />
-        <polygon points="-4,0 4,0 2.4,-22 -2.4,-22" style={fill('bare')} />
-        <g className={swayCls} style={sway}>
-          {tiers.map(([tip, base, half], i) => (
-            <g key={i}>
-              <polygon points={edge(tip, base, half)} style={fill(i % 2 ? 'pine2' : 'pine')} />
-              <polygon points={`0,${tip} ${half * 0.62},${tip + (base - tip) * 0.6} ${half},${base} 0,${base}`} style={{ fill: 'rgba(6,24,30,.2)' }} />
-              <polygon points={`0,${tip} ${-half * 0.55},${tip + (base - tip) * 0.55} ${-half * 0.8},${base - 2} ${-half * 0.3},${base - 6}`} style={{ fill: 'rgba(255,255,230,.10)' }} />
-              {ws.snow > 0.25 && <polygon points={`0,${tip} ${-half * 0.34},${tip + (base - tip) * 0.34} ${-half * 0.12},${tip + (base - tip) * 0.3} 0,${tip + (base - tip) * 0.4} ${half * 0.14},${tip + (base - tip) * 0.3} ${half * 0.34},${tip + (base - tip) * 0.34}`} style={{ fill: 'var(--w-snow)', opacity: 0.9 }} />}
-            </g>
-          ))}
-        </g>
-      </g>
-    )
-  }
-  const orchard = kind === 'orchard'
-  const sc = orchard ? 0.55 : 1
+  const pine = kind === 'pine'
+  const scale = k * (kind === 'orchard' ? .44 : 1)
+  const height = (pine ? 133 : 107) + hash(seed) * 12
   return (
-    <g transform={`translate(${px} ${py}) scale(${k})`}>
-      <ellipse cx={22 * sc} cy="4" rx={34 * sc} ry={10 * sc} style={{ fill: 'var(--w-shadow)' }} />
-      <path d={orchard ? 'M-3 0 C-2.5 -8 -2 -14 -1.4 -22 L1.4 -22 C2 -14 2.5 -8 3 0Z' : 'M-6 0 C-5 -14 -3.6 -28 -2.6 -42 L2.6 -42 C3.6 -28 5 -14 6 0Z'} style={fill('bare')} />
+    <g transform={`translate(${px} ${py}) scale(${scale})`}>
+      <ellipse cx="20" cy="3" rx="40" ry="9" style={fill('shadow')} />
       <g className={swayCls} style={sway}>
-        {winter && !orchard ? <Branches snow={ws.snow} winter /> : (
-          <g transform={orchard ? 'translate(0 8) scale(.55)' : undefined}>
-            {CANOPY.base.map(([a, b, r], i) => <circle key={`b${i}`} cx={a} cy={b} r={r} style={fill(orchard ? 'orchard' : 'leaf2')} />)}
-            {CANOPY.mid.map(([a, b, r], i) => <circle key={`m${i}`} cx={a} cy={b} r={r} style={fill(orchard ? 'orchard' : 'leaf')} />)}
-            {!orchard && CANOPY.hi.map(([a, b, r], i) => <circle key={`h${i}`} cx={a} cy={b} r={r} style={fill('leaf3')} />)}
-            {CANOPY.dark.map(([a, b, r], i) => <circle key={`d${i}`} cx={a} cy={b} r={r} style={{ fill: 'rgba(8,28,20,.16)' }} />)}
-            {ws.snow > 0.25 && orchard && <circle cx="0" cy="-70" r="34" style={{ ...fill('snow'), opacity: 0.5 }} />}
-          </g>
+        <g transform={seed % 2 ? 'scale(-1 1)' : undefined}>
+          <Illustration name={pine ? 'fir' : winter ? 'bare' : 'maple'}
+            width={pine ? 83 : 116} height={height} className={pine || winter ? 'w-art' : 'w-art w-maple'} />
+        </g>
+        {pine && ws.snow > .2 && (
+          <path d="M0 -118l-9 16 10 -5 9 6Z M-5 -90l-14 11 13 -3 7 -6 13 6 -12 -11Z M-11 -57l-20 14 17 -4 10 -10Z"
+            style={fill('snow')} opacity={ws.snow} />
         )}
       </g>
     </g>
   )
 }
 
-// A rounded shrub: grouped masses, lit on top, shaded underneath, with a
-// few blooms in season
-export function Shrub({ x, y, s = 1, bloom = false, tone = 'shrub' }) {
-  const { p, s: cs } = useCam()
-  const ws = useWorldState()
-  const [px, py] = p(x, y, 0)
+// The same planting is seen at grid scale by all three cameras.
+export function Shrub({ x, y, s = 1, bloom = false, hedge = false }) {
+  const { p, s: scale } = useCam()
+  const { snow } = useWorldState()
+  const [px, py] = p(x, y)
+  const winter = !hedge && snow > .25
+  const name = winter ? 'juniper' : bloom ? 'flowers' : 'evergreen'
+  const k = scale * s
   return (
-    <g transform={`translate(${px} ${py}) scale(${s * cs})`}>
-      <ellipse cx="9" cy="2" rx="20" ry="5.5" style={{ fill: 'var(--w-shadow)' }} />
-      <circle cx="-10" cy="-9" r="10" style={fill('shrub2')} />
-      <circle cx="10" cy="-9" r="10" style={fill('shrub2')} />
-      <circle cx="0" cy="-14" r="12" style={fill(tone)} />
-      <circle cx="-5" cy="-18" r="6" style={fill('leaf3')} />
-      <circle cx="7" cy="-12" r="5" style={{ fill: 'rgba(8,28,20,.14)' }} />
-      {bloom && [[-9, -10], [3, -20], [10, -8], [-2, -7]].map(([a, b], i) => <circle key={i} cx={a} cy={b} r="2.3" style={fill('bloom')} />)}
-      {ws.snow > 0.3 && <ellipse cx="-1" cy="-24" rx="9" ry="3" style={fill('snow')} />}
-    </g>
-  )
-}
-
-// A few stones set along an edge: small, grey, lit on top
-function Stones({ x0, y0, x1, y1, n }) {
-  const { p, s } = useCam()
-  const out = []
-  for (let i = 0; i <= n; i++) {
-    const t = i / n, [px, py] = p(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0)
-    const r = (3.6 + 2.2 * hash(i * 7 + x0)) * s
-    out.push(<g key={i}><ellipse cx={px} cy={py} rx={r * 1.25} ry={r * 0.78} style={{ fill: '#9c9a92' }} /><ellipse cx={px - r * 0.2} cy={py - r * 0.25} rx={r * 0.85} ry={r * 0.45} style={{ fill: '#c6c3b8' }} /></g>)
-  }
-  return <g>{out}</g>
-}
-
-// A garden bed: mulch with stone edging, leafy clumps and flowers in season
-export function Bed({ x, y, w, d, flowers = ['pink', 'purple'], stones = true, season = 'summer' }) {
-  const { p, s, detail } = useCam()
-  const ws = useWorldState()
-  const bloomy = season === 'spring' || season === 'summer' || season === 'fall'
-  const n = Math.max(2, Math.round(w * 1.6))
-  const clumps = []
-  for (let i = 0; i < n; i++) {
-    const [px, py] = p(x + 0.3 + (w - 0.6) * ((i + 0.5) / n), y + d * (0.4 + 0.25 * (i % 2)), 0)
-    const col = FLOWER[flowers[i % flowers.length]]
-    clumps.push(
-      <g key={i} transform={`translate(${px} ${py}) scale(${s})`}>
-        <ellipse cx="0" cy="-5" rx="9" ry="6" style={fill('shrub2')} />
-        <ellipse cx="-3" cy="-8" rx="6" ry="5" style={fill('shrub')} />
-        {bloomy && [[-5, -12], [1, -15], [6, -11], [-1, -9], [4, -7]].map(([a, b], j) => <circle key={j} cx={a} cy={b} r={2.6} style={{ fill: col }} />)}
-        {ws.snow > 0.3 && <ellipse cx="0" cy="-11" rx="7" ry="2.4" style={fill('snow')} />}
+    <g transform={`translate(${px} ${py}) scale(${k})`}>
+      <ellipse cx="4" rx="23" ry="5" style={fill('shadow')} />
+      <g transform={Math.round(x * 10) % 2 ? 'scale(-1 1)' : undefined}>
+        <Illustration name={name} width={49} height={winter ? 28 : bloom ? 32 : 39} className="w-art" />
       </g>
-    )
-  }
-  return (
-    <g>
-      <Poly p={[[x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0]]} f="bed" />
-      {detail !== 'far' && stones && <Stones x0={x} y0={y + d} x1={x + w} y1={y + d} n={Math.round(w * 2.2)} />}
-      {clumps}
     </g>
   )
 }
 
-// A natural hedge along a lot line: a clipped body with a bumpy, lit top
-export function Hedge({ x0, y0, x1, y1 }) {
-  const { p, s, detail } = useCam()
-  const along = Math.abs(x1 - x0) > Math.abs(y1 - y0)
-  const x = Math.min(x0, x1), y = Math.min(y0, y1)
-  const w = along ? Math.abs(x1 - x0) : 0.7, d = along ? 0.7 : Math.abs(y1 - y0)
-  const bx = along ? x : x - 0.35
-  const bumps = []
-  if (detail !== 'far') {
-    const n = Math.round((along ? w : d) * 1.7)
-    for (let i = 0; i <= n; i++) {
-      const t = i / n
-      const [px, py] = p(along ? bx + w * t : bx + w / 2, along ? y + d / 2 : y + d * t, 26)
-      bumps.push(<circle key={i} cx={px} cy={py - 2 * s} r={(6.5 + 2 * hash(i + x0 * 3)) * s} style={fill(i % 2 ? 'leaf3' : 'shrub')} />)
-    }
-  }
+export function Bed({ x, y, w, d, season }) {
+  const n = Math.max(1, Math.round(w))
   return (
     <g>
-      <CastShadow x={bx} y={y} w={w} d={d} h={26} />
-      <Box x={bx} y={y} w={w} d={d} h={24} top="leaf3" left="shrub" right="shrub2" />
-      {bumps}
+      <Poly p={[[x,y], [x+w,y], [x+w,y+d], [x,y+d]]} f="bed" />
+      {Array.from({ length: n }, (_, i) => (
+        <Shrub key={i} x={x + w * (i + .5) / n} y={y + d * .86}
+          s={.56 + .11 * (i % 2)} bloom={season === 'summer' || season === 'spring'} />
+      ))}
     </g>
   )
+}
+
+// Overlap alternating silhouettes so the hedge follows the lot line.
+export function Hedge({ x0, y0, x1, y1 }) {
+  const count = Math.ceil(Math.hypot(x1 - x0, y1 - y0))
+  return Array.from({ length: count }, (_, i) => {
+    const t = (i + .5) / count
+    return <Shrub hedge key={i} x={x0 + t * (x1 - x0)} y={y0 + t * (y1 - y0)} s={.73 + .18 * Math.sin(i * 2)} />
+  })
 }
 
 // A wooden privacy fence run: boards, a top rail and posts. Runs along x
@@ -214,7 +114,7 @@ function Foundation({ x, y, w, d, h = 7 }) {
 export function House({ h, tvWindow = true, decor = {}, door = 12 }) {
   const { x, y, w, d, wallH, roofRise } = h
   const front = y + d, side = x + w
-  const g1 = 17, g2 = 80
+  const g1 = 17, g2 = 91
   const gx = 9.5, gw = 4.4 // the cross gable over the porch
   return (
     <Look name={h.look || 'home'}>
@@ -298,7 +198,29 @@ export function Lamp({ x, y, z, r = 46 }) {
   )
 }
 
-// The front porch: a deck, a hip roof on four columns with stone bases, a
+// Timber braces and the recessed face of the gable share the porch projection.
+function PorchTruss({ x, y, width, z }) {
+  const mid = x + width / 2
+  const edge = width / 2 + .28
+  const point = (u, h) => [mid + u, y, z + h]
+  return (
+    <g>
+      <Poly p={[point(-edge, 0), point(0, 26), point(edge, 0)]} f="trim" />
+      <Poly p={[point(-edge + .52, 0), point(0, 20), point(edge - .52, 0)]} f="wall-r" />
+      <Poly p={[point(-.07, 0), point(.07, 0), point(.07, 21), point(-.07, 21)]} f="door" />
+      {[-1, 1].map(side => (
+        <g key={side}>
+          <Poly p={[point(0, 0), point(side * .2, 0), point(side * 1.06, 10), point(side * .91, 11)]} f="door" />
+          <Poly p={[point(side * 1.25, -4), point(side * 1.51, -4), point(side * 2, -16), point(side * 2, -22)]} f="trim" />
+          <Ln a={point(side * edge, 0)} b={point(0, 26)} w={1.4} color="rgba(248,244,217,.7)" />
+        </g>
+      ))}
+      <Poly p={[point(-edge, 0), point(edge, 0), point(edge, -5), point(-edge, -5)]} f="trim" />
+    </g>
+  )
+}
+
+// The front porch: a deck, a timber gable on four columns with stone bases, a
 // framed door with a lantern, balusters, steps. It is built so the door
 // and the deck stay in view: the roof is open beneath and its eave is high.
 export function Porch({ p: pc, house, door = 12, decor = {} }) {
@@ -306,18 +228,16 @@ export function Porch({ p: pc, house, door = 12, decor = {} }) {
   const { x, w, depth, deck } = pc
   const wall = house.y + house.d
   const y1 = wall + depth, x1 = x + w
-  const colH = 62
+  const colH = 75
   const dx = door
-  const balusters = []
-  if (detail !== 'far') {
-    const run = (xa, xb) => { for (let u = xa + 0.15; u < xb - 0.05; u += 0.28) balusters.push(<Poly key={`${xa}-${u}`} p={[[u, y1 - 0.12, deck], [u + 0.07, y1 - 0.12, deck], [u + 0.07, y1 - 0.12, deck + 20], [u, y1 - 0.12, deck + 20]]} f="trim" />) }
-    run(x + 0.3, dx - 1.0); run(dx + 1.0, x1 - 0.3)
-  }
   return (
     <Look name={house.look || 'home'}>
       <CastShadow x={x} y={wall} w={w} d={depth} h={deck + 34} />
       <Box x={x} y={wall} w={w} d={depth} h={deck} top="wood" left="wood2" right="wood2" />
       {[0.2, 0.4, 0.6, 0.8].map(t => <Ln key={t} a={[x, wall + depth * t, deck]} b={[x1, wall + depth * t, deck]} color="rgba(40,24,12,.2)" />)}
+      {/* Shade beneath the projecting eave. */}
+      <Poly p={[[x, wall, deck + colH], [x1, wall, deck + colH], [x1, wall, deck + 24], [x + .42, wall, deck + 40]]}
+        f="shadow" opacity={.65} />
       {/* the door: trim frame, panel door with a glazed top, knob, mat */}
       <Poly p={[[dx - 0.66, wall, deck], [dx + 0.66, wall, deck], [dx + 0.66, wall, deck + 58], [dx - 0.66, wall, deck + 58]]} f="trim" />
       <Poly p={[[dx - 0.52, wall, deck], [dx + 0.52, wall, deck], [dx + 0.52, wall, deck + 54], [dx - 0.52, wall, deck + 54]]} f="door" />
@@ -326,24 +246,32 @@ export function Porch({ p: pc, house, door = 12, decor = {} }) {
       <Poly p={[[dx - 0.36, wall, deck + 6], [dx + 0.36, wall, deck + 6], [dx + 0.36, wall, deck + 26], [dx - 0.36, wall, deck + 26]]} f="door-r" opacity={0.55} />
       {(() => { const [kx, ky] = p(dx + 0.38, wall, deck + 28); return <circle cx={kx} cy={ky} r={2.1 * s} style={{ fill: '#262a33' }} /> })()}
       <Poly p={[[dx - 0.6, wall + 0.2, deck], [dx + 0.6, wall + 0.2, deck], [dx + 0.6, wall + 0.75, deck], [dx - 0.6, wall + 0.75, deck]]} f="mat" />
+      {[-.22, .22].map(u => (
+        <Box key={u} x={dx + u - .16} y={wall} w={.32} d={.04} z={deck + 8}
+          h={16} top="door-r" left="door" right="door-r" />
+      ))}
       {decor.wreath && <WreathAt x={dx} y={wall} z={deck + 38} />}
-      <Lamp x={dx + 1.1} y={wall} z={deck + 46} r={50} />
-      {/* the hip roof, then columns on stone bases at the front corners */}
-      <HipRoof x={x} w={w} y0={wall} y1={y1} ze={deck + colH + 2} rise={10} over={0.35} />
+      <Lamp x={dx + .85} y={wall} z={deck + 46} r={50} />
+      {/* the timber gable, then columns on stone bases at the front corners */}
+      <GableFront x={x} w={w} y={wall} d={depth} z={deck + colH + 5} rise={23} over={.28} vent={false} />
+      <PorchTruss x={x} y={y1 + .28} width={w} z={deck + colH + 2} />
       {[x + 0.22, x1 - 0.22].map(cx => (
         <g key={cx}>
           <Box x={cx - 0.22} y={y1 - 0.4} w={0.44} d={0.44} h={18} z={deck} top="stone" left="stone" right="stone-r" />
+          <Box x={cx - .25} y={y1 - .43} w={.5} d={.5} h={2} z={deck + 18} top="door" left="door" right="door-r" />
+          <Box x={cx - .23} y={y1 - .4} w={.46} d={.44} h={4} z={deck + colH - 5} top="trim" left="trim" right="trim-r" />
           <Box x={cx - 0.16} y={y1 - 0.34} w={0.32} d={0.32} h={colH - 18} z={deck + 18} top="trim" left="trim" right="trim-r" />
         </g>
       ))}
-      {/* railing: top rail, bottom rail, balusters, with the opening at the steps */}
-      {[[x + 0.3, dx - 1.0], [dx + 1.0, x1 - 0.3]].map(([a, b], i) => (
-        <g key={i}>
-          <Poly p={[[a, y1 - 0.12, deck + 19], [b, y1 - 0.12, deck + 19], [b, y1 - 0.12, deck + 22], [a, y1 - 0.12, deck + 22]]} f="trim" />
-          <Poly p={[[a, y1 - 0.12, deck + 3], [b, y1 - 0.12, deck + 3], [b, y1 - 0.12, deck + 5.5], [a, y1 - 0.12, deck + 5.5]]} f="trim" />
+      {/* Side rails leave the bench, steps and belongings in clear view. */}
+      {[x + .18, x1 - .18].map(u => (
+        <g key={u}>
+          <Box x={u - .07} y={wall} w={.14} d={depth - .24} z={deck + 20} h={3} left="trim" right="trim-r" />
+          {detail !== 'far' && [.35, .7, 1.05, 1.4, 1.75].map(t =>
+            <Box key={t} x={u - .035} y={wall + t} w={.07} d={.07} z={deck} h={20} left="trim" right="trim-r" />
+          )}
         </g>
       ))}
-      {balusters}
       {decor.lights && <PorchLights x={x} w={w} y={y1 + 0.3} z={deck + colH - 4} />}
       {/* steps: two treads, the lower one wider */}
       <Box x={dx - 1.05} y={y1} w={2.1} d={0.55} h={deck * 0.64} top="wood" left="wood2" right="wood2" />
@@ -356,12 +284,18 @@ export function Porch({ p: pc, house, door = 12, decor = {} }) {
 function PorchLights({ x, w, y, z }) {
   const { p, s } = useCam()
   const n = Math.round(w * 2.6)
-  const dots = []
+  const dots = [], cord = []
   for (let i = 0; i <= n; i++) {
     const t = i / n, [px, py] = p(x - 0.2 + (w + 0.4) * t, y, z - Math.sin(Math.PI * t) * 5)
-    dots.push(<circle key={i} cx={px} cy={py + 2 * s} r={2.6 * s} className="w-bulb" style={{ fill: ['#ffd36a', '#ffb457', '#ffe39a'][i % 3], animationDelay: `${-(i % 4) * 0.6}s` }} />)
+    cord.push([px, py])
+    dots.push(<circle key={i} cx={px} cy={py + 1.4 * s} r={1.6 * s} className="w-bulb" style={{ fill: ['#ffd36a', '#ffb457', '#ffe39a'][i % 3], animationDelay: `${-(i % 4) * 0.6}s` }} />)
   }
-  return <g>{dots}</g>
+  return (
+    <g>
+      <polyline points={cord.join(' ')} fill="none" stroke="#233041" strokeWidth={s * .5} />
+      {dots}
+    </g>
+  )
 }
 
 function WreathAt({ x, y, z }) {
@@ -375,42 +309,13 @@ function WreathAt({ x, y, z }) {
   )
 }
 
-// A pickup parked with its nose toward the street: a bed, a crew cab with a
-// slanted windshield, a hood, a grille and bumper toward the viewer's left,
-// wheels with wheel arches on the long side toward the right.
 export function Vehicle({ x, y }) {
   const { p, s } = useCam()
-  const W = 1.55, L = 3.7
-  const bedD = 1.0, cabD = 1.45, hoodD = L - bedD - cabD
-  const cabY = y + bedD, hoodY = cabY + cabD, fy = y + L
-  const wheel = wy => {
-    const [wx, wyy] = p(x + W, wy, 10)
-    return (
-      <g key={wy}>
-        <ellipse cx={wx} cy={wyy} rx={10.5 * s} ry={10.5 * s} style={{ fill: 'rgba(8,12,20,.5)' }} />
-        <ellipse cx={wx} cy={wyy + 1 * s} rx={8.6 * s} ry={8.6 * s} style={fill('tire')} />
-        <circle cx={wx} cy={wyy + 1 * s} r={4 * s} style={{ fill: '#b9c0ca' }} />
-        <circle cx={wx} cy={wyy + 1 * s} r={2 * s} style={{ fill: '#6d7580' }} />
-      </g>
-    )
-  }
+  const [px, py] = p(x + .9, y + 2.95)
   return (
-    <g>
-      <CastShadow x={x} y={y} w={W} d={L} h={56} />
-      <Box x={x} y={y} w={W} d={bedD} h={24} z={9} top="car2-top" left="car" right="car-r" />
-      <Box x={x + 0.1} y={y + 0.08} w={W - 0.2} d={bedD - 0.18} h={3} z={24} top="car2" left="car2" right="car2-r" />
-      <Box x={x} y={cabY} w={W} d={cabD - 0.4} h={40} z={9} top="car-top" left="car" right="car-r" />
-      <Box x={x} y={hoodY - 0.4} w={W} d={hoodD + 0.4} h={25} z={9} top="car-top" left="car" right="car-r" />
-      {/* the slanted windshield and the side windows */}
-      <Poly p={[[x + 0.1, hoodY - 0.4, 34], [x + W - 0.1, hoodY - 0.4, 34], [x + W - 0.1, hoodY - 0.4 - 0.45, 47], [x + 0.1, hoodY - 0.4 - 0.45, 47]]} f="glass" />
-      <Poly p={[[x + W, cabY + 0.14, 35], [x + W, hoodY - 0.55, 35], [x + W, hoodY - 0.55 - 0.1, 46], [x + W, cabY + 0.14, 46]]} f="glass" />
-      <Poly p={[[x + W, cabY + 0.14, 24], [x + W, hoodY - 0.5, 24], [x + W, hoodY - 0.5, 26.5], [x + W, cabY + 0.14, 26.5]]} f="car-r" opacity={0.6} />
-      {/* bumper, grille, headlights, plate */}
-      <Poly p={[[x - 0.05, fy, 9], [x + W + 0.05, fy, 9], [x + W + 0.05, fy, 16], [x - 0.05, fy, 16]]} f="chrome" />
-      <Poly p={[[x + 0.3, fy, 18], [x + W - 0.3, fy, 18], [x + W - 0.3, fy, 27], [x + 0.3, fy, 27]]} f="tire" />
-      {[0.5, 0.7].map(o => <Ln key={o} a={[x + 0.3 + (W - 0.6) * o, fy, 18]} b={[x + 0.3 + (W - 0.6) * o, fy, 27]} color="rgba(180,190,205,.5)" />)}
-      {[x + 0.08, x + W - 0.3].map((lx, i) => <Poly key={i} p={[[lx, fy, 19], [lx + 0.22, fy, 19], [lx + 0.22, fy, 25], [lx, fy, 25]]} f="headlight" />)}
-      {wheel(y + 0.7)}{wheel(y + L - 0.85)}
+    <g transform={`translate(${px} ${py}) scale(${s})`}>
+      <ellipse cx="5" cy="-7" rx="72" ry="14" style={fill('shadow')} />
+      <Illustration name="truck" width={123} height={72} className="w-art" />
     </g>
   )
 }
@@ -456,6 +361,16 @@ export function Mailbox({ x, y }) {
 export function Neighbor({ n }) {
   const { x, y, w, d, wallH = 62, roofRise = 28 } = n
   const front = y + d, side = x + w
+  const { p, s, detail } = useCam()
+  if (n.look === 'gray' && detail === 'far') {
+    const [px, py] = p(x + w, front)
+    return (
+      <g transform={`translate(${px} ${py}) scale(${s})`}>
+        <ellipse cx="20" cy="-29" rx="130" ry="38" style={fill('shadow')} />
+        <Illustration name="cottage" width={269} height={184} className="w-art" />
+      </g>
+    )
+  }
   const doorX = x + w * 0.62
   return (
     <Look name={n.look || 'tan'}>

@@ -32,9 +32,9 @@ export const LOOKS = {
 // `horizon` is where flat ground ends and the hills begin; `mt` scales the
 // mountains; `boost` makes belongings read at that distance.
 export const CAMS = {
-  neighborhood: { ax: 30, ay: 12.5, bx: -30, by: 13, zs: 1.0, focal: [11.5, 10, 0], at: [800, 470], horizon: 250, mt: 1, boost: 1.45, detail: 'far' },
-  property: { ax: 56, ay: 8, bx: -24, by: 19, zs: 1.45, focal: [13, 10.5, 0], at: [830, 540], horizon: 190, mt: 0.9, boost: 1.0, detail: 'mid' },
-  porch: { ax: 110, ay: 5, bx: -36, by: 26, zs: 3.2, focal: [12.0, 13.4, 0], at: [800, 575], horizon: 130, mt: 0.7, boost: 0.62, detail: 'near' },
+  neighborhood: { ax: 32, ay: 10, bx: -29, by: 13, zs: 1.12, focal: [11.5, 10, 0], at: [800, 454], horizon: 250, mt: 1, boost: 1.45, detail: 'far' },
+  property: { ax: 60, ay: 7, bx: -25, by: 17, zs: 1.8, focal: [13, 10.5, 0], at: [780, 505], horizon: 190, mt: 0.9, boost: 1.0, detail: 'mid' },
+  porch: { ax: 157, ay: 4, bx: -32, by: 34, zs: 4.9, focal: [12.0, 13.4, 0], at: [922, 605], horizon: 130, mt: 0.7, boost: 0.62, detail: 'near' },
 }
 
 export const PROPERTY = {
@@ -78,13 +78,14 @@ export const PROPERTY = {
     { x: 7.6, y: 12.6, s: 1.1 }, { x: 14.3, y: 12.65, s: 1.05 }, { x: 20.4, y: 12.55, s: 0.9 }, { x: 0.2, y: 12.7, s: 0.95 },
     { x: 3.4, y: 12.7, s: 0.8 }, { x: 23.2, y: 12.7, s: 0.95 }, { x: 26.4, y: 12.7, s: 0.85 }, { x: 7.1, y: 15.2, s: 0.8 },
   ],
-  // Garden beds: a mulch bed with stone edging and flowers (colors by name)
+  // Leave a gap between the front beds for the steps and path.
   beds: [
-    { x: 8.2, y: 12.4, w: 1.3, d: 0.9, flowers: ['white', 'white', 'purple'], stones: true },
-    { x: 13.8, y: 12.4, w: 1.6, d: 0.9, flowers: ['purple', 'pink', 'yellow'], stones: true },
-    { x: 9.6, y: 14.8, w: 4.2, d: 0.7, flowers: ['pink', 'purple', 'white', 'yellow'], stones: true, front: true },
-    { x: 19.8, y: 13.6, w: 1.2, d: 1.8, flowers: ['yellow', 'pink'], stones: true },
-    { x: 1.6, y: 12.5, w: 2.6, d: 0.8, flowers: ['pink', 'purple'], stones: true },
+    { x: 8, y: 12.7, w: 1.5, d: .9 },
+    { x: 13.95, y: 12.7, w: 1.15, d: 1 },
+    { x: 8.7, y: 14.5, w: 2, d: .95 },
+    { x: 13.3, y: 14.5, w: 1.1, d: .9 },
+    { x: 19.8, y: 13.6, w: 1.2, d: 1.8 },
+    { x: 1.6, y: 12.5, w: 2.6, d: .8 },
   ],
   hedges: [{ x0: 6.5, y0: 6.6, x1: 6.5, y1: 15.6 }, { x0: 20.7, y0: 13.0, x1: 20.7, y1: 15.6 }],
   // Wooden fences: back of the lots, and the line to the right of ours
@@ -101,9 +102,9 @@ export const PROPERTY = {
     'yard-left': { x: 8.0, y: 15.6, z: 0 },
     'yard-right': { x: 14.0, y: 15.5, z: 0 },
     'yard-far': { x: 6.4, y: 14.6, z: 0 },
-    'vehicle-side': { x: 15.1, y: 14.2, z: 0 },
-    'vehicle-back': { x: 19.7, y: 14.8, z: 0 },
+    'vehicle-side': { x: 14.9, y: 15.6, z: 0 },
+    'vehicle-back': { x: 19.15, y: 15.6, z: 0 },
     mailbox: { x: 14.0, y: 16.0, z: 0 },
-    garage: { x: 16.2, y: 12.7, z: 0 },
+    garage: { x: 19.55, y: 12.55, z: 0 },
   },
 }
