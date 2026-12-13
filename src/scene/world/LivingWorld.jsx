@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { iso, Poly } from './iso'
 import { Backdrop, Ground } from './Backdrop'
-import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Fence, Neighbor, Tree } from './assets'
+import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shrub, Bed, Hedge } from './assets'
 import { PROPS, PROP_NAMES } from './props'
 import { PROPERTY } from './property'
 import { worldPalette, particleKind } from '../environment'
@@ -56,9 +56,11 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
 
   P.neighbors.forEach((n, i) => add(`n${i}`, n.x + n.w + n.y + n.d, <Neighbor n={n} />))
   P.trees.forEach((t, i) => add(`t${i}`, t.x + t.y + 0.5, <Tree x={t.x} y={t.y} kind={t.kind} s={t.s} seed={i + 3} winter={winter} />))
-  P.fence.forEach((f, i) => add(`f${i}`, Math.max(f.x0, f.x1) + Math.max(f.y0, f.y1) - 0.2, <Fence {...f} />))
+  P.hedges.forEach((h, i) => add(`h${i}`, Math.max(h.x0, h.x1) + Math.max(h.y0, h.y1) - 0.3, <Hedge {...h} />))
+  P.shrubs.forEach((b, i) => add(`s${i}`, b.x + b.y + 0.2, <Shrub x={b.x} y={b.y} s={b.s} bloom={season === 'spring' || season === 'summer'} />))
+  P.beds.forEach((b, i) => add(`b${i}`, b.x + b.y - 0.5, <Bed {...b} season={season} />))
   add('garage', P.garage.x + P.garage.w + P.garage.y + P.garage.d, <Garage g={P.garage} />)
-  if (!decor.away) add('truck', P.truck.x + P.truck.y + 2.6, <Vehicle x={P.truck.x} y={P.truck.y} kind="truck" />)
+  if (!decor.away) add('truck', P.truck.x + P.truck.y + 2.6, <Vehicle x={P.truck.x} y={P.truck.y} />)
   add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y} />)
 
   // The house and everything on its porch are one stack
@@ -91,7 +93,7 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
 
   return (
     <>
-      <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} stars orchard />
+      <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} orchard />
       <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} />)}</g>
       <Ground prop={P} mowed={decor.mowed} uid={uid} />
       {/* traffic: an occasional car along the street */}
@@ -123,7 +125,7 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
     return () => clearTimeout(t)
   }, [view])
 
-  const vars = useMemo(() => worldPalette({ season: env.season, e: env.e, weather: env.weather }), [env.season, Math.round(env.e * 100), env.weather])
+  const vars = useMemo(() => worldPalette({ season: env.season, e: env.e, weather: env.weather, looks: PROPERTY.looks }), [env.season, Math.round(env.e * 100), env.weather])
   const kind = motion === 'reduced' ? 'none' : particleKind({ season: env.season, weather: env.weather, light: env.light })
   const alt = `${dir.summary}. ${VIEWS[view].label} view.`
   return (
