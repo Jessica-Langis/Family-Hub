@@ -181,6 +181,8 @@ export function worldPalette({ season, e, weather = 'clear', looks = {} }) {
   const white = (c, k) => mix(c, [236, 240, 244], snow * k)   // pavement under snow, still lighter or darker than the street
   const road = mix([86, 92, 102], [140, 146, 154], snow * 0.25)
   const night = clamp01((0.08 - e) / 0.2)       // 0 by day → 1 deep night
+  const twilight = clamp01(1 - Math.abs(e) / .23) * (1 - grey)
+  const visibility = clamp01(1 - grey * 2.4)
   const o = {
     '--w-sky-top': rgb(skyG(sky.top)), '--w-sky-bot': rgb(skyG(sky.bot)),
     '--w-far': rgb(skyG(sky.far)), '--w-mid': rgb(skyG(sky.mid)), '--w-near': rgb(skyG(sky.near)),
@@ -210,11 +212,12 @@ export function worldPalette({ season, e, weather = 'clear', looks = {} }) {
     '--w-car': rgb(lit([150, 54, 50])), '--w-car-r': rgb(lit([150, 54, 50], 0.78)), '--w-car-top': rgb(lit([150, 54, 50], 1.12)), '--w-car2': rgb(lit([88, 96, 108])), '--w-car2-r': rgb(lit([88, 96, 108], 0.78)), '--w-car2-top': rgb(lit([88, 96, 108], 1.1)), '--w-tire': rgb(lit([34, 38, 46])),
     '--w-shadow': `rgba(20,28,44,${(0.16 + 0.1 * (1 - night)).toFixed(2)})`,
     '--w-snow': rgb(lit([246, 250, 252])),
-    '--w-cloud': rgb(lit([255, 255, 255], 1)), '--w-cloud2': rgb(lit([226, 232, 240], 1)),
+    '--w-cloud': rgb(mix(lit([255, 255, 255]), [255, 205, 159], twilight)),
+    '--w-cloud2': rgb(mix(lit([198, 219, 239]), skyG(sky.far), .42)),
     '--w-glow': (night * 0.95 + (1 - night) * clamp01((0.14 - e) / 0.14) * 0.7).toFixed(2),
     '--w-star': (clamp01((-0.04 - e) / 0.14)).toFixed(2),
-    '--w-moon': clamp01((0.1 - e) / 0.2).toFixed(2),
-    '--w-sun-alpha': clamp01((e + 0.02) / 0.06).toFixed(2),
+    '--w-moon': (visibility * clamp01((0.1 - e) / 0.2)).toFixed(2),
+    '--w-sun-alpha': (visibility * clamp01((e + 0.02) / 0.06)).toFixed(2),
   }
   // Lit window and lamp color is the same warm light at any hour
   o['--w-lamp'] = 'rgb(255,214,140)'

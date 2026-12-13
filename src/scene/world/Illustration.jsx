@@ -1,10 +1,13 @@
 import valley from '../../assets/valley.webp'
+import traffic from '../../assets/traffic.webp'
 import porch from '../../assets/porch.webp'
 
 import garden from '../../assets/garden.webp'
 
 // Source rectangles in the 1536 × 1024 transparent sheets.
 const frames = {
+  wagon: [traffic, '215 20 1100 532'],
+  sedan: [traffic, '235 553 1032 471'],
   flowers: [garden, '10 97 496 332'],
   evergreen: [garden, '518 25 495 429'],
   juniper: [garden, '1034 118 495 300'],

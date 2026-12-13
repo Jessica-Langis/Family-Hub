@@ -18,6 +18,10 @@ export function Tree({ x, y, kind = 'round', s = 1, seed = 1, winter = false, st
   const height = (pine ? 133 : 107) + hash(seed) * 12
   return (
     <g transform={`translate(${px} ${py}) scale(${scale})`}>
+      {ws.snow > 0 && (
+        <path transform={`scale(${seed % 2 ? -1 : 1} 1)`} opacity={ws.snow} style={fill('snow')}
+          d="M-39 4Q-35 0 -25 0Q-21 -7 -9 -5Q3 -11 17 -4Q34 -2 37 4Q22 6 18 5Q-2 11 -39 4 M-23 10q6 -5 14 -2t-14 2" />
+      )}
       <ellipse cx="20" cy="3" rx="40" ry="9" style={fill('shadow')} />
       <g className={swayCls} style={sway}>
         <g transform={seed % 2 ? 'scale(-1 1)' : undefined}>
@@ -184,12 +188,17 @@ export function Garage({ g }) {
 }
 
 // A wall lantern: a small fixture and a glow that comes on with the dark
-export function Lamp({ x, y, z, r = 46 }) {
+export function Lamp({ x, y, z, r = 46, floor = 0 }) {
+  const { uid } = useWorldState()
   const { p, s } = useCam()
+  const [gx, gy] = p(x, y + .58, floor)
   const [px, py] = p(x, y, z)
   return (
     <g>
-      <circle cx={px} cy={py} r={r * s} style={{ fill: 'url(#w-glow)', opacity: 'var(--w-glow)' }} className="w-glowdisc" />
+      <g className="w-lit" fill={`url(#w-glow-${uid})`}>
+        <ellipse cx={gx} cy={gy} rx={r * s} ry={r * s * .37} opacity=".48" />
+        <circle cx={px} cy={py} r={r * s} className="w-glowdisc" />
+      </g>
       <g transform={`translate(${px} ${py}) scale(${s})`}>
         <path d="M-3 -8 h6 l1.5 3 v7 q0 2 -4.5 2 q-4.5 0 -4.5 -2 v-7z" style={fill('lampbody')} />
         <rect x="-2.4" y="-4.4" width="4.8" height="7" rx="1" style={{ fill: 'var(--w-lamp)', opacity: 'calc(0.4 + var(--w-glow) * 0.6)' }} />
@@ -251,7 +260,7 @@ export function Porch({ p: pc, house, door = 12, decor = {} }) {
           h={16} top="door-r" left="door" right="door-r" />
       ))}
       {decor.wreath && <WreathAt x={dx} y={wall} z={deck + 38} />}
-      <Lamp x={dx + .85} y={wall} z={deck + 46} r={50} />
+      <Lamp x={dx + .85} y={wall} z={deck + 46} floor={deck} r={50} />
       {/* the timber gable, then columns on stone bases at the front corners */}
       <GableFront x={x} w={w} y={wall} d={depth} z={deck + colH + 5} rise={23} over={.28} vent={false} />
       <PorchTruss x={x} y={y1 + .28} width={w} z={deck + colH + 2} />
@@ -322,18 +331,27 @@ export function Vehicle({ x, y }) {
 
 // A car driving past on the street: it goes by every so often and rests
 // out of sight in between (plain CSS; `period` is the whole cycle).
-export function DrivingCar({ y, x0, x1, delay = 0, period = 70, tone = 'car2', epoch = 0 }) {
-  const { p, s } = useCam()
-  const [ax, ay] = p(x0, y, 0), [bx, by] = p(x1, y, 0), [ox, oy] = p(0, 0, 0)
-  const body = tone, bodyR = `${tone}-r`, top = `${tone}-top`
-  const wheels = [0.6, 2.35].map(wx => { const [cx, cy] = p(wx + 0.25, 1.5, 7); return <ellipse key={wx} cx={cx} cy={cy} rx={7.5 * s} ry={7.5 * s} style={fill('tire')} /> })
+export function DrivingCar({ y, x0, x1, delay, period, epoch }) {
+  const { p, s, ax, ay } = useCam()
+  const { uid } = useWorldState()
+  const [startX, startY] = p(x0, y), [endX, endY] = p(x1, y)
+  const wagon = x1 > x0
+  // The wheels in both illustrations already sit on a 9.5 degree slope.
+  const angle = Math.atan2(ay, ax) * 180 / Math.PI
+  const lightX = wagon ? 45 : -41
   return (
-    <g className="w-drive" style={{ '--dx': `${bx - ax}px`, '--dy': `${by - ay}px`, animationDuration: `${period}s`, animationDelay: `${-((epoch + delay) % period)}s` }}>
-      <g transform={`translate(${ax - ox} ${ay - oy})`}>
-        <Poly p={[[0, 0, 0], [4.6, 0, 0], [4.6, 1.5, 0], [0, 1.5, 0]]} f="shadowfill" />
-        <Box x={0} y={0} w={3.0} d={1.5} h={14} z={7} top={top} left={body} right={bodyR} />
-        <Box x={0.7} y={0.12} w={1.5} d={1.26} h={12} z={21} top={top} left="glass" right="glass" />
-        {wheels}
+    <g className="w-drive" style={{ '--dx': `${endX - startX}px`, '--dy': `${endY - startY}px`, animationDuration: `${period}s`, animationDelay: `${-((epoch + delay) % period)}s` }}>
+      <g transform={`translate(${startX} ${startY}) rotate(${angle}) scale(${s})`}>
+        <ellipse rx="55" ry="8" style={fill('shadow')} />
+        <ellipse cx={wagon ? 78 : -76} rx="48" ry="11" fill={`url(#w-glow-${uid})`} className="w-lit" />
+        <g transform="rotate(-9.5) translate(0 10)">
+          <Illustration name={wagon ? 'wagon' : 'sedan'} width={wagon ? 110 : 103} height={wagon ? 53 : 47} className="w-art" />
+          <g className="w-lit">
+            <circle cx={lightX} cy={wagon ? -17 : -33} r="14" fill={`url(#w-glow-${uid})`} />
+            <ellipse cx={lightX} cy={wagon ? -17 : -33} rx="4.5" ry="1.8" fill="#fff8d4" />
+            <ellipse cx={wagon ? -48 : 46} cy={wagon ? -37 : -24} rx="3" ry="1.8" fill="#ff5035" />
+          </g>
+        </g>
       </g>
     </g>
   )

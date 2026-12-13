@@ -13,15 +13,28 @@
 @keyframes w-sway { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
 
 /* Clouds: drift across and around again */
-.w-cloud { animation: w-cloud 240s steps(1200) infinite linear; }
-@keyframes w-cloud { from { transform: translateX(-300px); } to { transform: translateX(2000px); } }
+.w-cloud { animation: w-cloud 240s steps(2400) infinite; }
+@keyframes w-cloud { from { transform: translateX(-360px); } to { transform: translateX(2000px); } }
+
+.w-flock { opacity: 0; animation: w-fly 150s steps(250) infinite; }
+@keyframes w-fly {
+  0% { transform: translate(-20px, 151px); opacity: .8; }
+  13% { transform: translate(1700px, 117px); opacity: .8; }
+  13.1%, 100% { opacity: 0; }
+}
+.w-wings { animation: w-wings 3s steps(4) infinite; }
+@keyframes w-wings {
+  0%, 24%, 48% { transform: scaleY(1); }
+  12%, 36% { transform: scaleY(-.75); }
+  60%, 90% { transform: scaleY(.25); }
+}
 
 /* Cars: pass along the street, then rest out of sight for a while */
-.w-drive { animation: w-drive 90s steps(900) infinite linear; opacity: 0; }
+.w-drive { animation: w-drive 90s steps(320) infinite; opacity: 0; }
 @keyframes w-drive {
   0% { transform: translate(0, 0); opacity: 1; }
-  34% { transform: translate(var(--dx), var(--dy)); opacity: 1; }
-  34.1%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+  16% { transform: translate(var(--dx), var(--dy)); opacity: 1; }
+  16.1%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
 }
 
 /* Lit windows and lamps come up as the light goes */
@@ -41,11 +54,11 @@
 /* Reduced motion: the picture still changes with the day, nothing moves */
 .w-world.is-still *, .w-world.is-still { animation: none !important; }
 .w-world.is-still .w-drive, .w-world.is-still .w-steam { display: none; }
-.w-world.is-still .w-cloud { transform: translateX(300px); }
+.w-world.is-still .w-cloud { transform: translateX(var(--rest-x)); }
 @media (prefers-reduced-motion: reduce) {
   .w-world * { animation: none !important; }
   .w-world .w-drive, .w-world .w-steam { display: none; }
-  .w-world .w-cloud { transform: translateX(300px); }
+  .w-world .w-cloud { transform: translateX(var(--rest-x)); }
 }
 
 /* Follow the world's continuous dusk blend, including during camera changes. */

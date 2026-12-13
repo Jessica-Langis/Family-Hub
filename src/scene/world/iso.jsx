@@ -102,15 +102,22 @@ function SnowCap({ quad, cover }) {
   const { p } = useCam()
   if (cover < 0.12) return null
   const [r0, r1, e1, e0] = quad
-  const t = 0.3 + 0.5 * cover
+  const seed = r0[0] * 7 + e0[1] + r0[2]
+  const t = .26 + .78 * cover + .045 * Math.sin(seed)
   const L = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
   const edge = []
-  const n = 18
+  const n = 32
   for (let i = 0; i <= n; i++) {
-    const u = i / n, wob = .94 + .045 * Math.sin(13 * u) + .025 * Math.sin(31 * u)
+    const u = i / n, wob = .96 + .068 * Math.sin(13 * u + seed) + .036 * Math.sin(37 * u - seed)
     edge.push(L(L(r0, e0, Math.min(1, t * wob)), L(r1, e1, Math.min(1, t * wob)), u))
   }
-  return <polygon points={pts([...[r0, r1].map(q => p(...q)), ...edge.reverse().map(q => p(...q))])} style={fill('snow')} />
+  const outline = pts([r0, r1, ...edge.reverse()].map(q => p(...q)))
+  return (
+    <g>
+      <polygon points={outline} transform="translate(0 2)" style={fill('cloud2')} />
+      <polygon points={outline} style={fill('snow')} />
+    </g>
+  )
 }
 
 // A gable roof whose ridge runs along x (the long way): the slope toward
@@ -186,6 +193,8 @@ export function Shadow({ x, y, rx = 30, ry = 12, dx = 8 }) {
 export function Win({ axis = 'y', at, a, b, z, h = 26, lit = true, tv = false, sill = true, panes = 2 }) {
   const { p, detail, s } = useCam()
   const trim = useFillName()('trim')
+  const { uid } = useWorldState()
+  const brightness = .8 + .18 * Math.sin(a * 13 + at)
   const P = (u, zz) => (axis === 'y' ? [u, at, zz] : [at, u, zz])
   const f = Math.min(0.075, (b - a) * 0.07)
   const quad = [P(a, z), P(b, z), P(b, z + h), P(a, z + h)]
@@ -203,7 +212,11 @@ export function Win({ axis = 'y', at, a, b, z, h = 26, lit = true, tv = false, s
       <Poly p={[P(a - .06, z + h), P(b + .06, z + h), P(b + .06, z + h + 2), P(a - .06, z + h + 2)]} f="door" />
       <Poly p={inset} f="glass" />
       <Poly p={glint} f="glint" opacity={0.5} />
-      {lit && <Poly p={inset} f="lamp" className={tv ? 'w-tv' : 'w-lit'} />}
+      {lit && (
+        <g opacity={brightness}>
+          <Poly p={inset} f="lamp" className={tv ? 'w-tv' : 'w-lit'} style={tv ? undefined : { fill: `url(#w-window-${uid})` }} />
+        </g>
+      )}
       {bars.map(([a2, b2], i) => { const [x1, y1] = p(...a2), [x2, y2] = p(...b2); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: `var(--w-${trim})`, strokeWidth: 1.5 * Math.max(1, Math.sqrt(s)) }} /> })}
       {sill && <Poly p={[P(a - f, z), P(b + f, z), P(b + f, z - 3), P(a - f, z - 3)]} f="trim" />}
     </g>
