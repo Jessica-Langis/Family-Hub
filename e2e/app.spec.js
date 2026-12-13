@@ -37,6 +37,7 @@ test('every tab opens, and the address follows', async ({ page }) => {
   for (const [label, hash] of TABS) {
     await nav(page, label).click()
     await expect(nav(page, label)).toHaveClass(/active/)
+    await expect(nav(page, label)).toHaveAttribute('aria-current', 'page')
     await expect(page.locator('.page-slot.active')).toBeVisible()
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(hash)
   }
@@ -627,16 +628,40 @@ test('reduced motion stills the world without emptying it', async ({ page }) => 
   expect(await world.locator('.w-sway').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none')
 })
 
+test('the scene switcher stays on the picture and the navigation fits the viewport', async ({ page }) => {
+  await page.goto('./?weather=snow&season=winter&hour=12')
+  const view = page.getByRole('group', { name: 'Choose a view of the neighborhood' })
+  const scene = await page.locator('.gl-world').boundingBox()
+  const bounds = await view.boundingBox()
+  expect(bounds.y).toBeGreaterThanOrEqual(scene.y)
+  expect(bounds.y + bounds.height).toBeLessThanOrEqual(scene.y + scene.height)
+  await view.getByRole('button', { name: 'Property' }).click()
+  await expect(page.locator('.gl-world .w-world')).toHaveAttribute('data-view', 'property')
+  const labels = page.locator('.bottom-nav .nav-label')
+  await expect(labels).toHaveCount(TABS.length)
+  for (const label of await labels.all()) await expect(label).toBeInViewport({ ratio: 1 })
+})
+
 test('the week outlook has seven days, and a day opens with its events one tap from their details', async ({ page }) => {
   await page.goto('./')
   const days = page.locator('.gl-od')
   await expect(days).toHaveCount(7)
-  await expect(days.nth(1)).not.toHaveText(/^Tomorrow\s*$/)           // the calendar has loaded
+  await expect(days.first()).toHaveAttribute('aria-current', 'date')
+  await expect(days.locator('time[datetime]')).toHaveCount(7)
+  await expect(days.nth(1)).toContainText('Soccer Practice')  // wait for the calendar, not just the date
   await days.nth(1).click()
   const day = page.getByRole('dialog', { name: 'Day details' })
   await expect(day).toBeVisible()
   await day.locator('.gl-day-row').first().click()
   await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible()
+})
+
+test('day details show events even when opened before the calendar arrives', async ({ page }) => {
+  await page.addInitScript(() => { window.__mockDelay = 1800 })
+  await page.goto('./', { waitUntil: 'domcontentloaded' })
+  await page.locator('.gl-od').nth(1).click()
+  const day = page.getByRole('dialog', { name: 'Day details' })
+  await expect(day).toContainText('Soccer Practice', { timeout: 10000 })
 })
 
 test('the planning sheet holds what would crowd the picture', async ({ page }) => {

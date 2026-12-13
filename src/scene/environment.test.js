@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  lightBucket, weatherKind, particleKind, envState, uiPalette, uiVars, worldPalette, contrast,
+  lightBucket, weatherKind, particleKind, envState, uiPalette, uiVars, worldPalette, contrast, luminance,
 } from './environment'
 
 // The environment: one shared state for the world and the interface.
@@ -59,14 +59,21 @@ describe('the interface palettes', () => {
     it(`${season} ${mode} is readable`, () => {
       for (const occasion of ['', 'birthday', 'holiday']) {
         const p = uiPalette({ season, mode, occasion })
+        // All page backgrounds and form surfaces stay dark, even at noon.
+        const vars = uiVars(p, mode)
+        for (const surface of [p.bg, p.surface, p.surface2]) {
+          expect(luminance(surface)).toBeLessThan(.08)
+          for (const key of ['--muted', '--person-mom', '--person-dad']) {
+            expect(contrast(vars[key], surface), key).toBeGreaterThanOrEqual(4.5)
+          }
+        }
         // Body text on the page and on cards
         expect(contrast(p.text, p.bg)).toBeGreaterThanOrEqual(4.5)
         expect(contrast(p.text, p.surface)).toBeGreaterThanOrEqual(4.5)
         expect(contrast(p.text, p.surface2)).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(p.muted, p.surface)).toBeGreaterThanOrEqual(4.5)
-        expect(contrast(p.muted, p.bg)).toBeGreaterThanOrEqual(4.5)
         // Accents are used as text and icons on the cards and the page
         for (const k of ['accent', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'danger']) {
+          expect(contrast(p[k], p.surface2), `${k} on secondary surface`).toBeGreaterThanOrEqual(4.5)
           expect(contrast(p[k], p.surface), `${k} on surface`).toBeGreaterThanOrEqual(4.5)
           expect(contrast(p[k], p.bg), `${k} on bg`).toBeGreaterThanOrEqual(4.5)
         }

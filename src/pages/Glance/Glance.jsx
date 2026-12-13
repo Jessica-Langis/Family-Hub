@@ -26,15 +26,17 @@ export default function Glance() {
   const { ctx, data, status } = useFamilyContext()
   const world = useWorld('glance')
   const [event, setEvent] = useState(null)
-  const [dayOpen, setDayOpen] = useState(null)
+  const [selectedDate, setSelectedDate] = useState(null)
   const [planning, setPlanning] = useState(false)
   const days = useMemo(() => weekOutlook({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
   const brief = useMemo(() => briefing(ctx, world.dir), [ctx, world.dir])
   const loaded = !!status.loadedAt || !!data.calDays
-  const openDay = date => {
-    const d = days.find(x => x.date === date)
-    setDayOpen(d || { date, events: ctx.events.filter(e => e.date === date), weather: ctx.forecast[date] })
-  }
+  // Keep the open panel in sync when the calendar loads after a tap.
+  const dayOpen = selectedDate && (days.find(d => d.date === selectedDate) || {
+    date: selectedDate,
+    events: ctx.events.filter(e => e.date === selectedDate),
+    weather: ctx.forecast[selectedDate],
+  })
   const solid = ctx.attention.some(a => a.urgency >= 75) || !!(ctx.tourney && ctx.tourney.state !== 'after')
 
   return (
@@ -42,44 +44,52 @@ export default function Glance() {
       <div className="gl-stage on-scene" data-ribbon={solid ? 'solid' : 'soft'} data-dominant={world.dir.dominant.id}>
         <div className="gl-world">
           <LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} />
+          <div className="gl-views" role="group" aria-label="Choose a view of the neighborhood">
+            {VIEW_IDS.map(v => (
+              <button key={v} type="button" className={`gl-view${world.view === v ? ' is-on' : ''}`} aria-pressed={world.view === v}
+                onClick={() => world.pick(world.picking && world.view === v ? null : v)} title={VIEWS[v].label}>
+                <span>{VIEWS[v].label}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <header className="gl-top">
           <div className="gl-top-left">
             <button type="button" className="gl-brand" onClick={() => goTo('glance')}>Home Base</button>
-            <ShortcutLinks />
-            <AppearanceButton />
+            <div className="gl-shortcuts">
+              <ShortcutLinks />
+              <AppearanceButton />
+            </div>
           </div>
           <ClockWeather size="lg" date className="gl-cw" />
         </header>
 
-        <div className="gl-views" role="group" aria-label="Choose a view of the neighborhood">
-          {VIEW_IDS.map(v => (
-            <button key={v} type="button" className={`gl-view${world.view === v ? ' is-on' : ''}`} aria-pressed={world.view === v}
-              onClick={() => world.pick(world.picking && world.view === v ? null : v)} title={VIEWS[v].label}>
-              <span>{VIEWS[v].label}</span>
-            </button>
-          ))}
-        </div>
-
         <section className="gl-ribbon" aria-label="Today and the week ahead">
           <div className="gl-ribbon-row">
-            <Briefing b={brief} onOpen={setEvent} onDay={openDay} />
+            <div className="gl-summary">
+              <div className="gl-status">
+                {brief.kicker && <span className="gl-brief-kicker">{brief.kicker}</span>}
+                <CalendarStatus status={status} />
+              </div>
+              <Briefing b={brief} onOpen={setEvent} onDay={setSelectedDate} />
+            </div>
             <div className="gl-ribbon-side">
-              <DinnerLine ctx={ctx} />
-              <AttentionChip ctx={ctx} onOpen={() => setPlanning(true)} />
+              <div className="gl-meals-alerts">
+                <DinnerLine ctx={ctx} />
+                <AttentionChip ctx={ctx} onOpen={() => setPlanning(true)} />
+              </div>
               <QuickGrocery />
               <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}><Icon name="list" size="1.1em" /> <span>Plan</span></button>
             </div>
           </div>
-          <Outlook days={days} onDay={openDay} />
-          <div className="gl-status"><CalendarStatus status={status} /></div>
+          <Outlook days={days} onDay={setSelectedDate} />
         </section>
 
-        {planning && <Planning ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={openDay} onClose={() => setPlanning(false)} />}
+        {planning && <Planning ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}
       </div>
       {event && <EventDetailModal ev={event} onClose={() => setEvent(null)} />}
-      {dayOpen && <DayModal day={dayOpen} onOpenEvent={ev => { setDayOpen(null); setEvent(ev) }} onClose={() => setDayOpen(null)} />}
+      {dayOpen && <DayModal day={dayOpen} onOpenEvent={ev => { setSelectedDate(null); setEvent(ev) }} onClose={() => setSelectedDate(null)} />}
     </GlanceErrorBoundary>
   )
 }

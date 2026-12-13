@@ -1,53 +1,43 @@
 .bottom-nav {
   position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
+  inset: auto 0 0;
   height: var(--nav-h);
   background: var(--surface);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   display: flex;
+  gap: 4px;
+  padding: 5px 1vw;
   z-index: 1000;
 }
-
 .nav-tab {
   flex: 1;
+  min-width: 0;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: .5em;
+  border: 0;
+  border-radius: 12px;
   cursor: pointer;
-  transition: background 0.15s;
-  border: none;
-  background: none;
+  background: transparent;
   color: var(--muted);
-  font-family: inherit;
-  font-size: var(--fs-sm);
-  padding: 8px 4px;
-  position: relative;
+  font: 600 var(--fs-md)/1.1 var(--font-display);
 }
-
+.nav-art { width: clamp(30px, 3.6vh, 39px); aspect-ratio: 1; flex: none; }
 .nav-tab:hover { background: var(--surface2); }
-.nav-tab.active { color: var(--accent); font-weight: 600; }
-.nav-tab.active::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 20%;
-  right: 20%;
-  height: 3px;
-  background: var(--accent);
-  border-radius: 0 0 3px 3px;
+.nav-tab.active {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+  font-weight: 800;
 }
+.nav-tab:focus-visible { outline-offset: -2px; }
 
-.nav-icon {
-  width: calc(var(--fs-xl) * 1.15);
-  height: calc(var(--fs-xl) * 1.15);
+@media (max-width: 899px) {
+  .nav-tab { flex-direction: column; gap: 3px; font-size: var(--fs-xs); }
+  .nav-art { width: 27px; }
 }
-.nav-label { font-weight: inherit; }
-
-/* Phones: six labels share the width, so a touch smaller */
 @media (max-width: 640px) {
-  .nav-tab { font-size: var(--fs-xs); padding: 8px 1px; }
+  .bottom-nav { padding: 4px 1px calc(4px + env(safe-area-inset-bottom, 0px)); gap: 0; }
+  .nav-tab { font-size: clamp(10px, 2.88vw, 13px); border-radius: 10px; }
+  .nav-label { text-wrap: balance; letter-spacing: -.025em; }
 }

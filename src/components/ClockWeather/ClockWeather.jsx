@@ -9,13 +9,14 @@ import './ClockWeather.css'
 // is optional so a phone's At a Glance can leave it out.
 export default function ClockWeather({ size = 'md', date = true, className = '' }) {
   const { clock, date: dateText } = useClock()
+  const [time, period] = clock.split(' ')
   const { days } = useWeather()
   const today = days[0]
   const temps = today ? [today.high, today.low].filter(v => v != null).map(v => `${v}°`).join(' / ') : ''
   return (
     <div className={`cw cw-${size} ${className}`}>
       <div className="cw-time">
-        <b className="cw-clock">{clock}</b>
+        <b className="cw-clock">{time} <span className="cw-period">{period}</span></b>
         {date && <span className="cw-date">{dateText}</span>}
       </div>
       {today && (
