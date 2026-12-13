@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { iso, Poly } from './iso'
 import { Backdrop, Ground } from './Backdrop'
-import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Fence, Neighbor, Tree } from './assets'
+import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shrub, Bed, Hedge } from './assets'
 import { PROPS, PROP_NAMES } from './props'
 import { PROPERTY } from './property'
 import { worldPalette, particleKind } from '../environment'
@@ -47,7 +47,7 @@ function Cloud({ c, epoch }) {
   )
 }
 
-function Scene({ uid, env, dir, sky, view, season, epoch }) {
+function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const P = PROPERTY
   const winter = season === 'winter'
   const { decor } = dir
@@ -56,9 +56,11 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
 
   P.neighbors.forEach((n, i) => add(`n${i}`, n.x + n.w + n.y + n.d, <Neighbor n={n} />))
   P.trees.forEach((t, i) => add(`t${i}`, t.x + t.y + 0.5, <Tree x={t.x} y={t.y} kind={t.kind} s={t.s} seed={i + 3} winter={winter} />))
-  P.fence.forEach((f, i) => add(`f${i}`, Math.max(f.x0, f.x1) + Math.max(f.y0, f.y1) - 0.2, <Fence {...f} />))
+  P.hedges.forEach((h, i) => add(`h${i}`, Math.max(h.x0, h.x1) + Math.max(h.y0, h.y1) - 0.3, <Hedge {...h} />))
+  P.shrubs.forEach((b, i) => add(`s${i}`, b.x + b.y + 0.2, <Shrub x={b.x} y={b.y} s={b.s} bloom={season === 'spring' || season === 'summer'} />))
+  P.beds.forEach((b, i) => add(`b${i}`, b.x + b.y - 0.5, <Bed {...b} season={season} />))
   add('garage', P.garage.x + P.garage.w + P.garage.y + P.garage.d, <Garage g={P.garage} />)
-  if (!decor.away) add('truck', P.truck.x + P.truck.y + 2.6, <Vehicle x={P.truck.x} y={P.truck.y} kind="truck" />)
+  if (!decor.away) add('truck', P.truck.x + P.truck.y + 2.6, <Vehicle x={P.truck.x} y={P.truck.y} />)
   add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y} />)
 
   // The house and everything on its porch are one stack
@@ -70,7 +72,7 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
     const Art = PROPS[p.id]
     if (!s || !Art) return null
     const [px, py] = iso(s.x, s.y, s.z)
-    const k = (p.scale || 1) * (p.base ? 1 : 0.8 * boost)
+    const k = (p.scale || 1) * (p.base ? 1 : 0.8 * boost * emphasis)
     return <g key={`${p.id}${i}`} className="w-prop" data-prop={p.id} transform={`translate(${px} ${py}) scale(${k})`}><Art /></g>
   }
   add('house', P.house.x + P.house.w + P.house.y + P.house.d + 1.2, (
@@ -91,12 +93,12 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
 
   return (
     <>
-      <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} stars orchard />
+      <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} orchard />
       <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} />)}</g>
       <Ground prop={P} mowed={decor.mowed} uid={uid} />
       {/* traffic: an occasional car along the street */}
-      <DrivingCar y={P.street.y0 + 0.75} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />
-      <DrivingCar y={P.street.y0 + 2.35} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />
+      <DrivingCar y={P.street.y0 + 0.2} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />
+      <DrivingCar y={P.street.y0 + 1.7} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />
       {entities.map(e => <g key={e.key}>{e.node}</g>)}
       {env.weather === 'fog' && <rect x="-1700" y="250" width="5000" height="520" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
       <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>
@@ -108,7 +110,7 @@ let counter = 0
 // Props: env (environment.js's state), dir (director.js's output), sky (the
 // sky.js reading), view ('neighborhood' | 'property' | 'porch'), motion
 // ('full' | 'reduced'). Renders at the size of its container.
-export default function LivingWorld({ env, dir, sky, view = 'neighborhood', motion = 'full', className = '', children }) {
+export default function LivingWorld({ env, dir, sky, view = 'neighborhood', motion = 'full', emphasis = 1, className = '', children }) {
   const [layers, setLayers] = useState(() => [{ id: ++counter, view }])
   // Clouds and cars start from the wall clock, so a second copy of the
   // world (the screensaver over At a Glance) is at the same moment
@@ -123,7 +125,7 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
     return () => clearTimeout(t)
   }, [view])
 
-  const vars = useMemo(() => worldPalette({ season: env.season, e: env.e, weather: env.weather }), [env.season, Math.round(env.e * 100), env.weather])
+  const vars = useMemo(() => worldPalette({ season: env.season, e: env.e, weather: env.weather, looks: PROPERTY.looks }), [env.season, Math.round(env.e * 100), env.weather])
   const kind = motion === 'reduced' ? 'none' : particleKind({ season: env.season, weather: env.weather, light: env.light })
   const alt = `${dir.summary}. ${VIEWS[view].label} view.`
   return (
@@ -132,7 +134,7 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
         const [x, y, w, h] = VIEWS[l.view].box
         return (
           <svg key={l.id} className={`w-layer${i > 0 ? ' is-new' : ''}`} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-            <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} />
+            <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} emphasis={emphasis} />
           </svg>
         )
       })}

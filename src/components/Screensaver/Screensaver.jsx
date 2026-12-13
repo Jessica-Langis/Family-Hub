@@ -114,7 +114,7 @@ function SaverContent({ shift, onClose }) {
     // Closes on click (not pointerdown) so the whole tap lands here and
     // nothing underneath gets pressed
     <div className="saver" role="button" tabIndex={-1} aria-label="Tap to return to the dashboard" onClick={onClose}>
-      <div className="saver-world"><LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} /></div>
+      <div className="saver-world"><LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} emphasis={1.25} /></div>
       <div className="saver-scrim" />
       <div className="saver-layer" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
         <span className="saver-hint">Tap anywhere to go back</span>
