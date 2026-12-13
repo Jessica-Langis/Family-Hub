@@ -551,3 +551,20 @@ The idea is to protect Sundays for family time.
 5. **Phone vs. kiosk.** Are the add and edit flows (tasks, shopping, recipes, packing) comfortable on a touchscreen and on a phone?
 6. **Teen and preteen use.** What would make Tori (17) and Nova (11) actually use it? Wishlists, packing lists, votes, the watch list?
 7. **Privacy at the front door.** Anything visible on the kiosk that a guest shouldn't see?
+
+
+---
+
+## 13. The living world revamp (13 Dec 2026)
+
+This section supersedes the Almanac description in sections 3 and 4 for the look, the top bar, At A Glance and the screensaver. The tiles' logic described earlier (Today, Needs Attention, Coming Up, Dinner, Bulletin) is unchanged and now lives in the Planning sheet. Status and limits are in `CURRENT_STATUS.md`.
+
+**Architecture.** `scene/environment.js` (shared state and palettes) → `scene/world/` (`LivingWorld.jsx` renders; `director.js` decides; `property.js` is the place; `assets.jsx`, `props.jsx`, `Backdrop.jsx`, `iso.jsx` are the drawing parts; `useWorld.js` joins it to the app) → `pages/Glance/` and `components/Screensaver/`. The household rules are in `family/intelligence.js` and are the only place the week's character and preparation steps are worked out.
+
+**New data (additive).** Hub tables `Inbox` (Title, Kind, Source, Link, Received, Status, Routed To, Summary) and `Reference` (Title, Category, Room, Details, Model, Serial, Replacement Part, Link, Purchased, Warranty Until, Maintenance, Updated). Local to a device: `hb-appearance`, `hb-motion`, `hb-priority-day`, `out_view`, `as_section`. No Gmail or account access; nothing is sent anywhere.
+
+**Replacing the provisional property.** Everything that is "your house" is in `src/scene/world/property.js`: footprints and heights of the house, garage, porch, driveway, street, neighbors, tree positions, fences, and the named slots where belongings sit. Change the numbers to match your lot (a grid unit is one tile; heights are pixels), reload with `?perspective=property` and adjust. To change how something is drawn (roof shape, windows, siding), edit the matching component in `assets.jsx`; colors come from the palette variables in `environment.js`'s `worldPalette()`, not from the drawing. To add a belonging: draw it in `props.jsx`, add a rule in `director.js`, add its name to `PROP_NAMES`. Cameras for the three views are the boxes at the top of `LivingWorld.jsx`.
+
+**Manual configuration.** Deploy the updated `chores_gas_script.gs` (two table entries) before using the Inbox or Reference. Nothing else.
+
+**Deferred.** Photo-based property art; real-kiosk performance measurement; reading PDFs and photos (needs OCR); coordinated multi-dish cooking; Adventure Radius; hiding a person's own wishlist from themselves.

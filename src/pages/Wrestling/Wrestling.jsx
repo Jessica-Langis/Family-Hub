@@ -1,5 +1,7 @@
 import { useState, useMemo, useRef } from 'react'
-import { useIntent } from '../../utils/intents'
+import { useIntent, goTo } from '../../utils/intents'
+import useFamilyContext from '../../family/useFamilyContext'
+import { prepTimeline } from '../../family/intelligence'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import AsOf from '../../components/AsOf/AsOf'
 import FitList from '../../components/FitList/FitList'
@@ -224,6 +226,30 @@ function Packing({ t, d, kids, rows, status, onRetry, lastTrip, onToggle, onEdit
   )
 }
 
+// ── What's left to do before this tournament, worked back from it ──
+// The same preparation timeline At a Glance's planning sheet shows
+// (family/intelligence.js), for this one tournament. Missing details are
+// flagged; tap one to fill it in. Announcements go through the Inbox.
+function PrepStrip({ t, onEdit }) {
+  const { ctx } = useFamilyContext()
+  const g = prepTimeline(ctx, { horizon: 60 }).find(x => x.key === t.key)
+  if (!g) return null
+  return (
+    <div className="wr-prep" aria-label="Getting ready">
+      <span className="wr-prep-label"><Icon name="clock" size="1em" /> Getting ready</span>
+      <div className="wr-prep-steps">
+        {g.steps.map(s => (
+          <button key={s.id} type="button" className={`wr-prep-step${s.done ? ' is-done' : ''}${s.missing ? ' is-missing' : ''}`}
+            onClick={() => (s.missing && ['leave', 'weighin', 'driver'].includes(s.id) ? onEdit() : s.link && s.link.tab !== 'wrestling' ? goTo(s.link.tab, s.link.intent) : null)}>
+            <Icon name={s.done ? 'check' : s.missing ? 'question' : 'clock'} size="0.95em" /> {s.label}
+          </button>
+        ))}
+        <button type="button" className="wr-prep-step is-inbox" onClick={() => goTo('unwind', 'inbox')}><Icon name="inbox" size="0.95em" /> Add an announcement</button>
+      </div>
+    </div>
+  )
+}
+
 // ── Right: the picked tournament ──────────────────────────────────────
 function TournamentDetail({ t, d, saveError, onSave, onEdit, children }) {
   const leave = leaveBy(t, d)
@@ -264,6 +290,8 @@ function TournamentDetail({ t, d, saveError, onSave, onEdit, children }) {
             </button>
           ))}
         </div>
+
+        <PrepStrip t={t} onEdit={onEdit} />
 
         <div className="wr-duties">
           <div className="wr-duty">

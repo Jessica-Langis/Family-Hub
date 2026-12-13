@@ -28,3 +28,19 @@
     overflow: visible;
   }
 }
+
+/* ── The occasions the lists are for ── */
+.wishlists-page { display: flex; flex-direction: column; gap: 8px; height: 100%; min-height: 0; }
+.wishlists-page > .wishlists-content { flex: 1; }
+.wl-occasions { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+.wl-occasion {
+  display: inline-flex; align-items: center; gap: 10px; min-height: var(--tap); padding: 6px 14px; border-radius: 14px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--border); color: var(--text); font: inherit; text-align: left;
+}
+.wl-occasion .icon { color: var(--accent4); }
+.wl-occasion span { display: flex; flex-direction: column; line-height: 1.2; }
+.wl-occasion small { color: var(--muted); font-size: var(--fs-xs); }
+.wl-occasion:disabled { cursor: default; }
+.wl-occasion.is-on, .wl-occasion:not(:disabled):hover { border-color: var(--accent4); }
+.wishlists-cell.is-focus .panel { outline: 3px solid var(--accent4); outline-offset: -3px; }
+@media (max-width: 640px) { .wishlists-page { height: auto; } }

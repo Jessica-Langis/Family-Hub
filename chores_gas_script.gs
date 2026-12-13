@@ -70,6 +70,15 @@
 //                     with On List = Yes is on the list; the rest of the row
 //                     is its details. (Moved here from the separate grocery
 //                     script in December 2026 — see groceryList below.)
+//    Inbox            Title, Kind, Source, Link, Received, Status, Routed To,
+//                     Summary — things the family handed to Home Base by hand
+//                     (pasted text, a link, a note) waiting for review, and
+//                     the originals of what's been processed (Status: New,
+//                     Done, Archived). No account is ever read to fill it.
+//    Reference        Title, Category, Room, Details, Model, Serial,
+//                     Replacement Part, Link, Purchased, Warranty Until,
+//                     Maintenance, Updated — the household's memory: room
+//                     measurements, paint, appliances, manuals, procedures
 //    Movies (watch)   Title, Type, Status + Service, Season, Episode, Group,
 //                     Runtime, Moods, Flags, Audience, Notes, Poster,
 //                     Description, Release, Rating, Last Watched, Planned —
@@ -742,6 +751,17 @@ var HUB_TABLES = {
     name: 'Name', minutes: 'Minutes', season: 'Season', setting: 'Setting', needs: 'Needs',
     who: 'Who', lastDone: 'Last Done', favorite: 'Favorite', rating: 'Rating', notes: 'Notes',
     skipped: 'Skipped', planned: 'Planned', custom: 'Custom'
+  } },
+  // The Inbox: what was handed to Home Base by hand, and what became of it
+  inbox: { sheet: 'Inbox', fields: {
+    title: 'Title', kind: 'Kind', source: 'Source', link: 'Link', received: 'Received',
+    status: 'Status', routed: 'Routed To', summary: 'Summary'
+  } },
+  // Household Reference: grows as the family uses it, nothing required
+  reference: { sheet: 'Reference', fields: {
+    title: 'Title', category: 'Category', room: 'Room', details: 'Details', model: 'Model',
+    serial: 'Serial', part: 'Replacement Part', link: 'Link', purchased: 'Purchased',
+    warranty: 'Warranty Until', maintenance: 'Maintenance', updated: 'Updated'
   } },
   polls: { sheet: 'Polls', fields: {
     question: 'Question', kind: 'Kind', options: 'Options', votes: 'Votes',

@@ -13,7 +13,7 @@ import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
 import {
   CATEGORIES, inferCategory, categoryOf, SCENE_TAGS, sceneOf, FREQUENCIES, SEASONS,
-  parseSubtasks, encodeSubtasks, groupTasks, isDoneNow,
+  parseSubtasks, encodeSubtasks, groupTasks, isDoneNow, LENSES, lensOf, roomOf,
 } from './householdRules'
 import { Section } from './unwindShared'
 
@@ -35,6 +35,8 @@ export default function Household() {
   const fetchTasks = useCallback(() => getList(`${SCRIPTS.CHORES}?type=chores`), [])
   const { data: tasks, setData: setTasks, status, loadedAt, reload: load } = useLoader(fetchTasks, [])
   const [who, setWho] = useState('Everyone')
+  const [lens, setLens] = useState('')
+  const [room, setRoom] = useState('')
   const [quick, setQuick] = useState('')
   const [editing, setEditing] = useState(null) // a task, or {} for a new one
   const now = appNow()
@@ -44,9 +46,15 @@ export default function Household() {
   // "Add a Task" from At a Glance
   useIntent('unwind', intent => { if (intent !== 'add-task') return false; setEditing({}); return true })
 
-  const groups = useMemo(() => groupTasks(tasks, now, who === 'Everyone' ? '' : who),
+  // Four kinds of work (Responsibilities, Projects, Maintenance, Someday),
+  // and the room a task is about, are read from the tasks themselves
+  const lensCounts = useMemo(() => Object.fromEntries(LENSES.map(l => [l, tasks.filter(t => !isDoneNow(t, now) && lensOf(t) === l).length])),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tasks, who, Math.floor(now.getTime() / 60000)])
+    [tasks, Math.floor(now.getTime() / 60000)])
+  const rooms = useMemo(() => [...new Set(tasks.map(roomOf).filter(Boolean))].sort(), [tasks])
+  const groups = useMemo(() => groupTasks(tasks.filter(t => (!lens || lensOf(t) === lens) && (!room || roomOf(t) === room)), now, who === 'Everyone' ? '' : who),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tasks, who, lens, room, Math.floor(now.getTime() / 60000)])
 
   async function addQuick(e) {
     e.preventDefault()
@@ -95,6 +103,15 @@ export default function Household() {
       <PanelHeader title="Household" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
       <div className="as-filters" role="group" aria-label="Whose tasks">
         {FILTERS.map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
+      </div>
+      <div className="as-filters" role="group" aria-label="Kind of work">
+        <button className={`as-chip${!lens ? ' is-on' : ''}`} onClick={() => setLens('')}>All</button>
+        {LENSES.map(l => <button key={l} className={`as-chip${lens === l ? ' is-on' : ''}`} onClick={() => setLens(lens === l ? '' : l)}>{l}{lensCounts[l] ? ` (${lensCounts[l]})` : ''}</button>)}
+        {rooms.length > 0 && (
+          <select className="as-select" value={room} onChange={e => setRoom(e.target.value)} aria-label="Room">
+            <option value="">Any room</option>{rooms.map(r => <option key={r}>{r}</option>)}
+          </select>
+        )}
       </div>
       <form className="as-quick" onSubmit={addQuick}>
         <Icon name="plus" size="1em" />

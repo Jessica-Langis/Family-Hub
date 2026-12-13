@@ -52,6 +52,14 @@ const PASS_KEY = 'out_chooser_pass'
 // Cost / effort / dogs filters
 const FILTERS_KEY = 'out_filters'
 const NO_FILTERS = { cost: null, effort: null, dogs: false }
+// The four ways in (remembered on this screen)
+const VIEWS = [
+  { id: 'go', label: 'Let’s Go', hint: 'What suits right now' },
+  { id: 'explore', label: 'Explore', hint: 'Places and ideas' },
+  { id: 'horizon', label: 'On the Horizon', hint: 'Coming up and seasonal' },
+  { id: 'ours', label: 'Our Adventures', hint: 'Saved places and memories' },
+]
+const VIEW_KEY = 'out_view'
 
 function OppChip({ o, active, weather, onClick }) {
   return (
@@ -70,6 +78,8 @@ function OppChip({ o, active, weather, onClick }) {
 }
 
 export default function Outings() {
+  const [view, setViewState] = useState(() => { const v = readJson(VIEW_KEY, 'go'); return VIEWS.some(x => x.id === v) ? v : 'go' })
+  const setView = v => { setViewState(v); writeJson(VIEW_KEY, v) }
   useClock() // re-render each minute, so "Right now" stays true
   const t = now()
   const todayStr = dateParts(t)
@@ -208,7 +218,15 @@ export default function Outings() {
   })
 
   return (
-    <div className="out-page">
+    <div className="out-page" data-view={view}>
+      <nav className="out-views" aria-label="Outings">
+        {VIEWS.map(v => (
+          <button key={v.id} type="button" className={`out-view${view === v.id ? ' is-on' : ''}`} aria-pressed={view === v.id} onClick={() => setView(v.id)}>
+            <b>{v.label}</b><small>{v.hint}</small>
+          </button>
+        ))}
+        {view === 'explore' && <button type="button" className="out-view out-view-all" onClick={() => setCollection(true)}><b>Browse all places</b><small>Every saved idea</small></button>}
+      </nav>
       <div className="out-strip">
         <div className="out-opps" role="group" aria-label="Free time">
           <button type="button" className="out-opp is-any" aria-pressed={!opp} onClick={() => selectOpp(null)}>

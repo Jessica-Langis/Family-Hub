@@ -1,36 +1,30 @@
 import { useEffect, useState } from 'react'
-import AlmanacScene from './AlmanacScene'
 import PersonTag from '../PersonTag/PersonTag'
-import { useClock } from '../../hooks/useClock'
-import { useWeather, shortCondition } from '../../hooks/useWeather'
+import ClockWeather from '../ClockWeather/ClockWeather'
+import LivingWorld from '../../scene/world/LivingWorld'
+import useWorld from '../../scene/world/useWorld'
 import useFamilyContext from '../../family/useFamilyContext'
 import { saverMessages } from '../../family/context'
-import { collectionFor, lightBucket, weatherKind, landscapeOf } from '../../scene/almanac'
-import { getSky, sunLine, preview } from '../../scene/sky'
+import { preview } from '../../scene/sky'
 import { shortTime } from '../../utils/calendar'
 import { requestRefresh } from '../../api/useStaleRefresh'
 import './Screensaver.css'
 
-// ── Screensaver for the wall screen ───────────────────────────────────
-// After a few quiet minutes the dashboard fades into a painted landscape
-// for the season, lit for the hour and the weather, with the family's
-// collection of objects on the rock shelf (AlmanacScene). It's laid out
-// to read from across the room (about 15 ft from a 15" screen): a big
-// clock top right, today's events in a band across the bottom with the
-// weather and sunrise/sunset at its right end along with tonight's dinner. Nothing private: anyone
-// walking in can see it, so the family's "lately" stays off it. One tap anywhere brings the dashboard back; that tap is used
-// up by the screensaver, so it never also presses whatever was underneath.
+// ── Screensaver: a closer look into the same world ────────────────────
+// After a few quiet minutes the dashboard fades into the living world, nearer:
+// the porch, the property, or the wide neighborhood, chosen by the day
+// (scene/world/director.js) and changing slowly. Same drawing, same light,
+// same weather and belongings as At a Glance; it just looks more closely.
+// Over it: a big clock and the weather (upper right), and a quiet line
+// along the bottom with the next big thing, the departure, tomorrow's
+// essentials. Nothing private (no chores, no planning), no controls.
+// Time-sensitive things (a departure within the hour) get bigger.
+// One tap anywhere brings the dashboard back; that tap is used up by the
+// screensaver, so it never also presses whatever was underneath.
 //
 // Only on screens wider than a phone (phones lock themselves). Minutes
 // come from VITE_SCREENSAVER_MINUTES (default 5; 0 turns it off).
 // ?idle=20 shows it after 20 seconds, ?saver=1 shows it right away.
-// The specks always drift, whatever the device's motion setting: it's
-// a kiosk, and a still screensaver defeats the point.
-// Reminders (chores, departures, nice-to-knows) stay off it; only the
-// dinner line and the family's big things (a tournament, a birthday, what's
-// coming up) show, from the shared reading of the family's data
-// (family/context.js): dinner at the band's right end, the rest under
-// "Today".
 const MINUTES = Number(import.meta.env.VITE_SCREENSAVER_MINUTES ?? 5)
 const idleMs = () => {
   const s = parseFloat(preview('idle'))
@@ -98,27 +92,10 @@ export default function Screensaver() {
 }
 
 function SaverContent({ shift, onClose }) {
-  const { clock, date } = useClock()
-  const { days } = useWeather()
   const { ctx } = useFamilyContext()
-  const sky = getSky()
-  const sun = sunLine(sky)
-  const today = days[0]
-  // Today's forecast in short, at the end of the events band; the scene
-  // shows the rest (its clouds, rain, snow and wind follow the forecast)
-  const temps = today ? [today.high, today.low].filter(v => v != null).map(v => `${v}°`).join(' / ') : ''
-  const forecast = today ? [shortCondition(today.condition), temps].filter(Boolean).join(' · ') : ''
-  // The picture: the season's landscape, the family's collection, the
-  // light of the hour and the weather (scene/almanac.js)
-  const scene = {
-    landscape: landscapeOf(sky.season), season: sky.season, light: lightBucket(sky.sun),
-    weather: weatherKind(today?.condition, preview('weather')), collection: collectionFor(ctx, preview('collection')),
-  }
-  // Just the next sunrise or sunset ("Sunset 4:12 PM")
-  const sm = sun.text.match(/(sunrise|sunset)(?: at)? (\d{1,2}:\d{2}\s?[AP]M)/i)
-  const sunShort = sm ? `${sm[1][0].toUpperCase()}${sm[1].slice(1).toLowerCase()} ${sm[2]}` : sun.text.split(' · ')[0]
-  // Re-read every render; the clock re-renders this once a minute, so
-  // finished events drop off on time
+  const world = useWorld('saver')
+  // What's left today (an event drops off once it ends). Once today is
+  // done, tomorrow's. Routine things (practice, bins) stay off.
   const { label, events } = eventsToShow(ctx)
   const shown = events.slice(0, MAX_EVENTS)
   const more = events.length - shown.length
@@ -128,6 +105,8 @@ function SaverContent({ shift, onClose }) {
   const notes = lines.filter(m => m.tone !== 'dinner').slice(0, 2)
   // When to leave, next to a tournament's start time in the band
   const leaveFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.leave && x.state === 'before')?.leave.time
+  // A departure within the hour grows
+  const soon = ctx.tourney?.today && ctx.tourney.state === 'before' && ctx.tourney.leave
   const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
   const [dx, dy] = offsets[shift]
 
@@ -135,16 +114,13 @@ function SaverContent({ shift, onClose }) {
     // Closes on click (not pointerdown) so the whole tap lands here and
     // nothing underneath gets pressed
     <div className="saver" role="button" tabIndex={-1} aria-label="Tap to return to the dashboard" onClick={onClose}>
-      <AlmanacScene {...scene} />
+      <div className="saver-world"><LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} /></div>
       <div className="saver-scrim" />
       <div className="saver-layer" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
         <span className="saver-hint">Tap anywhere to go back</span>
-        <div className="saver-time">
-          <div className="saver-clock">{clock}</div>
-          <div className="saver-date">{date}</div>
-        </div>
+        <ClockWeather size="xl" date className="saver-cw on-scene" />
 
-        <div className="saver-events">
+        <div className={`saver-events${soon ? ' is-soon' : ''}`}>
           <div className="saver-events-head">
             <span className="saver-events-label">{label}</span>
             {notes.map(m => (
@@ -170,11 +146,7 @@ function SaverContent({ shift, onClose }) {
               {more > 0 && <div className="saver-event is-more">+{more} more</div>}
             </div>
           )}
-          <div className="saver-sky">
-            {dinner && <span className="saver-sky-dinner">{dinner.text}</span>}
-            {forecast && <span className="saver-sky-wx">{forecast}</span>}
-            <span className={`saver-sky-sun${sun.night ? ' is-night' : ''}`}><i /> {sunShort}</span>
-          </div>
+          {dinner && <div className="saver-dinner">{dinner.text}</div>}
         </div>
       </div>
     </div>

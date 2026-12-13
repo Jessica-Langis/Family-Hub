@@ -3,7 +3,7 @@ import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
 import Screensaver from './components/Screensaver/Screensaver'
 import SaveFailed from './components/SaveFailed/SaveFailed'
-import useSceneTheme from './hooks/useSceneTheme'
+import useEnvironment from './scene/environment'
 import { requestRefresh } from './api/useStaleRefresh'
 import Unwind    from './pages/Unwind/Unwind'
 import Wishlists from './pages/Wishlists/Wishlists'
@@ -38,7 +38,7 @@ export default function App() {
   // endpoints each time — this way a tab only ever loads its data once per
   // session, and revisiting it is instant.
   const [visited, setVisited] = useState(() => new Set([tabFromHash()]))
-  useSceneTheme()
+  useEnvironment()
 
   function handleTabChange(tab) {
     setActiveTab(tab)
@@ -51,6 +51,9 @@ export default function App() {
   // old (api/useStaleRefresh) — a change made on a phone shows when the
   // kiosk's tab is opened, without everything polling
   useEffect(() => { requestRefresh() }, [activeTab])
+
+  // CSS needs to know the tab (At a Glance is edge to edge, with no top bar)
+  useEffect(() => { document.documentElement.dataset.tab = activeTab }, [activeTab])
 
   // Keep the address in step with the tab. replaceState, not a new history
   // entry, so the back button doesn't walk through every tab tapped.
@@ -75,7 +78,7 @@ export default function App() {
 
   return (
     <>
-      <TopBar tab={tabById(activeTab)} />
+      {activeTab !== 'glance' && <TopBar tab={tabById(activeTab)} />}
       <main className="main-content">
         {Object.keys(PAGES).map(key => {
           if (!visited.has(key)) return null

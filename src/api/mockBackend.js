@@ -326,6 +326,14 @@ const hubStores = {
   activities: [
     { id: 2, name: 'Hot chocolate night', lastDone: daysFromToday(-3), favorite: 'Yes', rating: 'Loved It' },
   ],
+  inbox: [
+    { id: 2, title: 'Valley Classic schedule', kind: 'Text', received: hoursAgo(5), status: 'New',
+      source: 'Valley Classic Wrestling Tournament\n' + new Date(Date.now() + satTournament.offset * 864e5).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '\nWeigh-ins 7:30 AM - 8:30 AM\nWrestling begins 10:00 AM\nLocation: Wenatchee High School Gym\nEntry fee $25\nBring: singlet, headgear, wrestling shoes, water bottle' },
+  ],
+  reference: [
+    { id: 2, title: 'Dishwasher', category: 'Appliance', room: 'Kitchen', model: 'DW80R5060US', part: 'Water filter WD-1', details: 'Bosch, installed 2022. Run the cleaner cycle every 3 months.', maintenance: 'Every 3 months', warranty: '2027-06-01', updated: daysFromToday(-20) },
+    { id: 3, title: 'Living room paint', category: 'Paint', room: 'Living room', details: 'Sherwin-Williams Agreeable Gray SW 7029, eggshell', updated: daysFromToday(-60) },
+  ],
   polls: [
     { id: 2, question: 'Movie for Friday night?', kind: 'Movie', options: 'Paddington|The Goonies|Moana 2',
       votes: 'Tori=2;Nova=2', status: 'Open', createdBy: 'Mom', created: daysFromToday(-1), closes: daysFromToday(2) },

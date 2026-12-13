@@ -1,240 +1,60 @@
-/* ── Screensaver: a painted landscape, full screen ──
+/* ── Screensaver: the living world, nearer ──
    Sized to read from about 15 ft on a 15" screen, so text is in screen
    units (vh / vw) rather than the dashboard's type scale: the clock is
-   roughly a fifth of the screen's height and event titles about 1/18. */
+   roughly a seventh of the screen's height and event titles about 1/20. */
 .saver {
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: #17131a;
+  background: #101820;
   cursor: pointer;
   overflow: hidden;
-  animation: saver-in 1.2s ease;
+  animation: saver-in 1.6s ease;
   -webkit-tap-highlight-color: transparent;
   --saver-pad: clamp(14px, 3vmin, 40px);
 }
 @keyframes saver-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .saver { animation: none; } }
 
-/* The painting: a 16:9 stage that always covers the screen, so the
-   objects stay on the rock shelf whatever shape the screen is */
-.saver-stage {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: max(100vw, 177.7778vh);
-  height: max(100vh, 56.25vw);
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-.saver-land, .saver-wash, .saver-veil, .saver-specks {
-  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
-}
-.saver-land { object-fit: cover; transition: filter 0.8s; }
-.saver-wash, .saver-veil { transition: background 0.8s; }
-/* The collection's picture on the shelf, with a soft shadow under it */
-.saver-object {
-  position: absolute;
-  left: var(--object-left);
-  bottom: var(--object-bottom);
-  width: var(--object-width);
-  height: auto;
-  transition: filter 0.8s;
-}
-.saver-contact {
-  position: absolute;
-  left: calc(var(--object-left) + 2%);
-  width: calc(var(--object-width) - 4%);
-  bottom: calc(var(--object-bottom) - 0.8%);
-  height: 2.1%;
-  background: radial-gradient(ellipse, #261b17a0 0%, #261b1730 50%, transparent 74%);
-}
-/* Celebration's lanterns glow, more at night */
-.saver-lantern {
-  position: absolute;
-  left: calc(var(--object-left) + 9%);
-  bottom: calc(var(--object-bottom) + 2%);
-  width: 13%;
-  height: 19%;
-  background: radial-gradient(ellipse, #ffac453a, transparent 68%);
-  animation: saver-glow 4s ease-in-out infinite alternate;
-}
-.saver-lantern.is-night { opacity: 0.95; }
-@keyframes saver-glow { from { transform: scale(0.92); opacity: 0.55; } to { transform: scale(1.05); opacity: 0.9; } }
-
-/* Soft shade behind the clock, top right */
+.saver-world { position: absolute; inset: 0; pointer-events: none; }
+/* A soft scrim at the bottom and top so type reads on any picture */
 .saver-scrim {
-  position: absolute;
-  inset: 0;
+  position: absolute; inset: 0; pointer-events: none;
   background:
-    radial-gradient(70% 60% at 100% 0%, rgba(28, 20, 31, 0.6), rgba(28, 20, 31, 0) 62%);
-  pointer-events: none;
+    linear-gradient(to top, rgba(8, 14, 24, 0.78) 0%, rgba(8, 14, 24, 0.5) 18%, transparent 38%),
+    linear-gradient(to bottom, rgba(8, 14, 24, 0.4) 0%, transparent 22%);
 }
-
-/* Everything on top drifts together (see the shift in Screensaver.jsx) */
-.saver-layer {
-  position: absolute;
-  inset: var(--saver-pad);
-  color: #fff0d1;
-  pointer-events: none;
-  transition: transform 2s ease;
-}
-
-/* ── Clock, top right ── */
-.saver-time {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-shadow: 0 3px 16px #191221, 0 1px 4px #191221;
-}
-.saver-clock {
-  font-family: var(--font-display);
-  font-size: min(17vh, 12vw);
-  font-weight: 400;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-}
-.saver-date {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-size: min(4.6vh, 3.6vw);
-  font-weight: 400;
-  margin-top: 0.3em;
-}
-
-/* ── Today's events, across the bottom over the street ──
-   The label sits in a column on the left so the band stays one row high
-   and the lanes above it stay in view */
-.saver-events {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  gap: 0.8em;
-  padding: 0.45em 0.8em;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(48, 36, 49, 0.86), rgba(33, 25, 27, 0.93));
-  border: 1px solid rgba(246, 217, 175, 0.3);
-  font-family: var(--font-display);
-  color: #ffeed2;
-  text-shadow: 0 2px 4px #241b18;
-  font-size: min(4.3vh, 2.9vw);
-}
-.saver-events-head { display: flex; flex-direction: column; gap: 0.3em; flex-shrink: 0; max-width: 24%; }
-.saver-events-label {
-  font-size: 0.7em;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-family: 'DM Sans', sans-serif;
-  color: #ecc99b;
-}
-/* Big things (a tournament, a birthday, what's coming up) under "Today" */
-.saver-note {
-  display: flex;
-  flex-direction: column;
-  padding-left: 0.5em;
-  border-left: 0.15em solid #c3a6f0;
-  font-size: 0.5em;
-  font-weight: 700;
-  line-height: 1.2;
-  overflow-wrap: break-word;
-}
-.saver-note.is-major, .saver-note.is-occasion { border-left-color: #efaf54; }
-.saver-note.is-occasion { color: #efaf54; }
-.saver-note small { font-size: 0.8em; font-weight: 500; color: #f1dcbc; }
+.saver-layer { position: absolute; inset: 0; transition: transform 3s ease; pointer-events: none; }
 .saver-hint {
-  position: absolute; left: 0; top: 0;
-  padding: 0.5em 0.9em;
-  font-family: 'DM Sans', sans-serif;
-  font-size: min(2.1vh, 1.5vw);
-  color: rgba(255, 240, 209, 0.8);
-  background: rgba(36, 26, 41, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
+  position: absolute; left: var(--saver-pad); top: var(--saver-pad);
+  font-size: clamp(0.8rem, 1.5vmin, 1.1rem); color: #fff; opacity: 0.42; letter-spacing: 0.04em;
 }
-.saver-events-empty { flex: 1; font-weight: 600; color: rgba(255, 255, 255, 0.85); }
+.saver-cw { position: absolute; right: var(--saver-pad); top: var(--saver-pad); }
+.saver-cw .cw-clock { font-size: clamp(2.6rem, 14vmin, 9rem); }
+.saver-cw .cw-date { font-size: clamp(1rem, 3.3vmin, 2.2rem); }
+.saver-cw .cw-wx { font-size: clamp(1rem, 3.3vmin, 2.2rem); }
 
-.saver-events-row {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  gap: 0.6em;
+/* The bottom line */
+.saver-events {
+  position: absolute; left: var(--saver-pad); right: var(--saver-pad); bottom: var(--saver-pad);
+  display: flex; flex-direction: column; gap: 1.2vmin; color: #fff;
+  text-shadow: 0 1px 8px rgba(6, 12, 22, 0.8);
 }
-/* A full row (three events and "+N more") gives up a little size so
-   titles aren't cut short */
-.saver-events-row[data-count="4"] { font-size: 0.9em; }
-.saver-event {
-  flex: 1 1 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05em;
-  min-width: 0;
-  padding-left: 0.5em;
-  border-left: 0.12em solid rgba(255, 255, 255, 0.35);
-}
-/* Each event's text scales to its own column (cqi = 1% of the column's
-   width), so a narrow column shrinks the text instead of breaking a word
-   mid-way or cutting it off. Not on "+N more": it sizes to its content. */
-.saver-event:not(.is-more) { container-type: inline-size; }
-.saver-event-time {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  font-size: min(0.8em, 11cqi);
-  font-weight: 700;
-  color: #efaf54;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.saver-event-title {
-  /* About ten characters of a single word fit on one line */
-  font-size: min(1em, 15cqi);
-  font-weight: 700;
-  line-height: 1.12;
-  overflow-wrap: break-word;
-  /* Two lines at most so the band keeps its height */
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.saver-leave { color: #fff; margin-right: 0.3em; }
-.saver-event-time .person-tag { font-size: 0.65em; }
-/* Weather and the next sunrise or sunset, at the band's right end */
-.saver-sky {
-  flex-shrink: 0;
-  max-width: 24%;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.2em;
-  padding-left: 0.8em;
-  border-left: 1px solid rgba(255, 255, 255, 0.2);
-  text-align: right;
-  font-size: 0.62em;
-  font-weight: 600;
-}
-.saver-sky-dinner { color: #c6ce94; font-weight: 700; overflow-wrap: break-word; }
-.saver-sky-wx { font-weight: 700; overflow-wrap: break-word; }
-.saver-sky-sun { display: inline-flex; align-items: center; gap: 0.45em; color: #f1dcbc; white-space: nowrap; }
-.saver-sky-sun i { width: 0.6em; height: 0.6em; border-radius: 50%; background: #FFD27A; box-shadow: 0 0 10px #FFB84D; }
-.saver-sky-sun.is-night i { background: #E9E6D6; box-shadow: 0 0 8px #C9D4FF; }
-.saver-event.is-more { flex: none; justify-content: center; font-size: 0.8em; font-weight: 700; color: rgba(255, 255, 255, 0.8); }
-
-/* Portrait: the clock takes the width, the chips go under it, and the
-   events sit two to a row under their label */
-@media (orientation: portrait) {
-  .saver-clock { font-size: 17vw; }
-  .saver-date { font-size: 3.6vw; }
-  .saver-events { font-size: 4.6vw; flex-direction: column; align-items: stretch; gap: 0.35em; }
-  .saver-events-head { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.8em; max-width: none; }
-  .saver-events-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .saver-sky { flex-direction: row; justify-content: space-between; max-width: none; padding: 0.35em 0 0; border-left: 0; border-top: 1px solid rgba(255, 255, 255, 0.2); }
-}
+.saver-events-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.6em 1.6em; }
+.saver-events-label { font-size: clamp(0.9rem, 2.2vmin, 1.5rem); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.85; }
+.saver-note { font-size: clamp(1.1rem, 3vmin, 2rem); font-weight: 700; }
+.saver-note small { display: block; font-size: 0.62em; font-weight: 500; opacity: 0.88; }
+.saver-note.is-major { color: #ffe08a; }
+.saver-events-row { display: grid; gap: 1.6vmin 3vmin; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+.saver-events-row[data-count='1'] { --cols: 1; }
+.saver-events-row[data-count='2'] { --cols: 2; }
+.saver-events-row[data-count='4'] { --cols: 4; }
+.saver-event { display: flex; flex-direction: column; min-width: 0; }
+.saver-event-time { font-size: clamp(0.95rem, 2.4vmin, 1.6rem); opacity: 0.9; display: flex; gap: 0.5em; align-items: baseline; flex-wrap: wrap; }
+.saver-leave { color: #ffe08a; font-weight: 700; }
+.saver-event-title { font-size: clamp(1.3rem, 4.6vmin, 3rem); font-weight: 700; line-height: 1.12; overflow-wrap: break-word; }
+.saver-event.is-more { font-size: clamp(1rem, 2.6vmin, 1.7rem); opacity: 0.85; justify-content: flex-end; }
+.saver-events-empty { font-size: clamp(1.1rem, 3vmin, 2rem); opacity: 0.85; }
+.saver-dinner { font-size: clamp(1rem, 2.6vmin, 1.8rem); opacity: 0.95; }
+.saver-events.is-soon .saver-event-title { font-size: clamp(1.6rem, 6vmin, 3.8rem); }
+.saver-events.is-soon .saver-leave { font-size: 1.15em; }

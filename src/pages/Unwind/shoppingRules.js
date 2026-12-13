@@ -41,7 +41,7 @@ export function recentlyBought(names, meta, now = new Date()) {
 // ── From a recipe: one line per ingredient, with an amount when there is one ──
 const UNITS = '(cups?|c|tablespoons?|tbsp|teaspoons?|tsp|pounds?|lbs?|lb|ounces?|oz|cans?|cloves?|packages?|pkgs?|bunch(?:es)?|heads?|jars?|bottles?|sticks?|slices?|pints?|quarts?|gallons?|g|kg|ml|l)'
 const FRAC = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 }
-function parseAmount(line) {
+export function parseAmount(line) {
   const s = line.replace(/^[-•*\s]+/, '')
   const m = s.match(new RegExp(`^((?:\\d+\\s*)?(?:\\d+/\\d+|[½⅓⅔¼¾⅛])|\\d+(?:\\.\\d+)?)\\s*${UNITS}?\\b\\.?\\s*`, 'i'))
   if (!m) return { qty: null, unit: '', rest: s }
@@ -55,7 +55,7 @@ function parseAmount(line) {
   const unit = (m[2] || '').toLowerCase().replace(/s$/, '').replace(/^lbs?$/, 'lb').replace(/^pound$/, 'lb').replace(/^tablespoon$/, 'tbsp').replace(/^teaspoon$/, 'tsp').replace(/^ounce$/, 'oz').replace(/^c$/, 'cup')
   return { qty: q, unit, rest: s.slice(m[0].length) }
 }
-const fmtQty = (q, unit) => {
+export const fmtQty = (q, unit) => {
   const r = Math.round(q * 100) / 100
   const nice = { 0.25: '¼', 0.5: '½', 0.75: '¾', 0.33: '⅓', 0.67: '⅔' }
   const whole = Math.floor(r), frac = Math.round((r - whole) * 100) / 100

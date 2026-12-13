@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import useWakeLock from '../../hooks/useWakeLock'
 import { useHoldReload } from '../../utils/safeReload'
 import { str, splitList, isYes, isFavorite, statusOf, recipeText, recipeKey, formatTime } from './recipeFields'
@@ -17,6 +17,9 @@ import { todayStr } from './dinnerPlan'
 import { useIntent } from '../../utils/intents'
 import IngredientPicker from './IngredientPicker'
 import { recipeIngredients } from './ingredientIndex'
+import { scaleLine, findTimers, timerName, clockText, curate } from './cooking'
+import useFamilyData from '../../family/useFamilyData'
+import { goTo } from '../../utils/intents'
 
 // Backed by the MealIdeas sheet tab. The GAS script finds its columns by
 // header name (see MEAL_FIELDS there) and returns each row as:
@@ -100,7 +103,7 @@ function Step({ text }) {
 // Ingredients and steps can be tapped to check them off while cooking.
 // The checks live only as long as the recipe is open (RecipeDetail is
 // keyed by recipe, so opening another one starts fresh).
-function RecipeBody({ text }) {
+function RecipeBody({ text, factor = 1, onTimer }) {
   const [checked, setChecked] = useState(() => new Set())
   if (!text) return <div className="rc-empty">No recipe details saved yet.</div>
 
@@ -135,11 +138,23 @@ function RecipeBody({ text }) {
         {sec.heading && <div className="rc-section-heading">{sec.heading}</div>}
         {numbered
           ? <ol className="rc-steps">
-              {sec.lines.map((l, j) => <li key={j} {...checkable(`${i}-${j}`)}><Step text={l.replace(/^\d+[.)]\s*/, '')} /></li>)}
+              {sec.lines.map((l, j) => {
+                const step = l.replace(/^\d+[.)]\s*/, '')
+                return (
+                  <li key={j} {...checkable(`${i}-${j}`)}>
+                    <Step text={step} />
+                    {onTimer && findTimers(step).map((t, k) => (
+                      <button key={k} type="button" className="rc-timer-btn" onClick={e => { e.stopPropagation(); onTimer(timerName(step), t) }}>
+                        <Icon name="timer" size="0.95em" /> {t.label}
+                      </button>
+                    ))}
+                  </li>
+                )
+              })}
             </ol>
           : bulleted
             ? <ul className="rc-ingredients">
-                {sec.lines.map((l, j) => <li key={j} {...checkable(`${i}-${j}`)}>{linkify(l.replace(BULLET, ''))}</li>)}
+                {sec.lines.map((l, j) => <li key={j} {...checkable(`${i}-${j}`)}>{linkify(/ingredient/i.test(sec.heading || '') ? scaleLine(l.replace(BULLET, ''), factor) : l.replace(BULLET, ''))}</li>)}
               </ul>
             : sec.lines.map((l, j) => <p key={j} className="rc-para">{linkify(l)}</p>)}
       </div>
@@ -290,6 +305,13 @@ function RecipeDetail({ recipe: r }) {
   useWakeLock()
   // …and the screen mustn't update itself under someone who's cooking
   useHoldReload('a recipe')
+  // Cooking mode: big type, tick-off lists, portions and named timers
+  const [cooking, setCooking] = useState(false)
+  const [factor, setFactor] = useState(1)
+  const [timers, setTimers] = useState([])
+  const base = parseInt(r.servings, 10) || 0
+  const startTimer = (name, t) => setTimers(list => [...list, { id: Date.now() + Math.random(), name, seconds: t.seconds, label: t.label, end: Date.now() + t.seconds * 1000, done: false }])
+  const dismiss = id => setTimers(list => list.filter(x => x.id !== id))
   const facts = [
     ['Time', formatTime(r.time)],
     ['Serves', str(r.servings)],
@@ -301,7 +323,22 @@ function RecipeDetail({ recipe: r }) {
   const contains = splitList(r.contains)
 
   return (
-    <div className="rc-detail-body">
+    <div className={`rc-detail-body${cooking ? ' rc-cooking' : ''}`}>
+      <div className="rc-cookbar">
+        <button type="button" className={`rc-chip rc-toggle${cooking ? ' active' : ''}`} aria-pressed={cooking} onClick={() => setCooking(c => !c)}>
+          <Icon name="chefHat" size="1em" /> Cooking mode
+        </button>
+        <span className="rc-portions" role="group" aria-label="Portions">
+          {[0.5, 1, 2, 3].map(n => (
+            <button key={n} type="button" className={`rc-chip${factor === n ? ' active' : ''}`} aria-pressed={factor === n} onClick={() => setFactor(n)}>
+              {n === 0.5 ? '½×' : `${n}×`}
+            </button>
+          ))}
+          {base > 0 && <span className="rc-portions-note">serves {Math.round(base * factor * 10) / 10}</span>}
+        </span>
+        <button type="button" className="rc-chip" onClick={() => goTo('unwind', `from-recipe:${r.name}`)}><Icon name="cart" size="1em" /> Add to Shopping</button>
+      </div>
+      <Timers timers={timers} setTimers={setTimers} dismiss={dismiss} />
       <div className="rc-tags">
         {r.category && <span className="rc-tag">{typeIcon(r.category)} {categoryOf(r.category)}</span>}
         {statusOf(r) && <span className={`rc-tag rc-status rc-status-${statusOf(r).toLowerCase()}`}>{statusOf(r)}</span>}
@@ -325,7 +362,48 @@ function RecipeDetail({ recipe: r }) {
           {contains.map(c => <span key={c} className="rc-tag rc-contains">{c}</span>)}
         </div>
       )}
-      <RecipeBody text={recipeText(r)} />
+      <RecipeBody text={recipeText(r)} factor={factor} onTimer={startTimer} />
+    </div>
+  )
+}
+
+// ── Named timers ──
+// Tap a time in a step to start a timer named for the step. Several can
+// run at once. When one finishes it beeps (if the browser allows) and
+// stays until dismissed. They live only while the recipe is open.
+function beep() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    const ctx = new Ctx(), osc = ctx.createOscillator(), gain = ctx.createGain()
+    osc.frequency.value = 880; gain.gain.value = 0.15
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.6)
+    setTimeout(() => ctx.close(), 900)
+  } catch { /* no audio: the card still shows */ }
+  try { navigator.vibrate?.([300, 150, 300]) } catch { /* not supported */ }
+}
+function Timers({ timers, setTimers, dismiss }) {
+  const [, tick] = useState(0)
+  const live = timers.some(t => !t.done)
+  const beeped = useRef(new Set())
+  useEffect(() => {
+    if (!live) return undefined
+    const id = setInterval(() => {
+      tick(n => n + 1)
+      setTimers(list => list.map(t => (!t.done && Date.now() >= t.end ? { ...t, done: true } : t)))
+    }, 1000)
+    return () => clearInterval(id)
+  }, [live, setTimers])
+  useEffect(() => { for (const t of timers) if (t.done && !beeped.current.has(t.id)) { beeped.current.add(t.id); beep() } }, [timers])
+  if (!timers.length) return null
+  return (
+    <div className="rc-timers" role="status" aria-live="polite">
+      {timers.map(t => (
+        <div key={t.id} className={`rc-timer${t.done ? ' is-done' : ''}`}>
+          <span className="rc-timer-name">{t.name}</span>
+          <b className="rc-timer-clock">{t.done ? 'Done!' : clockText((t.end - Date.now()) / 1000)}</b>
+          <button type="button" className="rc-timer-x" onClick={() => dismiss(t.id)} aria-label={`Dismiss ${t.name} timer`}><Icon name="x" size="0.9em" /></button>
+        </div>
+      ))}
     </div>
   )
 }
@@ -424,6 +502,7 @@ export default function Recipes() {
   const [planning, setPlanning]     = useState(null)   // recipe being planned
   const [adding, setAdding]         = useState(false)
   const [editing, setEditing]       = useState(null)
+  const { data: family } = useFamilyData()
 
   const setFilter = (k, v) => setF(prev => ({ ...prev, [k]: v }))
 
@@ -476,6 +555,7 @@ export default function Recipes() {
   }, [recipes, f, ingredientIndex])
 
   const selected = recipes.find(r => recipeKey(r) === selectedKey) || null
+  const landing = useMemo(() => curate(recipes, family?.dinners, todayStr(), r => DINNER_TYPES.includes(categoryOf(r.category))), [recipes, family?.dinners])
 
   // Roulette pool: whatever the filters show, limited to dinner-type
   // categories unless a category is picked (pick Dessert → spin desserts).
@@ -599,6 +679,25 @@ export default function Recipes() {
               recipes.length
                 ? <div className="rc-empty">No recipes match those filters</div>
                 : <EmptyState icon="note">No recipes yet — tap Add to save one</EmptyState>
+            )}
+            {status === 'ok' && !hasFilters && landing.length > 0 && (
+              <div className="rc-landing">
+                {landing.map(g => (
+                  <section key={g.id} className="rc-land-group">
+                    <h3>{g.title}</h3>
+                    <div className="rc-land-row">
+                      {g.items.map(r => (
+                        <button key={recipeKey(r)} className="rc-land-card" onClick={() => { setWeekOpen(false); openRecipe(r) }}>
+                          <span className="rc-land-icon">{typeIcon(r.category)}</span>
+                          <span className="rc-land-name">{r.name}</span>
+                          <span className="rc-land-sub">{[formatTime(r.time), effortOf(r.effort)].filter(Boolean).join(' · ')}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                <h3 className="rc-land-all">All recipes</h3>
+              </div>
             )}
             {status === 'ok' && filtered.map(r => (
               <button

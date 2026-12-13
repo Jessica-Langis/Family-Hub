@@ -673,3 +673,39 @@ button.wp-meal-name:hover { color: var(--accent); }
   .wp-day { grid-template-columns: 4.2em minmax(0, 1fr); }
   .wp-actions { grid-column: 2; }
 }
+
+/* ── Cooking mode, portions and timers ── */
+.rc-cookbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+.rc-portions { display: inline-flex; gap: 4px; align-items: center; }
+.rc-portions-note { font-size: var(--fs-sm); color: var(--muted); margin-left: 4px; }
+.rc-timer-btn {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; min-height: 30px; padding: 2px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); border: 1px solid var(--accent); color: var(--accent);
+  font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; vertical-align: middle;
+}
+.rc-timers { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; background: var(--surface); }
+.rc-timer { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--accent); }
+.rc-timer-name { font-size: var(--fs-sm); }
+.rc-timer-clock { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; color: var(--accent); }
+.rc-timer.is-done { background: var(--accent6); border-color: var(--accent6); color: var(--on-accent); animation: rc-flash 1s steps(2) infinite; }
+.rc-timer.is-done .rc-timer-clock { color: var(--on-accent); }
+.rc-timer-x { background: none; border: 0; color: inherit; cursor: pointer; min-width: var(--tap); min-height: var(--tap); }
+@keyframes rc-flash { 50% { filter: brightness(1.25); } }
+@media (prefers-reduced-motion: reduce) { .rc-timer.is-done { animation: none; } }
+/* Cooking mode: larger, calmer, easy to read at arm's length */
+.rc-cooking .rc-tags, .rc-cooking .rc-desc, .rc-cooking .rc-facts, .rc-cooking .rc-chipline { display: none; }
+.rc-cooking .rc-ingredients li, .rc-cooking .rc-steps li { font-size: calc(var(--fs-lg) * 1.12); line-height: 1.45; padding: 0.45em 0.2em; min-height: var(--tap); }
+.rc-cooking .rc-section-heading { font-size: var(--fs-xl); }
+
+/* ── The landing: good places to start ── */
+.rc-landing { display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; }
+.rc-land-group h3, .rc-land-all { font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.rc-land-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 6px; }
+.rc-land-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-width: 0;
+  padding: 8px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font: inherit; cursor: pointer;
+}
+.rc-land-card:hover { border-color: var(--accent); }
+.rc-land-icon .rc-icon, .rc-land-icon img { width: 1.8em; height: 1.8em; }
+.rc-land-name { font-size: var(--fs-md); font-weight: 700; overflow-wrap: break-word; }
+.rc-land-sub { font-size: var(--fs-xs); color: var(--muted); }

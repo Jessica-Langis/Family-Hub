@@ -51,6 +51,31 @@ export const FREQUENCIES = [
   ['Friday', 'Every Friday'], ['Saturday', 'Every Saturday'], ['Sunday', 'Every Sunday'],
   ['Weekly', 'Every week'], ['Every 2 weeks', 'Every 2 weeks'], ['Monthly', 'Every month'], ['Quarterly', 'Every 3 months'], ['Yearly', 'Every year'],
 ]
+// ── The four kinds of household work ──
+// A view over the tasks already there (no new columns):
+//   Responsibilities  what repeats and who does it (chores, routines)
+//   Projects          bigger undertakings with steps (paint the hall, plant the beds)
+//   Maintenance       upkeep tied to the seasons or the vehicles
+//   Someday           ideas with no date and no repeat: never urgent
+export const LENSES = ['Responsibilities', 'Projects', 'Maintenance', 'Someday']
+const MAINT = new Set(['Seasonal maintenance', 'Vehicle maintenance'])
+const PROJECT = new Set(['Home improvement', 'Landscaping', 'Decorating'])
+export function lensOf(t) {
+  const cat = categoryOf(t)
+  if (MAINT.has(cat) || t.season) return 'Maintenance'
+  if (t.frequency) return 'Responsibilities'
+  if (PROJECT.has(cat) || parseSubtasks(t.subtasks).length) return t.dueDate || parseSubtasks(t.subtasks).length ? 'Projects' : 'Someday'
+  if (!t.dueDate) return 'Someday'
+  return 'Responsibilities'
+}
+// Which room a task is about, read from its name and notes (nothing to fill in)
+export const ROOM_RE = [
+  ['Kitchen', /\b(kitchen|dishwasher|fridge|oven|stove|pantry|sink)\b/i], ['Bathroom', /\b(bath(room)?|toilet|shower|tub)\b/i],
+  ['Garage', /\b(garage|workbench)\b/i], ['Yard', /\b(yard|lawn|mow\w*|garden|hedges?|sprinklers?|gutters?|fence|patio|deck|snow|shovel\w*|weeds?|landscap\w*)\b/i],
+  ['Bedroom', /\b(bed(room)?|closet|sheets|nursery)\b/i], ['Living room', /\b(living room|family room|couch|fireplace)\b/i],
+  ['Laundry', /\b(laundry|washer|dryer)\b/i], ['Basement', /\b(basement|furnace|water heater)\b/i],
+]
+export const roomOf = t => ROOM_RE.find(([, re]) => re.test(`${t.name || ''} ${t.notes || ''}`))?.[0] || ''
 export const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter']
 export function seasonName(d) {
   const m = d.getMonth()

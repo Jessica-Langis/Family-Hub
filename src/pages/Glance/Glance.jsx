@@ -1,62 +1,82 @@
 import { useState, useMemo, Component } from 'react'
 import useFamilyContext from '../../family/useFamilyContext'
 import Icon from '../../components/Icon/Icon'
+import ClockWeather from '../../components/ClockWeather/ClockWeather'
+import { ShortcutLinks, AppearanceButton } from '../../components/TopBar/Shortcuts'
+import LivingWorld, { VIEWS } from '../../scene/world/LivingWorld'
+import useWorld, { VIEW_IDS } from '../../scene/world/useWorld'
+import { weekOutlook, briefing } from '../../family/intelligence'
 import { goTo } from '../../utils/intents'
-import Hero from './Hero'
-import TodayPanel from './TodayPanel'
-import QuickActions from './QuickActions'
-import WeekStrip, { weekDays } from './WeekStrip'
-import DinnerCard from './DinnerCard'
-import { AttentionCard, ComingUpCard } from './SideCards'
-import Bulletin from './Bulletin'
-import { EventDetailModal, DayModal } from './glanceShared'
+import { Briefing, DinnerLine, AttentionChip, QuickGrocery, Outlook } from './Ribbon'
+import Planning from './Planning'
+import { EventDetailModal, DayModal, CalendarStatus } from './glanceShared'
 import './Glance.css'
+import './GlanceStage.css'
 
-// ── At a Glance — the Family Briefing, the screen by the front door ──
-// What the family needs to know and decide, worked out from the hub's own
-// data (family/context.js) so it changes with the day:
-//   Main column   the hero (what today is about, with a picture) · Today
-//                 (what's left, and a few time-of-day lines) · quick
-//                 actions · the week ahead
-//   Side column   Needs Attention · Tonight's Dinner · Coming Up · Bulletin
-// Family opportunities (an open Sunday, a movie night) and open votes show
-// up inside these, not as panels of their own. On a tablet or desktop the
-// page fits the screen (each card scales its text to its share); on a
-// phone it's one scrolling column, most important first.
-// The calendar and everything else reload every 15 minutes and when the
-// screen wakes; the clock-driven parts update every minute.
+// ── At a Glance: the living neighborhood, with the day written on it ──
+// The picture is the page. Over it: the clock and weather in the upper
+// corner, quiet shortcuts at the top left, and along the bottom, type on a
+// gradient: the briefing, dinner when there is one, a count when something
+// needs attention, a grocery add and the week's character. Everything else
+// (preparation, the day's timeline, the Bulletin) is in the Planning sheet
+// one tap away. The default screen never scrolls on a kiosk; on a phone it
+// is a small scene over a scrolling column.
 
 export default function Glance() {
   const { ctx, data, status } = useFamilyContext()
+  const world = useWorld('glance')
   const [event, setEvent] = useState(null)
   const [dayOpen, setDayOpen] = useState(null)
-  const days = useMemo(() => weekDays({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
+  const [planning, setPlanning] = useState(false)
+  const days = useMemo(() => weekOutlook({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
+  const brief = useMemo(() => briefing(ctx, world.dir), [ctx, world.dir])
   const loaded = !!status.loadedAt || !!data.calDays
   const openDay = date => {
     const d = days.find(x => x.date === date)
-    if (d) setDayOpen(d)
-    else {
-      const evs = ctx.events.filter(e => e.date === date)
-      setDayOpen({ date, events: evs, weather: ctx.forecast[date] })
-    }
+    setDayOpen(d || { date, events: ctx.events.filter(e => e.date === date), weather: ctx.forecast[date] })
   }
+  const solid = ctx.attention.some(a => a.urgency >= 75) || !!(ctx.tourney && ctx.tourney.state !== 'after')
 
   return (
     <GlanceErrorBoundary>
-      <div className="gl-page">
-        <div className="gl-main">
-          <Hero ctx={ctx} onOpen={setEvent} onDay={openDay} />
-          <TodayPanel ctx={ctx} loaded={loaded} failed={status.calendarFailed} onOpen={setEvent} onDay={openDay} />
-          <QuickActions ctx={ctx} polls={data.polls || []} onDay={openDay}
-            onPost={() => goTo('glance', 'post-note')} onVote={() => goTo('glance', 'start-vote')} />
-          <WeekStrip days={days} status={status} onDay={openDay} />
+      <div className="gl-stage on-scene" data-ribbon={solid ? 'solid' : 'soft'} data-dominant={world.dir.dominant.id}>
+        <div className="gl-world">
+          <LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} />
         </div>
-        <div className="gl-side">
-          <AttentionCard ctx={ctx} onOpen={setEvent} />
-          <DinnerCard ctx={ctx} recipes={data.recipes || []} />
-          <ComingUpCard ctx={ctx} onOpen={setEvent} />
-          <Bulletin />
+
+        <header className="gl-top">
+          <div className="gl-top-left">
+            <button type="button" className="gl-brand" onClick={() => goTo('glance')}>Home Base</button>
+            <ShortcutLinks />
+            <AppearanceButton />
+          </div>
+          <ClockWeather size="lg" date className="gl-cw" />
+        </header>
+
+        <div className="gl-views" role="group" aria-label="Choose a view of the neighborhood">
+          {VIEW_IDS.map(v => (
+            <button key={v} type="button" className={`gl-view${world.view === v ? ' is-on' : ''}`} aria-pressed={world.view === v}
+              onClick={() => world.pick(world.picking && world.view === v ? null : v)} title={VIEWS[v].label}>
+              <span>{VIEWS[v].label}</span>
+            </button>
+          ))}
         </div>
+
+        <section className="gl-ribbon" aria-label="Today and the week ahead">
+          <div className="gl-ribbon-row">
+            <Briefing b={brief} onOpen={setEvent} onDay={openDay} />
+            <div className="gl-ribbon-side">
+              <DinnerLine ctx={ctx} />
+              <AttentionChip ctx={ctx} onOpen={() => setPlanning(true)} />
+              <QuickGrocery />
+              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}><Icon name="list" size="1.1em" /> <span>Plan</span></button>
+            </div>
+          </div>
+          <Outlook days={days} onDay={openDay} />
+          <div className="gl-status"><CalendarStatus status={status} /></div>
+        </section>
+
+        {planning && <Planning ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={openDay} onClose={() => setPlanning(false)} />}
       </div>
       {event && <EventDetailModal ev={event} onClose={() => setEvent(null)} />}
       {dayOpen && <DayModal day={dayOpen} onOpenEvent={ev => { setDayOpen(null); setEvent(ev) }} onClose={() => setDayOpen(null)} />}
