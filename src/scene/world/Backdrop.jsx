@@ -29,7 +29,7 @@ function range(seed, baseY, hMin, hMax, spacing) {
   })
   return out
 }
-const MOUNTAINS = range(7, HORIZON + 6, 70, 190, 250)
+const MOUNTAINS = range(7, HORIZON + 6, 100, 250, 300)
 const silhouette = () => {
   const pts = [[LEFT - 300, HORIZON + 40]]
   for (const m of MOUNTAINS) { pts.push(m.valleyPrev, m.peak) }
@@ -92,7 +92,7 @@ export function Backdrop({ uid, season, sun, moon, orchard }) {
         ))}
       </g>
       {sun.e > -0.05 && <g style={{ opacity: 'var(--w-sun-alpha)' }}><circle cx={sunX} cy={sunY} r="64" fill="#ffe9a8" opacity=".25" /><circle cx={sunX} cy={sunY} r="30" fill="#fff3c4" /></g>}
-      {moon.up && <g><circle cx={moonX} cy={moonY} r="22" fill="#f3f1e4" /><circle cx={moonX + 8 * (moon.waxing ? 1 : -1)} cy={moonY - 3} r="20" style={{ fill: 'var(--w-sky-top)' }} opacity={1 - moon.illum} /></g>}
+      {moon.up && <g style={{ opacity: 'var(--w-moon)' }}><circle cx={moonX} cy={moonY} r="22" fill="#f3f1e4" /><circle cx={moonX + 8 * (moon.waxing ? 1 : -1)} cy={moonY - 3} r="20" style={{ fill: 'var(--w-sky-top)' }} opacity={1 - moon.illum} /></g>}
       {/* the range: silhouette, then each peak's shade and snow */}
       <polygon points={SILHOUETTE} style={fill('far')} />
       {MOUNTAINS.map((m, i) => <Peak key={i} m={m} i={i} />)}

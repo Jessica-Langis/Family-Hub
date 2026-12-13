@@ -73,7 +73,7 @@ export function GableRoof({ x, y, w, d, z, rise, over = 0.35, left = 'roof-l', e
       <Poly p={[[x + w, y, z], [x + w, y + d, z], [x + w, ym, z + rise]]} f={end} />
       <Poly p={[[x0, y1, ez], [x1, y1, ez], [x1, ym, z + rise], [x0, ym, z + rise]]} f={left} />
       {/* a few shingle courses, and a ridge cap */}
-      {[0.3, 0.55, 0.78].map(t => <Ln key={t} a={[x0, y1 - (y1 - ym) * t, ez + (z + rise - ez) * t]} b={[x1, y1 - (y1 - ym) * t, ez + (z + rise - ez) * t]} color="rgba(12,24,44,.10)" />)}
+      {[0.3, 0.55, 0.78].map(t => <Ln key={t} a={[x0, y1 - (y1 - ym) * t, ez + (z + rise - ez) * t]} b={[x1, y1 - (y1 - ym) * t, ez + (z + rise - ez) * t]} color="rgba(12,24,44,.16)" />)}
       <Ln a={[x0, ym, z + rise]} b={[x1, ym, z + rise]} color="rgba(255,255,255,.28)" w={1.6} />
       {fascia && (
         <g>
@@ -92,6 +92,7 @@ export function ShedRoof({ x, w, y0, y1, zHigh, zLow, over = 0.3 }) {
     <g>
       <Poly p={[[xb, y0, zHigh], [xb, yf, zLow], [xb, yf, zLow - 5], [xb, y0, zHigh - 5]]} f="roof-r" />
       <Poly p={[[xa, y0, zHigh], [xb, y0, zHigh], [xb, yf, zLow], [xa, yf, zLow]]} f="roof-l" />
+      <Poly p={[[xa, y0, zHigh], [xb, y0, zHigh], [xb, yf, zLow], [xa, yf, zLow]]} f="glint" opacity={0.16} />
       <Poly p={[[xa, yf, zLow], [xb, yf, zLow], [xb, yf, zLow - 5], [xa, yf, zLow - 5]]} f="trim" />
     </g>
   )

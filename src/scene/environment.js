@@ -131,8 +131,8 @@ export const contrast = (a, b) => { const x = luminance(a), y = luminance(b); re
 const SEASON = {
   winter: { grass: [226, 234, 238], grass2: [208, 220, 228], leaf: [58, 104, 84], leaf2: [44, 84, 68], bare: [112, 96, 84], orchard: [120, 104, 92], field: [226, 232, 236], snow: 0.85, cap: 0.85, bloom: [160, 60, 70] },
   spring: { grass: [132, 190, 96], grass2: [112, 172, 84], leaf: [104, 176, 90], leaf2: [86, 152, 76], bare: [112, 92, 76], orchard: [244, 206, 220], field: [150, 196, 110], snow: 0, cap: 0.6, bloom: [240, 150, 180] },
-  summer: { grass: [112, 174, 72], grass2: [94, 158, 62], leaf: [64, 146, 62], leaf2: [48, 124, 52], bare: [112, 92, 76], orchard: [92, 156, 66], field: [196, 184, 96], snow: 0, cap: 0.25, bloom: [250, 196, 70] },
-  fall:   { grass: [168, 168, 84], grass2: [150, 152, 74], leaf: [214, 140, 52], leaf2: [188, 92, 44], bare: [112, 92, 76], orchard: [220, 130, 50], field: [200, 168, 90], snow: 0, cap: 0.4, bloom: [210, 100, 50] },
+  summer: { grass: [112, 174, 72], grass2: [94, 158, 62], leaf: [64, 146, 62], leaf2: [48, 124, 52], bare: [112, 92, 76], orchard: [92, 156, 66], field: [176, 178, 108], snow: 0, cap: 0.25, bloom: [250, 196, 70] },
+  fall:   { grass: [168, 168, 84], grass2: [150, 152, 74], leaf: [214, 140, 52], leaf2: [188, 92, 44], bare: [112, 92, 76], orchard: [220, 130, 50], field: [196, 170, 100], snow: 0, cap: 0.4, bloom: [210, 100, 50] },
 }
 const LIGHT_KEYS = [
   { e: -0.3, k: 0.46, tint: [30, 50, 110], a: 0.46 },
@@ -197,19 +197,28 @@ export function worldPalette({ season, e, weather = 'clear', looks = {} }) {
     '--w-cloud': rgb(lit([255, 255, 255], 1)), '--w-cloud2': rgb(lit([226, 232, 240], 1)),
     '--w-glow': (night * 0.95 + (1 - night) * clamp01((0.14 - e) / 0.14) * 0.7).toFixed(2),
     '--w-star': (clamp01((-0.04 - e) / 0.14)).toFixed(2),
+    '--w-moon': clamp01((0.1 - e) / 0.2).toFixed(2),
     '--w-sun-alpha': clamp01((e + 0.02) / 0.06).toFixed(2),
   }
   // Lit window and lamp color is the same warm light at any hour
   o['--w-lamp'] = 'rgb(255,214,140)'
   // Each building's own colors, lit the same way (left faces lit, right in shade)
+  // Buildings are dimmed less than the ground at night (streetlight, windows
+  // and a stylized moon), so a green house stays green and navy stays navy.
+  const litB = (c, f = 1) => {
+    const k = 0.55 + 0.45 * L.k
+    const dim = c.map(v => Math.min(255, v * k * f))
+    const tinted = mix(dim, L.tint.map(v => v * k), L.a * 0.5)
+    return grey ? mix(tinted, [150, 158, 166].map(v => v * k), grey * 0.45) : tinted
+  }
   for (const [name, L2] of Object.entries(looks)) {
     const roofC = mix(L2.roof, [244, 248, 252], snow * 0.9)
-    o[`--w-${name}-wall-l`] = rgb(lit(L2.wall)); o[`--w-${name}-wall-r`] = rgb(lit(L2.wall, 0.8))
-    o[`--w-${name}-trim`] = rgb(lit(L2.trim)); o[`--w-${name}-trim-r`] = rgb(lit(L2.trim, 0.8))
-    o[`--w-${name}-roof-l`] = rgb(lit(roofC)); o[`--w-${name}-roof-r`] = rgb(lit(roofC, 0.8))
-    o[`--w-${name}-door`] = rgb(lit(L2.door)); o[`--w-${name}-door-r`] = rgb(lit(L2.door, 0.8))
-    o[`--w-${name}-found`] = rgb(lit(mix(L2.wall, [120, 124, 130], 0.55), 0.9))
-    o[`--w-${name}-brick`] = rgb(lit([156, 96, 80]))
+    o[`--w-${name}-wall-l`] = rgb(litB(L2.wall)); o[`--w-${name}-wall-r`] = rgb(litB(L2.wall, 0.8))
+    o[`--w-${name}-trim`] = rgb(litB(L2.trim)); o[`--w-${name}-trim-r`] = rgb(litB(L2.trim, 0.8))
+    o[`--w-${name}-roof-l`] = rgb(litB(roofC)); o[`--w-${name}-roof-r`] = rgb(litB(roofC, 0.8))
+    o[`--w-${name}-door`] = rgb(litB(L2.door)); o[`--w-${name}-door-r`] = rgb(litB(L2.door, 0.8))
+    o[`--w-${name}-found`] = rgb(litB(mix(L2.wall, [120, 124, 130], 0.55), 0.9))
+    o[`--w-${name}-brick`] = rgb(litB([156, 96, 80]))
   }
   return o
 }

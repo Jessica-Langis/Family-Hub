@@ -47,7 +47,7 @@ function Cloud({ c, epoch }) {
   )
 }
 
-function Scene({ uid, env, dir, sky, view, season, epoch }) {
+function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const P = PROPERTY
   const winter = season === 'winter'
   const { decor } = dir
@@ -72,7 +72,7 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
     const Art = PROPS[p.id]
     if (!s || !Art) return null
     const [px, py] = iso(s.x, s.y, s.z)
-    const k = (p.scale || 1) * (p.base ? 1 : 0.8 * boost)
+    const k = (p.scale || 1) * (p.base ? 1 : 0.8 * boost * emphasis)
     return <g key={`${p.id}${i}`} className="w-prop" data-prop={p.id} transform={`translate(${px} ${py}) scale(${k})`}><Art /></g>
   }
   add('house', P.house.x + P.house.w + P.house.y + P.house.d + 1.2, (
@@ -97,8 +97,8 @@ function Scene({ uid, env, dir, sky, view, season, epoch }) {
       <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} />)}</g>
       <Ground prop={P} mowed={decor.mowed} uid={uid} />
       {/* traffic: an occasional car along the street */}
-      <DrivingCar y={P.street.y0 + 0.75} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />
-      <DrivingCar y={P.street.y0 + 2.35} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />
+      <DrivingCar y={P.street.y0 + 0.2} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />
+      <DrivingCar y={P.street.y0 + 1.7} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />
       {entities.map(e => <g key={e.key}>{e.node}</g>)}
       {env.weather === 'fog' && <rect x="-1700" y="250" width="5000" height="520" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
       <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>
@@ -110,7 +110,7 @@ let counter = 0
 // Props: env (environment.js's state), dir (director.js's output), sky (the
 // sky.js reading), view ('neighborhood' | 'property' | 'porch'), motion
 // ('full' | 'reduced'). Renders at the size of its container.
-export default function LivingWorld({ env, dir, sky, view = 'neighborhood', motion = 'full', className = '', children }) {
+export default function LivingWorld({ env, dir, sky, view = 'neighborhood', motion = 'full', emphasis = 1, className = '', children }) {
   const [layers, setLayers] = useState(() => [{ id: ++counter, view }])
   // Clouds and cars start from the wall clock, so a second copy of the
   // world (the screensaver over At a Glance) is at the same moment
@@ -134,7 +134,7 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
         const [x, y, w, h] = VIEWS[l.view].box
         return (
           <svg key={l.id} className={`w-layer${i > 0 ? ' is-new' : ''}`} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-            <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} />
+            <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} emphasis={emphasis} />
           </svg>
         )
       })}
