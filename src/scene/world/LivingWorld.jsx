@@ -40,13 +40,8 @@ function Cloud({ c, epoch, H }) {
   return (
     <g className="w-cloud" style={{ animationDuration: `${c.d}s`, animationDelay: `${-((epoch + c.o) % c.d)}s` }}>
       <g transform={`translate(0 ${Math.max(40, H * c.y)}) scale(${c.s})`}>
-        <ellipse cx="0" cy="10" rx="96" ry="14" style={{ fill: 'var(--w-cloud2)' }} />
-        <circle cx="-44" cy="-4" r="24" style={{ fill: 'var(--w-cloud)' }} />
-        <circle cx="-14" cy="-20" r="32" style={{ fill: 'var(--w-cloud)' }} />
-        <circle cx="26" cy="-14" r="28" style={{ fill: 'var(--w-cloud)' }} />
-        <circle cx="56" cy="0" r="22" style={{ fill: 'var(--w-cloud)' }} />
-        <ellipse cx="2" cy="4" rx="88" ry="14" style={{ fill: 'var(--w-cloud)' }} />
-        <ellipse cx="10" cy="12" rx="80" ry="7" style={{ fill: 'var(--w-cloud2)', opacity: 0.7 }} />
+        <path d="M-120 9 Q-96 -4 -68 0 Q-57 -20 -26 -13 C-11 -49 37 -49 46 -17 Q76 -21 84 -4 Q119 -4 132 9 Q5 19 -120 9" style={{ fill: 'var(--w-cloud)' }} />
+        <path d="M-112 10 Q-46 5 -21 -3 Q0 5 30 2 Q69 -4 127 10 Q5 19 -112 10" style={{ fill: 'var(--w-cloud2)', opacity: .65 }} />
       </g>
     </g>
   )
@@ -66,10 +61,17 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   P.backTrees.forEach((t, i) => add(`bt${i}`, t.x + t.y, <Tree x={t.x} y={t.y} kind={t.kind} s={t.s} seed={i + 40} winter={winter} still={i % 2 === 0} />))
   P.hedges.forEach((h, i) => add(`h${i}`, Math.max(h.x0, h.x1) + Math.max(h.y0, h.y1) - 0.3, <Hedge {...h} />))
   P.fences.forEach((f, i) => add(`f${i}`, Math.min(f.x0, f.x1) + Math.min(f.y0, f.y1) - 0.4, <Fence {...f} />))
-  P.shrubs.forEach((b, i) => add(`s${i}`, b.x + b.y + 0.2, <Shrub x={b.x} y={b.y} s={b.s} bloom={season === 'spring' || season === 'summer'} />))
-  P.beds.forEach((b, i) => add(`b${i}`, b.x + b.y - 0.5, <Bed {...b} season={season} />))
-  add('garage', P.garage.x + P.garage.w + P.garage.y + P.garage.d, <Garage g={P.garage} />)
-  if (!decor.away) add('truck', P.truck.x + P.truck.y + 2.6, <Vehicle x={P.truck.x} y={P.truck.y} />)
+  // Plantings against the facade must paint after the whole building,
+  // even when its far corner has a larger depth than a nearby shrub.
+  const gardenDepth = b => {
+    const lot = [P.house, ...P.neighbors].find(h => b.x >= h.x && b.x <= h.x + h.w)
+    return lot ? lot.x + lot.w + lot.y + lot.d + 1.3 + (b.y - lot.y - lot.d) * .1 : b.x + b.y
+  }
+  P.shrubs.forEach((b, i) => add(`s${i}`, gardenDepth(b), <Shrub x={b.x} y={b.y} s={b.s} bloom={season === 'spring' || season === 'summer'} />))
+  P.beds.forEach((b, i) => add(`b${i}`, gardenDepth(b), <Bed {...b} season={season} />))
+  const garageDepth = P.garage.x + P.garage.w + P.garage.y + P.garage.d
+  add('garage', garageDepth, <Garage g={P.garage} />)
+  if (!decor.away) add('truck', garageDepth + .1, <Vehicle x={P.truck.x} y={P.truck.y} />)
   add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y} />)
   // traffic: an occasional car along the street
   add('car1', 31.5, <DrivingCar y={P.street.y0 + 0.2} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />)
@@ -91,12 +93,14 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
     <g>
       <House h={P.house} tvWindow={!!decor.tvGlow} decor={decor} door={P.door.x} />
       <Porch p={P.porch} house={P.house} door={P.door.x} decor={decor} />
-      {porchProps.map(drawProp)}
+      {porchProps.sort((a, b) => (P.slots[a.slot]?.y ?? 0) - (P.slots[b.slot]?.y ?? 0)).map(drawProp)}
     </g>
   ))
   otherProps.forEach((p, i) => {
     const s = P.slots[p.slot]
-    if (s) add(`p${p.id}${i}`, s.x + s.y + 0.4, drawProp(p, i))
+    if (!s) return
+    const byTruck = p.slot.startsWith('vehicle') || p.slot === 'garage'
+    add(`p${p.id}${i}`, byTruck ? garageDepth + .2 : s.x + s.y + .4, drawProp(p, i))
   })
   if (decor.bunting) {
     const [bx, by] = cam.p(P.door.x, P.porch.depth + P.house.y + P.house.d + 0.3, 70)
@@ -111,9 +115,9 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   return (
     <CamProvider value={cam}>
       <WorldContext.Provider value={{ snow, season }}>
-        <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} orchard />
+        <Backdrop uid={uid} sun={sky.sun} moon={sky.moon} />
         <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} H={cam.horizon} />)}</g>
-        <Ground prop={P} mowed={decor.mowed} uid={uid} />
+        <Ground season={season} prop={P} mowed={decor.mowed} uid={uid} />
         {shown.map(e => <g key={e.key}>{e.node}</g>)}
         {env.weather === 'fog' && <rect x="-700" y={cam.horizon - 40} width="3200" height="700" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
         <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>

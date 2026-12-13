@@ -1,100 +1,13 @@
-import { useMemo } from 'react'
+import Illustration from './Illustration'
 import { useCam, Poly, Ln, fill } from './iso'
-import { Tree } from './assets'
-import { mulberry } from '../sky'
-
-// ── Sky, mountains, hills, the orchard and the ground ─────────────────
-// Everything behind and under the buildings. Sky and the landscape are flat
-// screen-space shapes, layered for depth: a pale far ridge, the snowy
-// Cascades with faceted, shaded sides, blue-green ridges, rolling green
-// foothills dotted with conifers, then the ground. The ground (lawns,
-// sidewalk, street, driveway) is on the same grid as the houses, drawn
-// through the current camera, so the landscape and the neighborhood are
-// one continuous place. Each view sets its own horizon and mountain size.
 
 const LEFT = -600, RIGHT = 2200
-const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-const line = pts => pts.map(p => `${Math.round(p[0])},${Math.round(p[1])}`).join(' ')
 
-// Faceted peaks: [{ peak, valleyPrev, valleyNext, h }], deterministic from `seed`
-function range(seed, baseY, hMin, hMax, spacing) {
-  const r = mulberry(seed)
-  const peaks = []
-  for (let x = LEFT - 200; x < RIGHT + 300; x += spacing * (0.7 + r() * 0.65)) {
-    const h = hMin + r() * (hMax - hMin)
-    peaks.push({ x, y: baseY - h, h })
-  }
-  return peaks.map((p, i) => {
-    const prev = peaks[i - 1] || { x: p.x - spacing, h: p.h * 0.6 }, next = peaks[i + 1] || { x: p.x + spacing, h: p.h * 0.6 }
-    const vy = n => baseY - Math.min(p.h, n.h) * (0.2 + 0.22 * r())
-    return { peak: [p.x, p.y], valleyPrev: [(prev.x + p.x) / 2, vy(prev)], valleyNext: [(p.x + next.x) / 2, vy(next)], h: p.h }
-  })
-}
-const silhouette = (ms, base) => {
-  const pts = [[LEFT - 300, base + 40]]
-  for (const m of ms) pts.push(m.valleyPrev, m.peak)
-  pts.push(ms[ms.length - 1].valleyNext, [RIGHT + 400, base + 40])
-  return line(pts)
-}
-
-function Peak({ m, base }) {
-  const { peak, valleyPrev, valleyNext, h } = m
-  const t = h > 150 ? 0.36 : h > 105 ? 0.28 : 0
-  const shade = <polygon points={line([peak, valleyNext, [valleyNext[0], base + 8], [peak[0] + (valleyNext[0] - peak[0]) * 0.1, base + 8]])} style={{ fill: 'rgba(24,40,86,.18)' }} />
-  if (!t) return <g>{shade}</g>
-  const a = lerp2(peak, valleyPrev, t), b = lerp2(peak, valleyNext, t)
-  const zig = [a, [lerp2(a, b, 0.2)[0], a[1] + 16], [lerp2(a, b, 0.34)[0], a[1] + 4], [lerp2(a, b, 0.5)[0], a[1] + 20], [lerp2(a, b, 0.66)[0], b[1] + 8], [lerp2(a, b, 0.82)[0], b[1] + 18], b]
-  return (
-    <g>
-      {shade}
-      <polygon points={line([peak, ...zig])} style={fill('peak')} />
-      <polygon points={line([peak, b, zig[5], zig[4], zig[3]])} style={{ fill: 'rgba(40,64,120,.17)' }} />
-    </g>
-  )
-}
-
-// A smooth rolling skyline: sums of a few sines
-const rolling = (base, amp, k, ph) => {
-  const pts = []
-  for (let x = LEFT; x <= RIGHT; x += 40) pts.push([x, base - amp * (0.55 + 0.3 * Math.sin(x / k + ph) + 0.15 * Math.sin(x / (k * 0.37) + ph * 2))])
-  return pts
-}
-
-// A line of small conifers along a ridge (static, cheap: triangles)
-function Treeline({ pts, size, color, step = 26, seed = 3 }) {
-  const r = mulberry(seed)
-  const out = []
-  for (let i = 0; i < pts.length - 1; i++) {
-    for (let x = pts[i][0]; x < pts[i + 1][0]; x += step * (0.7 + r() * 0.7)) {
-      const t = (x - pts[i][0]) / (pts[i + 1][0] - pts[i][0])
-      const y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t
-      const h = size * (0.7 + r() * 0.7)
-      out.push(<polygon key={`${i}-${x}`} points={`${x},${y - h} ${x - h * 0.32},${y + 2} ${x + h * 0.32},${y + 2}`} style={fill(color)} />)
-    }
-  }
-  return <g>{out}</g>
-}
-
-export function Backdrop({ uid, season, sun, moon, orchard }) {
+export function Backdrop({ uid, sun, moon }) {
   const cam = useCam()
   const H = cam.horizon, mt = cam.mt
-  const far = useMemo(() => range(7, H + 4, 90 * mt, 250 * mt, 260 * mt), [H, mt])
-  const farPoly = useMemo(() => silhouette(far, H + 4), [far, H])
-  const pale = useMemo(() => range(19, H + 2, 40 * mt, 120 * mt, 200 * mt), [H, mt])
-  const palePoly = useMemo(() => silhouette(pale, H + 2), [pale, H])
-  const ridge2 = rolling(H - 6 * mt, 60 * mt, 230, 2.1)
-  const ridge1 = rolling(H + 6, 40 * mt, 170, 0.6)
-  const ridge2Poly = `${LEFT},${H + 40} ${line(ridge2)} ${RIGHT},${H + 40}`
-  const ridge1Poly = `${LEFT},${H + 40} ${line(ridge1)} ${RIGHT},${H + 40}`
-
   const sunX = 140 + sun.t * 1320, sunY = Math.max(40, H - 20 - Math.sin(Math.PI * sun.t) * (H - 70))
   const moonX = 140 + moon.t * 1320, moonY = Math.max(40, H - 20 - Math.sin(Math.PI * moon.t) * (H - 80))
-
-  // Orchard: rows of small trees on the ground behind the lots (neighborhood and property only)
-  const rows = []
-  if (orchard && cam.detail !== 'near') {
-    for (let r = 0; r < 3; r++) for (let c = -14; c <= 44; c += 2.3) rows.push({ x: c + r * 1.15, y: 0.2 + r * 1.75, seed: Math.abs(Math.round((r * 100 + c) * 3)) + 1 })
-  }
 
   return (
     <g>
@@ -117,36 +30,23 @@ export function Backdrop({ uid, season, sun, moon, orchard }) {
       </g>
       {sun.e > -0.05 && <g style={{ opacity: 'var(--w-sun-alpha)' }}><circle cx={sunX} cy={sunY} r="64" fill="#ffe9a8" opacity=".25" /><circle cx={sunX} cy={sunY} r="30" fill="#fff3c4" /></g>}
       {moon.up && <g style={{ opacity: 'var(--w-moon)' }}><circle cx={moonX} cy={moonY} r="22" fill="#f3f1e4" /><circle cx={moonX + 8 * (moon.waxing ? 1 : -1)} cy={moonY - 3} r="20" style={{ fill: 'var(--w-sky-top)' }} opacity={1 - moon.illum} /></g>}
-      {/* a pale far ridge, then the snowy range with shaded, faceted sides */}
-      <polygon points={palePoly} style={fill('ridge0')} />
-      <polygon points={farPoly} style={fill('far')} />
-      {far.map((m, i) => <Peak key={i} m={m} base={H + 4} />)}
-      <rect x={LEFT} y={H - 90 * mt} width={RIGHT - LEFT} height={96 * mt + 6} fill={`url(#w-haze-${uid})`} />
-      {/* blue-green ridges and the foothills, with a line of conifers on each */}
-      <polygon points={ridge2Poly} style={fill('mid')} />
-      <Treeline pts={ridge2} size={20 * mt} color="forest" step={30} seed={5} />
-      <polygon points={ridge1Poly} style={fill('hill1')} />
-      <polygon points={ridge1Poly} style={{ fill: 'rgba(255,255,255,.05)' }} />
-      <Treeline pts={ridge1} size={26 * mt} color="forest2" step={44} seed={9} />
-      <rect x={LEFT} y={H - 4} width={RIGHT - LEFT} height="1400" style={fill('grass2')} />
-      <g>
-        {rows.map((t, i) => {
-          const [, sy] = cam.p(t.x, t.y)
-          return sy > H - 20 ? <Tree key={i} x={t.x} y={t.y} kind="orchard" s={0.7} seed={t.seed} still={i % 5 !== 0} winter={season === 'winter'} /> : null
-        })}
+      <g transform={`translate(800 ${H + 3})`}>
+        <Illustration name="cascades" width={1640} height={181 * mt} className="w-range w-art" />
       </g>
+      <rect x={LEFT} y={H - 75 * mt} width={RIGHT - LEFT} height={76 * mt} fill={`url(#w-haze-${uid})`} />
+      <rect x={LEFT} y={H - 4} width={RIGHT - LEFT} height="1400" style={fill('grass2')} />
     </g>
   )
 }
 
-// A strip of ground between two y values, across the whole width
+// A strip// A strip of ground between two y values, across the whole width
 const Strip = ({ y0, y1, f, op, x0 = -90, x1 = 130 }) => <Poly p={[[x0, y0, 0], [x1, y0, 0], [x1, y1, 0], [x0, y1, 0]]} f={f} opacity={op} />
 
 // The lots and what runs between them: lawns, sidewalk with its joints,
 // curb, the street with its markings, the driveway and the stepping stones
 // to the porch
-export function Ground({ prop, mowed = false, uid }) {
-  const { horizon } = useCam()
+export function Ground({ prop, mowed = false, uid, season }) {
+  const { horizon, detail } = useCam()
   const { driveway: dv, walkway: wk, street: st, lots } = prop
   const walk0 = 16.2, walk1 = st.y0 - 0.3
   const joints = [], dashes = [], stripes = [], pavers = [], dvJoints = []
@@ -167,6 +67,22 @@ export function Ground({ prop, mowed = false, uid }) {
       {/* lawns: each lot a little different, so the properties read apart */}
       <Strip y0={5.4} y1={walk0} f="grass2" />
       {lots.map((l, i) => <Poly key={i} p={[[l.x0, l.y0, 0], [l.x1, l.y0, 0], [l.x1, l.y1, 0], [l.x0, l.y1, 0]]} f={l.tone} />)}
+      {detail !== 'near' && (
+        <g transform={`translate(0 ${horizon})`}>
+          <path d="M0 -5H1600V120 Q1380 38 1100 85 T510 67 Q230 32 0 96Z" style={fill('hill1')} />
+          <path d="M0 12Q400 94 760 28T1600 48V108Q1200 7 660 83T0 55Z" style={fill('field')} opacity=".52" />
+          {Array.from({ length: 36 }, (_, i) => {
+            const x = i * 46 + Math.sin(i * 5) * 5
+            const y = 39 + Math.sin(i / 4) * 16 + Math.cos(i * 2) * 4
+            return (
+              <g key={i} transform={`translate(${x} ${y})`}>
+                <ellipse cy="1" rx="23" ry="4" style={fill('shadow')} />
+                <Illustration name={season === 'winter' ? 'bare' : 'maple'} width={38 + i % 4 * 3} height={28 + i % 5 * 3} className="w-art w-maple" />
+              </g>
+            )
+          })}
+        </g>
+      )}
       {stripes}
       {/* sidewalk, curb, street */}
       <Strip y0={walk0} y1={walk1} f="walk" />

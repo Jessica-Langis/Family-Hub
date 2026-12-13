@@ -1,3 +1,5 @@
+import Icon from '../Icon/Icon'
+const symbols = { glance: 'house', recipes: 'chefHat', unwind: 'inbox', outings: 'mountain', wishlists: 'gift', wrestling: 'medal' }
 import { TABS } from '../../tabs'
 import './BottomNav.css'
 
@@ -11,7 +13,7 @@ export default function BottomNav({ activeTab, onTabChange }) {
           data-tab={tab.id}
           onClick={() => onTabChange(tab.id)}
         >
-          <img className="nav-icon" src={tab.icon} alt="" />
+          <Icon name={symbols[tab.id]} size="1.42em" strokeWidth={1.8} />
           <span className="nav-label">{tab.label}</span>
         </button>
       ))}

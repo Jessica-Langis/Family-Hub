@@ -47,3 +47,11 @@
   .w-world .w-drive, .w-world .w-steam { display: none; }
   .w-world .w-cloud { transform: translateX(300px); }
 }
+
+/* Follow the world's continuous dusk blend, including during camera changes. */
+.w-world { --art-light: calc(1 - var(--w-glow) * .64); }
+.w-art { filter: brightness(var(--art-light)); }
+.w-world[data-season=fall] .w-maple { filter: hue-rotate(-54deg) saturate(1.35) brightness(var(--art-light)); }
+.w-world[data-season=spring] .w-maple { filter: hue-rotate(16deg) brightness(var(--art-light)); }
+.w-world[data-season=winter] .w-range { filter: saturate(.52) brightness(var(--art-light)); }
+.w-range { opacity: .84; }
