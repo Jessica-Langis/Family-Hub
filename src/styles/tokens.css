@@ -6,33 +6,34 @@
      living world always share one state. Every text/surface pair clears
      4.5:1 in all eight palettes (environment.test.js checks), so tiles read
      from across the room at any hour. */
-  --bg: #e4ecf2;
-  --surface: #f7fafc;
-  --surface2: #dde7ee;
-  --border: #aebfcd;
-  --accent: #1f5f8b;
-  --accent2: #1d6a8a;
-  --accent3: #1b6890;
-  --accent4: #a3285a;
-  --accent5: #b0361f;
-  --accent6: #3f6a1c;
-  --danger: #b3261e;      /* errors and delete: text and icons */
-  --danger-fill: #b3261e; /* …and a solid red button (white text) */
-  --on-accent: #ffffff;   /* text on an accent-filled button or chip */
-  --text: #17232d;
-  --muted: #43566a;
-  --veil: rgba(20, 28, 36, 0.45); /* behind dialogs */
+  color-scheme: dark;
+  --bg: #192633;
+  --surface: #293948;
+  --surface2: #21303f;
+  --border: #4e6579;
+  --accent: #94d1f5;
+  --accent2: #9fcbe0;
+  --accent3: #87ceeb;
+  --accent4: #f5b8ce;
+  --accent5: #f2a095;
+  --accent6: #b5c47e;
+  --danger: #f2a095;
+  --danger-fill: #b3382c;
+  --on-accent: #0f1117;
+  --text: #e6eef5;
+  --muted: #bacad7;
+  --veil: rgba(6, 10, 16, 0.62);
   --font-display: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
   /* The page behind everything */
-  --page-bg: linear-gradient(180deg, #f7fafc, #e4ecf2);
+  --page-bg: linear-gradient(180deg, var(--surface2), var(--bg));
 
   /* ── One color per person — every name tag, calendar tag and bulletin
      "who" uses these (PersonTag / [data-person]) so a name reads as the
      same color everywhere. Tori and Nova match their tab accents. ── */
   --person-tori:  var(--accent4);
   --person-nova:  var(--accent3);
-  --person-mom:   #c3a6f0;
-  --person-dad:   #f0a868;
+  --person-mom:   #cfb5fa;
+  --person-dad:   #efb47e;
   --person-other: var(--accent6);
 
   /* ── Fluid type scale — THE way to size text anywhere in the app ──
@@ -69,6 +70,10 @@
 
   /* Bottom nav grows with the type so its labels never clip */
   --nav-h: clamp(60px, 52px + 1.2vmin + 0.3vw, 84px);
+}
+
+@media (max-width: 640px) {
+  :root { --nav-h: calc(68px + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ── Fit-to-tile scaling ──

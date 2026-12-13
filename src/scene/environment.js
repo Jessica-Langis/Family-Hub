@@ -74,11 +74,13 @@ export function envState({ sun, season, weather = 'clear', occasion = null, over
 // Eight hand-picked palettes (day/night × four seasons); each clears 4.5:1
 // for text on its surface, for accents as text, and for on-accent text.
 // A family occasion swaps one restrained accent (birthday pink, holiday red).
+// Daylight keeps the seasonal tint on slate surfaces. Night deepens
+// those colors independently of the light in the illustrated scene.
 const DAY = {
-  winter: { bg: '#e4ecf2', surface: '#f7fafc', surface2: '#dde7ee', border: '#aebfcd', accent: '#1f5f8b', text: '#17232d', muted: '#43566a' },
-  spring: { bg: '#e8f1e4', surface: '#f8fbf5', surface2: '#dfebd9', border: '#b3c8aa', accent: '#2c6a3a', text: '#1b2a1d', muted: '#45604a' },
-  summer: { bg: '#f2edda', surface: '#fffcf3', surface2: '#ece5cd', border: '#cdbf98', accent: '#8f4a08', text: '#2a2414', muted: '#574d30' },
-  fall:   { bg: '#efe5d9', surface: '#fcf8f2', surface2: '#e9dccd', border: '#cdb9a2', accent: '#9a3b10', text: '#2b1f16', muted: '#5a4636' },
+  winter: { bg: '#192633', surface: '#293948', surface2: '#21303f', border: '#4e6579', accent: '#94d1f5', text: '#e6eef5', muted: '#bacad7' },
+  spring: { bg: '#192925', surface: '#293b35', surface2: '#21332d', border: '#516c60', accent: '#9dddd0', text: '#e6f0ea', muted: '#bfcec6' },
+  summer: { bg: '#282722', surface: '#393832', surface2: '#31302a', border: '#6c6654', accent: '#edc685', text: '#f0eee6', muted: '#d0c8b7' },
+  fall:   { bg: '#2a2423', surface: '#3c3432', surface2: '#332b2a', border: '#705c54', accent: '#ffb388', text: '#f4eae4', muted: '#d5c3b9' },
 }
 const NIGHT = {
   winter: { bg: '#0f1822', surface: '#1b2a39', surface2: '#152230', border: '#3b5368', accent: '#8fc7f0', text: '#e8f0f7', muted: '#b4c4d2' },
@@ -86,18 +88,14 @@ const NIGHT = {
   summer: { bg: '#18170f', surface: '#292619', surface2: '#211f14', border: '#524c2e', accent: '#f0c070', text: '#f4efdf', muted: '#c9c1a4' },
   fall:   { bg: '#1a1411', surface: '#2a201a', surface2: '#221a15', border: '#58443a', accent: '#f2a56c', text: '#f6ece2', muted: '#cdb9a8' },
 }
-const ACCENTS_DAY = { accent2: '#1d6a8a', accent3: '#1b6890', accent4: '#a3285a', accent5: '#b0361f', accent6: '#3f6a1c', danger: '#b3261e', dangerFill: '#b3261e', onAccent: '#ffffff' }
-const ACCENTS_NIGHT = { accent2: '#9fcbe0', accent3: '#87ceeb', accent4: '#f5b8ce', accent5: '#f2a095', accent6: '#b5c47e', danger: '#f2a095', dangerFill: '#b3382c', onAccent: '#0f1117' }
-const OCCASION_ACCENT = {
-  day:   { birthday: '#a3285a', holiday: '#a8281f' },
-  night: { birthday: '#f5b8ce', holiday: '#f2a095' },
-}
+const ACCENTS = { accent2: '#9fcbe0', accent3: '#87ceeb', accent4: '#f5b8ce', accent5: '#f2a095', accent6: '#b5c47e', danger: '#f2a095', dangerFill: '#b3382c', onAccent: '#0f1117' }
+const OCCASION_ACCENT = { birthday: '#f5b8ce', holiday: '#f2a095' }
 
 export function uiPalette({ season, mode, occasion = '' }) {
-  const base = (mode === 'night' ? NIGHT : DAY)[season] || DAY.winter
-  const acc = mode === 'night' ? ACCENTS_NIGHT : ACCENTS_DAY
-  const accent = OCCASION_ACCENT[mode][occasion] || base.accent
-  return { ...base, ...acc, accent }
+  const palettes = mode === 'night' ? NIGHT : DAY
+  const base = palettes[season] || palettes.winter
+  const accent = OCCASION_ACCENT[occasion] || base.accent
+  return { ...base, ...ACCENTS, accent }
 }
 
 // CSS custom properties for the interface (applied to <html>)
@@ -109,12 +107,12 @@ export function uiVars(p, mode) {
     '--accent5': p.accent5, '--accent6': p.accent6,
     '--danger': p.danger, '--danger-fill': p.dangerFill, '--on-accent': p.onAccent,
     '--text': p.text, '--muted': p.muted,
-    '--person-tori': p.accent4, '--person-nova': p.accent3, '--person-mom': night ? '#c3a6f0' : '#6c47ad',
-    '--person-dad': night ? '#f0a868' : '#9a5412', '--person-other': p.accent6,
+    '--person-tori': p.accent4, '--person-nova': p.accent3, '--person-mom': '#cfb5fa',
+    '--person-dad': '#efb47e', '--person-other': p.accent6,
     '--page-bg': night
       ? `linear-gradient(180deg, ${p.bg}, ${p.surface2})`
-      : `linear-gradient(180deg, ${p.surface}, ${p.bg})`,
-    '--veil': night ? 'rgba(6,10,16,.72)' : 'rgba(20,28,36,.45)',
+      : `linear-gradient(180deg, ${p.surface2}, ${p.bg})`,
+    '--veil': night ? 'rgba(6,10,16,.72)' : 'rgba(6,10,16,.62)',
   }
 }
 
@@ -279,7 +277,6 @@ export default function useEnvironment() {
       root.dataset.light = env.light
       root.dataset.weather = env.weather
       root.dataset.sky = env.mode === 'night' ? 'evening' : 'day'
-      root.style.colorScheme = env.mode === 'night' ? 'dark' : 'light'
       meta.content = p.bg
     }
     apply()

@@ -21,7 +21,6 @@ export function Briefing({ b, onOpen, onDay }) {
   const Tag = tappable ? 'button' : 'div'
   return (
     <Tag className={`gl-brief${tappable ? ' is-tap' : ''}`} {...(tappable ? { type: 'button', onClick: go } : {})}>
-      {b.kicker && <span className="gl-brief-kicker">{b.kicker}</span>}
       <span className="gl-brief-text">{b.text}</span>
       {b.sub && <span className="gl-brief-sub">{b.sub}</span>}
     </Tag>
@@ -47,7 +46,7 @@ export function AttentionChip({ ctx, onOpen }) {
   if (!n) return null
   const top = ctx.attention[0]
   return (
-    <button type="button" className={`gl-chip gl-attn-chip${top.urgency >= 75 ? ' is-urgent' : ''}`} onClick={onOpen} aria-label={`${n} need attention. Open planning.`}>
+    <button type="button" className={`gl-chip gl-attn-chip${top.urgency >= 75 ? ' is-urgent' : ''}`} onClick={onOpen} aria-label={`${n} need attention. ${top.text}. Open planning.`}>
       <Icon name={top.icon || 'alert'} size="1.1em" />
       <span><small>{n === 1 ? 'Needs attention' : `${n} need attention`}</small><b>{top.text}</b></span>
     </button>
@@ -81,13 +80,16 @@ export function QuickGrocery() {
 const TONE_LABEL = { important: 'Important', prep: 'Get ready', busy: 'Busy', steady: '', open: 'Open' }
 export function Outlook({ days, onDay }) {
   return (
-    <div className="gl-outlook" role="list" aria-label="The week ahead">
+    <div className="gl-outlook" role="group" aria-label="The week ahead">
       {days.map(d => {
-        const text = d.isToday ? '' : d.leadText || (d.plan ? d.plan : d.free ? 'Free time' : '')
+        // Keep the dot and time together when the title wraps.
+        const lead = d.leadText.replace(/ · (\d+(?::\d+)?) (AM|PM)$/, ' ·\u00a0$1\u00a0$2')
+        const text = d.isToday ? '' : lead || d.plan || (d.free ? 'Free time' : '')
         return (
-          <button key={d.date} role="listitem" type="button" className={`gl-od is-${d.tone}${d.isToday ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`} onClick={() => onDay(d.date)}
-            aria-label={`${d.dayName} ${d.dayNum}: ${[TONE_LABEL[d.tone], d.leadText || (d.free ? 'free time' : 'nothing planned')].filter(Boolean).join(', ')}`}>
+          <button key={d.date} type="button" aria-current={d.isToday ? 'date' : undefined} className={`gl-od is-${d.tone}${d.isToday ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`} onClick={() => onDay(d.date)}
+            aria-label={`${d.dayName} ${d.dayNum}: ${[TONE_LABEL[d.tone], d.leadText || d.plan || (d.free ? 'free time' : 'nothing planned'), d.prep[0]].filter(Boolean).join(', ')}`}>
             <span className="gl-od-head">
+              <time dateTime={d.date}>{d.dayNum}</time>
               <b>{d.label}</b>
               <i className="gl-od-marks" aria-hidden="true">
                 {d.tags.important && <em className="m-imp" title="Important" />}
@@ -95,10 +97,12 @@ export function Outlook({ days, onDay }) {
                 {d.tags.busy && <em className="m-busy" title="Busy" />}
               </i>
             </span>
-            {text && <span className="gl-od-text">{text}{d.more > 0 && !d.isToday ? ` +${d.more}` : ''}</span>}
-            {!text && d.isToday && <span className="gl-od-text">{d.events.length ? `${d.events.length} on today` : 'Open'}</span>}
-            {d.free && !d.tags.important && d.leadText && <span className="gl-od-free">free time</span>}
-            {d.tags.prep && !d.tags.important && <span className="gl-od-prep">{d.prep[0] ? `Get ready: ${d.prep[0]}` : 'Get ready'}</span>}
+            <span className="gl-od-body">
+              {text && <span className="gl-od-text">{text}{d.more > 0 ? ` +${d.more}` : ''}</span>}
+              {d.isToday && <span className="gl-od-text">{d.events.length ? `${d.events.length} ${d.events.length === 1 ? 'event' : 'events'}` : 'Open'}</span>}
+              {d.free && !d.tags.important && d.leadText && <span className="gl-od-free">Free time</span>}
+              {d.tags.prep && !d.tags.important && <span className="gl-od-prep">{d.prep[0] ? `Prep · ${d.prep[0]}` : 'Get ready'}</span>}
+            </span>
           </button>
         )
       })}
