@@ -1,47 +1,52 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { iso, Poly } from './iso'
+import { makeCam, CamProvider, WorldContext } from './iso'
 import { Backdrop, Ground } from './Backdrop'
-import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shrub, Bed, Hedge } from './assets'
+import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shrub, Bed, Hedge, Fence } from './assets'
 import { PROPS, PROP_NAMES } from './props'
-import { PROPERTY } from './property'
-import { worldPalette, particleKind } from '../environment'
+import { PROPERTY, CAMS } from './property'
+import { worldPalette, particleKind, snowCover } from '../environment'
 import Specks from './Specks'
 import './World.css'
 
 // ── The living world ──────────────────────────────────────────────────
 // One neighborhood, drawn as layered vector shapes, seen from three
-// viewpoints. The three views are cameras over the SAME drawing (so the
-// house, the driveway and the belongings are the same place from nearer
-// or farther). Changing views crossfades slowly; nothing flies around.
-// All colors are CSS variables set from the environment; all motion is CSS
-// transforms/opacity at a low step rate, so a wall kiosk idles at a few
-// percent of one core. `motion="reduced"` stills everything (the colors,
-// lights and belongings still change).
+// viewpoints, each its own camera (property.js's CAMS): the neighborhood
+// from above and wide, the property from a lower three-quarter angle, the
+// porch close and nearly head-on. The same buildings, trees, truck and
+// belongings are drawn through whichever camera is current, so it is the
+// same place, not three crops of one picture. Changing views crossfades
+// slowly; nothing flies around. All colors are CSS variables set from the
+// environment; all motion is CSS transforms/opacity at a low step rate, so
+// a wall kiosk idles at a few percent of one core. `motion="reduced"`
+// stills everything (the colors, lights and belongings still change).
 
+const BOX = [0, 0, 1600, 900]
 export const VIEWS = {
-  neighborhood: { box: [-230, -110, 2060, 1159], label: 'Neighborhood' },
-  property: { box: [410, 235, 1000, 562], label: 'Property' },
-  porch: { box: [430, 290, 640, 360], label: 'Porch' },
+  neighborhood: { box: BOX, label: 'Neighborhood' },
+  property: { box: BOX, label: 'Property' },
+  porch: { box: BOX, label: 'Porch' },
 }
-// Belongings are drawn a little larger in the wider views so they stay
-// recognizable
-const BOOST = { neighborhood: 2.1, property: 1.45, porch: 1.15 }
+const CAM_CACHE = {}
+const camFor = view => (CAM_CACHE[view] ||= makeCam(CAMS[view]))
 
+// Cumulus: a flat base, rounded heads, a lit top and a soft underside
 const CLOUDS = [
-  { y: 80, s: 1.3, d: 210, o: 0 }, { y: 150, s: 0.9, d: 260, o: 80 }, { y: 40, s: 0.8, d: 300, o: 160 },
-  { y: 210, s: 1.1, d: 230, o: 40 }, { y: 120, s: 1.5, d: 330, o: 220 }, { y: 250, s: 0.7, d: 280, o: 120 },
+  { y: 0.30, s: 1.25, d: 210, o: 0 }, { y: 0.58, s: 0.8, d: 260, o: 80 }, { y: 0.14, s: 0.9, d: 300, o: 160 },
+  { y: 0.72, s: 1.0, d: 230, o: 40 }, { y: 0.42, s: 1.4, d: 330, o: 220 }, { y: 0.84, s: 0.65, d: 280, o: 120 },
 ]
-const CLOUD_COUNT = { clear: 2, wind: 3, cloudy: 6, rain: 6, snow: 6, fog: 3 }
+const CLOUD_COUNT = { clear: 3, wind: 4, cloudy: 6, rain: 6, snow: 6, fog: 3 }
 
-function Cloud({ c, epoch }) {
+function Cloud({ c, epoch, H }) {
   return (
     <g className="w-cloud" style={{ animationDuration: `${c.d}s`, animationDelay: `${-((epoch + c.o) % c.d)}s` }}>
-      <g transform={`translate(0 ${c.y}) scale(${c.s})`}>
-        <ellipse cx="0" cy="0" rx="90" ry="22" style={{ fill: 'var(--w-cloud2)' }} />
-        <circle cx="-34" cy="-12" r="26" style={{ fill: 'var(--w-cloud)' }} />
-        <circle cx="6" cy="-24" r="32" style={{ fill: 'var(--w-cloud)' }} />
-        <circle cx="46" cy="-8" r="24" style={{ fill: 'var(--w-cloud)' }} />
-        <ellipse cx="0" cy="-2" rx="80" ry="16" style={{ fill: 'var(--w-cloud)' }} />
+      <g transform={`translate(0 ${Math.max(40, H * c.y)}) scale(${c.s})`}>
+        <ellipse cx="0" cy="10" rx="96" ry="14" style={{ fill: 'var(--w-cloud2)' }} />
+        <circle cx="-44" cy="-4" r="24" style={{ fill: 'var(--w-cloud)' }} />
+        <circle cx="-14" cy="-20" r="32" style={{ fill: 'var(--w-cloud)' }} />
+        <circle cx="26" cy="-14" r="28" style={{ fill: 'var(--w-cloud)' }} />
+        <circle cx="56" cy="0" r="22" style={{ fill: 'var(--w-cloud)' }} />
+        <ellipse cx="2" cy="4" rx="88" ry="14" style={{ fill: 'var(--w-cloud)' }} />
+        <ellipse cx="10" cy="12" rx="80" ry="7" style={{ fill: 'var(--w-cloud2)', opacity: 0.7 }} />
       </g>
     </g>
   )
@@ -49,36 +54,43 @@ function Cloud({ c, epoch }) {
 
 function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const P = PROPERTY
+  const cam = camFor(view)
   const winter = season === 'winter'
   const { decor } = dir
+  const snow = snowCover({ season, weather: env.weather })
   const entities = []
   const add = (key, depth, node) => entities.push({ key, depth, node })
 
   P.neighbors.forEach((n, i) => add(`n${i}`, n.x + n.w + n.y + n.d, <Neighbor n={n} />))
   P.trees.forEach((t, i) => add(`t${i}`, t.x + t.y + 0.5, <Tree x={t.x} y={t.y} kind={t.kind} s={t.s} seed={i + 3} winter={winter} />))
+  P.backTrees.forEach((t, i) => add(`bt${i}`, t.x + t.y, <Tree x={t.x} y={t.y} kind={t.kind} s={t.s} seed={i + 40} winter={winter} still={i % 2 === 0} />))
   P.hedges.forEach((h, i) => add(`h${i}`, Math.max(h.x0, h.x1) + Math.max(h.y0, h.y1) - 0.3, <Hedge {...h} />))
+  P.fences.forEach((f, i) => add(`f${i}`, Math.min(f.x0, f.x1) + Math.min(f.y0, f.y1) - 0.4, <Fence {...f} />))
   P.shrubs.forEach((b, i) => add(`s${i}`, b.x + b.y + 0.2, <Shrub x={b.x} y={b.y} s={b.s} bloom={season === 'spring' || season === 'summer'} />))
   P.beds.forEach((b, i) => add(`b${i}`, b.x + b.y - 0.5, <Bed {...b} season={season} />))
   add('garage', P.garage.x + P.garage.w + P.garage.y + P.garage.d, <Garage g={P.garage} />)
   if (!decor.away) add('truck', P.truck.x + P.truck.y + 2.6, <Vehicle x={P.truck.x} y={P.truck.y} />)
   add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y} />)
+  // traffic: an occasional car along the street
+  add('car1', 31.5, <DrivingCar y={P.street.y0 + 0.2} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />)
+  add('car2', 31.6, <DrivingCar y={P.street.y0 + 1.7} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />)
 
   // The house and everything on its porch are one stack
   const porchProps = dir.props.filter(p => p.slot.startsWith('porch'))
   const otherProps = dir.props.filter(p => !p.slot.startsWith('porch'))
-  const boost = BOOST[view] || 1
   const drawProp = (p, i) => {
     const s = P.slots[p.slot]
     const Art = PROPS[p.id]
     if (!s || !Art) return null
-    const [px, py] = iso(s.x, s.y, s.z)
-    const k = (p.scale || 1) * (p.base ? 1 : 0.8 * boost * emphasis)
+    const [px, py] = cam.p(s.x, s.y, s.z)
+    // belongings grow with the camera, and a little more in the wider views
+    const k = (p.scale || 1) * cam.s * (p.base ? 0.95 : 0.8 * cam.boost * emphasis)
     return <g key={`${p.id}${i}`} className="w-prop" data-prop={p.id} transform={`translate(${px} ${py}) scale(${k})`}><Art /></g>
   }
   add('house', P.house.x + P.house.w + P.house.y + P.house.d + 1.2, (
     <g>
-      <House h={P.house} tvWindow decor={decor} />
-      <Porch p={P.porch} house={P.house} decor={decor} />
+      <House h={P.house} tvWindow={!!decor.tvGlow} decor={decor} door={P.door.x} />
+      <Porch p={P.porch} house={P.house} door={P.door.x} decor={decor} />
       {porchProps.map(drawProp)}
     </g>
   ))
@@ -86,23 +98,27 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
     const s = P.slots[p.slot]
     if (s) add(`p${p.id}${i}`, s.x + s.y + 0.4, drawProp(p, i))
   })
-  if (decor.bunting) add('bunting', 30, <g transform={`translate(${iso(11.5, 14.1, 76)[0]} ${iso(11.5, 14.1, 76)[1]}) scale(1.4)`}>{PROPS.bunting()}</g>)
+  if (decor.bunting) {
+    const [bx, by] = cam.p(P.door.x, P.porch.depth + P.house.y + P.house.d + 0.3, 70)
+    add('bunting', 30, <g transform={`translate(${bx} ${by}) scale(${cam.s * 1.4})`}>{PROPS.bunting()}</g>)
+  }
 
-  entities.sort((a, b) => a.depth - b.depth)
-  const cloudN = CLOUD_COUNT[env.weather] ?? 2
+  // The porch view looks straight at the house: nothing from across the street belongs in it
+  const shown = view === 'porch' ? entities.filter(e => !/^(n[23]|t1[2-6]|car|mailbox)/.test(e.key)) : entities
+  shown.sort((a, b) => a.depth - b.depth)
+  const cloudN = CLOUD_COUNT[env.weather] ?? 3
 
   return (
-    <>
-      <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} orchard />
-      <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} />)}</g>
-      <Ground prop={P} mowed={decor.mowed} uid={uid} />
-      {/* traffic: an occasional car along the street */}
-      <DrivingCar y={P.street.y0 + 0.2} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />
-      <DrivingCar y={P.street.y0 + 1.7} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />
-      {entities.map(e => <g key={e.key}>{e.node}</g>)}
-      {env.weather === 'fog' && <rect x="-1700" y="250" width="5000" height="520" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
-      <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>
-    </>
+    <CamProvider value={cam}>
+      <WorldContext.Provider value={{ snow, season }}>
+        <Backdrop uid={uid} season={season} sun={sky.sun} moon={sky.moon} orchard />
+        <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} H={cam.horizon} />)}</g>
+        <Ground prop={P} mowed={decor.mowed} uid={uid} />
+        {shown.map(e => <g key={e.key}>{e.node}</g>)}
+        {env.weather === 'fog' && <rect x="-700" y={cam.horizon - 40} width="3200" height="700" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
+        <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>
+      </WorldContext.Provider>
+    </CamProvider>
   )
 }
 
