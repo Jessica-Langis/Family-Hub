@@ -32,7 +32,7 @@ export const LOOKS = {
 // `horizon` is where flat ground ends and the hills begin; `mt` scales the
 // mountains; `boost` makes belongings read at that distance.
 export const CAMS = {
-  neighborhood: { ax: 32, ay: 10, bx: -29, by: 13, zs: 1.12, focal: [11.5, 10, 0], at: [800, 454], horizon: 250, mt: 1, boost: 1.45, detail: 'far' },
+  neighborhood: { ax: 32, ay: 10, bx: -29, by: 13, zs: 1.12, focal: [11.5, 10, 0], at: [800, 454], horizon: 265, mt: .85, boost: 1.45, detail: 'far' },
   property: { ax: 60, ay: 7, bx: -25, by: 17, zs: 1.8, focal: [13, 10.5, 0], at: [780, 505], horizon: 190, mt: 0.9, boost: 1.0, detail: 'mid' },
   porch: { ax: 157, ay: 4, bx: -32, by: 34, zs: 4.9, focal: [12.0, 13.4, 0], at: [922, 605], horizon: 130, mt: 0.7, boost: 0.62, detail: 'near' },
 }

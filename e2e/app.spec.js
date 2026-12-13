@@ -593,6 +593,31 @@ test('the appearance choice overrides the sun, and is remembered', async ({ page
   await page.evaluate(() => localStorage.removeItem('hb-appearance'))
 })
 
+test('clouds and traffic move, and the daytime flock rests at night', async ({ page }) => {
+  const url = './?perspective=neighborhood&season=summer&weather=clear&hour='
+  await page.goto(url + '12')
+  const world = page.locator('.gl-world .w-world')
+  for (const selector of ['.w-cloud', '.w-drive', '.w-flock']) {
+    await expect(world.locator(selector).first()).not.toHaveCSS('animation-name', 'none')
+  }
+  await page.goto(url + '22')
+  await expect(world).toHaveAttribute('data-light', 'night')
+  await expect(world.locator('.w-flock')).toHaveCount(0)
+})
+
+test('system motion changes stop the weather canvas and leave clouds spread out', async ({ page }) => {
+  await page.goto('./?perspective=neighborhood&season=winter&weather=snow&hour=12')
+  const world = page.locator('.gl-world .w-world')
+  await expect(world.locator('.w-specks')).toBeVisible()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(world.locator('.w-specks')).toHaveCount(0)
+  await expect(world.locator('.w-drive').first()).toBeHidden()
+  const positions = await world.locator('.w-cloud').evaluateAll(nodes => nodes.map(n => getComputedStyle(n).transform))
+  expect(new Set(positions).size).toBeGreaterThan(1)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(world.locator('.w-specks')).toBeVisible()
+})
+
 test('reduced motion stills the world without emptying it', async ({ page }) => {
   await page.goto('./?motion=reduced&weather=snow&season=winter&hour=12')
   const world = page.locator('.gl-world .w-world')

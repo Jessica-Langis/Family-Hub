@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { makeCam, CamProvider, WorldContext } from './iso'
 import { Backdrop, Ground } from './Backdrop'
 import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shrub, Bed, Hedge, Fence } from './assets'
@@ -29,24 +29,6 @@ export const VIEWS = {
 const CAM_CACHE = {}
 const camFor = view => (CAM_CACHE[view] ||= makeCam(CAMS[view]))
 
-// Cumulus: a flat base, rounded heads, a lit top and a soft underside
-const CLOUDS = [
-  { y: 0.30, s: 1.25, d: 210, o: 0 }, { y: 0.58, s: 0.8, d: 260, o: 80 }, { y: 0.14, s: 0.9, d: 300, o: 160 },
-  { y: 0.72, s: 1.0, d: 230, o: 40 }, { y: 0.42, s: 1.4, d: 330, o: 220 }, { y: 0.84, s: 0.65, d: 280, o: 120 },
-]
-const CLOUD_COUNT = { clear: 3, wind: 4, cloudy: 6, rain: 6, snow: 6, fog: 3 }
-
-function Cloud({ c, epoch, H }) {
-  return (
-    <g className="w-cloud" style={{ animationDuration: `${c.d}s`, animationDelay: `${-((epoch + c.o) % c.d)}s` }}>
-      <g transform={`translate(0 ${Math.max(40, H * c.y)}) scale(${c.s})`}>
-        <path d="M-120 9 Q-96 -4 -68 0 Q-57 -20 -26 -13 C-11 -49 37 -49 46 -17 Q76 -21 84 -4 Q119 -4 132 9 Q5 19 -120 9" style={{ fill: 'var(--w-cloud)' }} />
-        <path d="M-112 10 Q-46 5 -21 -3 Q0 5 30 2 Q69 -4 127 10 Q5 19 -112 10" style={{ fill: 'var(--w-cloud2)', opacity: .65 }} />
-      </g>
-    </g>
-  )
-}
-
 function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const P = PROPERTY
   const cam = camFor(view)
@@ -74,8 +56,9 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   if (!decor.away) add('truck', garageDepth + .1, <Vehicle x={P.truck.x} y={P.truck.y} />)
   add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y} />)
   // traffic: an occasional car along the street
-  add('car1', 31.5, <DrivingCar y={P.street.y0 + 0.2} x0={-12} x1={34} delay={10} period={95} epoch={epoch} tone="car2" />)
-  add('car2', 31.6, <DrivingCar y={P.street.y0 + 1.7} x0={34} x1={-12} delay={58} period={140} epoch={epoch} tone="car" />)
+  const lane = (P.street.y1 - P.street.y0) / 4
+  add('car1', 31.5, <DrivingCar y={P.street.y0 + lane} x0={48} x1={-12} delay={58} period={140} epoch={epoch} />)
+  add('car2', 31.6, <DrivingCar y={P.street.y1 - lane} x0={-12} x1={48} delay={10} period={95} epoch={epoch} />)
 
   // The house and everything on its porch are one stack
   const porchProps = dir.props.filter(p => p.slot.startsWith('porch'))
@@ -110,13 +93,11 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   // The porch view looks straight at the house: nothing from across the street belongs in it
   const shown = view === 'porch' ? entities.filter(e => !/^(n[23]|t1[2-6]|car|mailbox)/.test(e.key)) : entities
   shown.sort((a, b) => a.depth - b.depth)
-  const cloudN = CLOUD_COUNT[env.weather] ?? 3
 
   return (
     <CamProvider value={cam}>
-      <WorldContext.Provider value={{ snow, season }}>
-        <Backdrop uid={uid} sun={sky.sun} moon={sky.moon} />
-        <g>{CLOUDS.slice(0, cloudN).map((c, i) => <Cloud key={i} c={c} epoch={epoch} H={cam.horizon} />)}</g>
+      <WorldContext.Provider value={{ snow, season, uid }}>
+        <Backdrop uid={uid} sun={{ ...sky.sun, e: env.e }} moon={sky.moon} epoch={epoch} weather={env.weather} />
         <Ground season={season} prop={P} mowed={decor.mowed} uid={uid} />
         {shown.map(e => <g key={e.key}>{e.node}</g>)}
         {env.weather === 'fog' && <rect x="-700" y={cam.horizon - 40} width="3200" height="700" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
@@ -125,6 +106,14 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
     </CamProvider>
   )
 }
+
+// The system preference also applies to the weather canvas, outside CSS.
+const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')
+function subscribeMotion(onChange) {
+  reducedMotion?.addEventListener('change', onChange)
+  return () => reducedMotion?.removeEventListener('change', onChange)
+}
+const prefersReducedMotion = () => !!reducedMotion?.matches
 
 let counter = 0
 // Props: env (environment.js's state), dir (director.js's output), sky (the
@@ -146,10 +135,12 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
   }, [view])
 
   const vars = useMemo(() => worldPalette({ season: env.season, e: env.e, weather: env.weather, looks: PROPERTY.looks }), [env.season, Math.round(env.e * 100), env.weather])
-  const kind = motion === 'reduced' ? 'none' : particleKind({ season: env.season, weather: env.weather, light: env.light })
+  const systemReduced = useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false)
+  const still = systemReduced || motion === 'reduced'
+  const kind = still ? 'none' : particleKind({ season: env.season, weather: env.weather, light: env.light })
   const alt = `${dir.summary}. ${VIEWS[view].label} view.`
   return (
-    <div className={`w-world${motion === 'reduced' ? ' is-still' : ''} ${className}`} style={vars} data-view={view} data-weather={env.weather} data-light={env.light} data-season={env.season} data-dominant={dir.dominant.id} role="img" aria-label={alt}>
+    <div className={`w-world${still ? ' is-still' : ''} ${className}`} style={vars} data-view={view} data-weather={env.weather} data-light={env.light} data-season={env.season} data-dominant={dir.dominant.id} role="img" aria-label={alt}>
       {layers.map((l, i) => {
         const [x, y, w, h] = VIEWS[l.view].box
         return (
