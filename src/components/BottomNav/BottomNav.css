@@ -4,8 +4,8 @@
   left: 0;
   right: 0;
   height: var(--nav-h);
-  background: #2b202c;
-  border-top: 1px solid #ad795b;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
   display: flex;
   z-index: 1000;
 }
@@ -22,16 +22,14 @@
   border: none;
   background: none;
   color: var(--muted);
-  font-family: var(--font-display);
+  font-family: inherit;
   font-size: var(--fs-sm);
   padding: 8px 4px;
   position: relative;
 }
 
-.nav-tab:hover { background: #3a2c3b; }
-
-.nav-tab.active { color: var(--accent); }
-
+.nav-tab:hover { background: var(--surface2); }
+.nav-tab.active { color: var(--accent); font-weight: 600; }
 .nav-tab.active::after {
   content: '';
   position: absolute;
@@ -43,19 +41,11 @@
   border-radius: 0 0 3px 3px;
 }
 
-/* Per-tab accent overrides */
-.nav-tab[data-tab="parentals"].active       { color: var(--accent2); }
-.nav-tab[data-tab="parentals"].active::after { background: var(--accent2); }
-.nav-tab[data-tab="wishlists"].active       { color: var(--accent4); }
-.nav-tab[data-tab="wishlists"].active::after { background: var(--accent4); }
-.nav-tab[data-tab="fun"].active             { color: var(--accent5); }
-.nav-tab[data-tab="fun"].active::after      { background: var(--accent5); }
-
-.nav-icon  {
+.nav-icon {
   width: calc(var(--fs-xl) * 1.15);
   height: calc(var(--fs-xl) * 1.15);
 }
-.nav-label { font-weight: 400; }
+.nav-label { font-weight: inherit; }
 
 /* Phones: six labels share the width, so a touch smaller */
 @media (max-width: 640px) {

@@ -189,7 +189,7 @@
   border-color: color-mix(in srgb, var(--person) 45%, transparent);
 }
 .wr-pack-count { font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
-.wr-pack-count.is-done { color: #7ec8a0; }
+.wr-pack-count.is-done { color: var(--accent6); }
 .wr-pack-section {
   grid-column: 1 / -1;
   display: flex;
@@ -204,7 +204,7 @@
   border-bottom: 1px solid var(--border);
 }
 .wr-pack-section-count { color: var(--muted); letter-spacing: 0; }
-.wr-pack-section-count.is-done { color: #7ec8a0; }
+.wr-pack-section-count.is-done { color: var(--accent6); }
 .wr-pack-start {
   margin: auto;
   display: flex;
@@ -253,9 +253,9 @@
   flex-shrink: 0;
   border: 1.5px solid var(--border);
   border-radius: 6px;
-  color: #0f1117;
+  color: var(--on-accent);
 }
-.wr-pack-item.is-packed .wr-pack-box { background: #7ec8a0; border-color: #7ec8a0; animation: check-pop 0.3s ease; }
+.wr-pack-item.is-packed .wr-pack-box { background: var(--accent6); border-color: var(--accent6); animation: check-pop 0.3s ease; }
 .wr-pack-name { min-width: 0; overflow-wrap: break-word; }
 .wr-pack-item.is-packed .wr-pack-name { color: var(--muted); text-decoration: line-through; }
 .wr-pack-starter {
@@ -288,3 +288,16 @@
   /* Long family lists read better as one column than two cramped ones */
   .wr-pack-list { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ── Getting ready: what's left, worked back from the tournament ── */
+.wr-prep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; }
+.wr-prep-label { display: inline-flex; gap: 6px; align-items: center; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
+.wr-prep-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-prep-step {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 12px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: var(--fs-sm); color: var(--text); background: var(--surface2); border: 1px solid var(--border);
+}
+.wr-prep-step.is-done { color: var(--muted); }
+.wr-prep-step.is-done .icon { color: var(--accent6); }
+.wr-prep-step.is-missing { color: var(--accent5); border-color: var(--accent5); font-weight: 600; }
+.wr-prep-step.is-inbox { border-style: dashed; color: var(--accent); }

@@ -1,35 +1,30 @@
 :root {
-  /* ── The Family Almanac palette ──
-     Plum backgrounds and panels, cream text, amber and sage accents, and
-     parchment (the .paper surfaces below) for the cards that should read
-     like a page in a book. Every text/surface pair clears 4.5:1 for small
-     text (checked when the palette was chosen), so tiles still read from
-     across the room. */
-  --bg: #2a202d;
-  --surface: #553c4a;
-  --surface2: #46303f;
-  --border: #7d5a68;
-  --accent: #efaf54;      /* amber */
-  --accent2: #9fcbe0;
-  --accent3: #87ceeb;
-  --accent4: #f5b8ce;
-  --accent5: #f2a095;
-  --accent6: #b5c47e;     /* sage */
-  --danger: #f2a095;      /* errors and delete: text and icons */
-  --danger-fill: #b3382c; /* …and a solid red button (white text) */
-  --on-accent: #0f1117;   /* text on an amber-filled button or chip */
-  --text: #f9e6c5;        /* cream */
-  --muted: #e3cdb3;
-
-  /* Parchment and ink, for .paper surfaces */
-  --ink: #3b2625;
-  --parchment: #f1dbb4;
-  --paper-img: url('../assets/almanac/paper.webp');
-  --sage-deep: #58622e;
-  --sage-mid: #858c52;
-  --font-display: Georgia, 'Times New Roman', serif;
+  /* ── The environment palette ──
+     These are the defaults (a winter day). scene/environment.js replaces
+     them every minute from the season, the sun, the weather and the family's
+     occasion (and the optional Appearance choice), so the interface and the
+     living world always share one state. Every text/surface pair clears
+     4.5:1 in all eight palettes (environment.test.js checks), so tiles read
+     from across the room at any hour. */
+  --bg: #e4ecf2;
+  --surface: #f7fafc;
+  --surface2: #dde7ee;
+  --border: #aebfcd;
+  --accent: #1f5f8b;
+  --accent2: #1d6a8a;
+  --accent3: #1b6890;
+  --accent4: #a3285a;
+  --accent5: #b0361f;
+  --accent6: #3f6a1c;
+  --danger: #b3261e;      /* errors and delete: text and icons */
+  --danger-fill: #b3261e; /* …and a solid red button (white text) */
+  --on-accent: #ffffff;   /* text on an accent-filled button or chip */
+  --text: #17232d;
+  --muted: #43566a;
+  --veil: rgba(20, 28, 36, 0.45); /* behind dialogs */
+  --font-display: 'Trebuchet MS', 'Segoe UI', system-ui, sans-serif;
   /* The page behind everything */
-  --page-bg: radial-gradient(ellipse at 30% 10%, #51404d, #2a202d 70%);
+  --page-bg: linear-gradient(180deg, #f7fafc, #e4ecf2);
 
   /* ── One color per person — every name tag, calendar tag and bulletin
      "who" uses these (PersonTag / [data-person]) so a name reads as the
@@ -74,58 +69,6 @@
 
   /* Bottom nav grows with the type so its labels never clip */
   --nav-h: clamp(60px, 52px + 1.2vmin + 0.3vw, 84px);
-}
-
-/* ── The season, in the accent color ──
-   useSceneTheme marks <html> with data-season (from the month) and
-   data-sky ("evening" from golden hour on). Only the accent changes —
-   backgrounds, surfaces and text stay put, so tiles read exactly the same
-   from across the room at any hour. Every accent is light enough for the
-   dark background. Evening accents are the warm, firelit versions. */
-/* Winter and the evening hours are amber; the other seasons lean toward
-   their own color. All light enough for the plum surfaces (4.5:1+). */
-:root[data-season="winter"]                   { --accent: #f2a99d; } /* cranberry blush */
-:root[data-season="winter"][data-sky="evening"] { --accent: #efaf54; } /* firelight */
-:root[data-season="spring"]                   { --accent: #f2a9c0; } /* cherry blossom */
-:root[data-season="spring"][data-sky="evening"] { --accent: #efb27f; } /* sunset over the orchard */
-:root[data-season="summer"]                   { --accent: #8fd3c8; } /* lake teal */
-:root[data-season="summer"][data-sky="evening"] { --accent: #f0a46a; } /* sunset apricot */
-:root[data-season="fall"]                     { --accent: #ee9f60; } /* burnt orange */
-:root[data-season="fall"][data-sky="evening"]   { --accent: #ea8c58; } /* ember */
-
-/* ── Parchment surfaces ──
-   Cards that read like a page: the paper texture, ink text. The tokens are
-   re-declared so everything inside (inputs, chips, muted text) re-colors
-   itself — build a paper card by adding the class, not by restyling. */
-.paper, .overlay-box, .fun-overlay-box, .rc-overlay-box {
-  --text: var(--ink);
-  --muted: #6e4f3d;
-  --surface: #f6e6c6;
-  --surface2: #ecd5a9;
-  --border: #c9a77c;
-  --accent: #8a4f16;
-  --accent2: #2f6c88;
-  --accent3: #2b6f8c;
-  --accent4: #a23b66;
-  --accent5: #a63a2c;
-  --accent6: #4f5a2b;
-  --danger: #a63a2c;
-  --on-accent: #fff2d6;   /* the accent is deep amber here, so its text is light */
-  /* People keep their own hues, deepened to read on parchment */
-  --person-tori: #a23b66;
-  --person-nova: #2b6f8c;
-  --person-mom:  #6c47ad;
-  --person-dad:  #9a5412;
-  --person-other: #4f5a2b;
-  color: var(--ink);
-}
-.paper {
-  background: var(--paper-img);
-  border: 1px solid #e6c69c;
-  border-radius: 19px 15px 19px 14px;
-  box-shadow: 0 3px 7px #140b1666, inset 0 0 28px #c2874c25;
-  position: relative;
-  overflow: hidden;
 }
 
 /* ── Fit-to-tile scaling ──

@@ -1,0 +1,29 @@
+/* Clock and weather: sized by where they sit. Over the scene they carry a
+   soft shadow so they read on any sky. */
+.cw { display: flex; align-items: center; gap: 0.9em; color: var(--text); }
+.cw-time { display: flex; flex-direction: column; line-height: 1.05; }
+.cw-clock { font-size: var(--fs-xl); font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.cw-date { font-size: var(--fs-xs); color: var(--muted); }
+.cw-wx { display: flex; align-items: center; gap: 0.4em; font-size: var(--fs-sm); }
+.cw-icon { width: 1.9em; height: 1.9em; }
+.cw-temp { font-weight: 600; white-space: nowrap; }
+.cw-cond { color: var(--muted); }
+
+.cw-lg { flex-direction: column; align-items: flex-end; gap: 0.35em; }
+.cw-lg .cw-time { align-items: flex-end; }
+.cw-lg .cw-clock { font-size: var(--fs-2xl); }
+.cw-lg .cw-date { font-size: var(--fs-md); }
+.cw-lg .cw-wx { font-size: var(--fs-md); }
+.cw-xl .cw-clock { font-size: calc(var(--fs-2xl) * 1.5); }
+.cw-xl .cw-date { font-size: var(--fs-lg); }
+.cw-xl.cw { flex-direction: column; align-items: flex-end; }
+.cw-xl .cw-time { align-items: flex-end; }
+.cw-xl .cw-wx { font-size: var(--fs-lg); }
+
+/* Over the scene */
+.on-scene .cw, .cw.on-scene { color: #fff; text-shadow: 0 1px 6px rgba(10, 20, 34, 0.7), 0 0 2px rgba(10, 20, 34, 0.6); }
+.on-scene .cw-date, .on-scene .cw-cond, .cw.on-scene .cw-date, .cw.on-scene .cw-cond { color: #f2f6fa; }
+
+@media (max-width: 640px) {
+  .cw-lg .cw-clock { font-size: var(--fs-xl); }
+}

@@ -42,9 +42,9 @@ export const CATEGORIES = [
     kinds: ['drive', 'scenic', 'viewpoint', 'lookout'], season: { Spring: H, Summer: H, Fall: VH, Winter: C } },
   { id: 'different',   label: 'Something Different',   short: 'Different',   icon: differentIcon,   tint: 'var(--accent5)', minutes: 120, sky: 'mixed',
     kinds: ['different', 'unusual', 'tour'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
-  { id: 'spontaneous', label: 'Spontaneous',           short: 'Spontaneous', icon: spontaneousIcon, tint: '#f2d36b',        minutes: 60, sky: 'mixed',
+  { id: 'spontaneous', label: 'Spontaneous',           short: 'Spontaneous', icon: spontaneousIcon, tint: 'var(--accent)',       minutes: 60, sky: 'mixed',
     kinds: ['spontaneous', 'quick'], season: { Spring: H, Summer: H, Fall: H, Winter: H } },
-  { id: 'winter',      label: 'Winter Adventures',     short: 'Winter',      icon: winterIcon,      tint: '#b9dcf5',        minutes: 240, sky: 'snow',
+  { id: 'winter',      label: 'Winter Adventures',     short: 'Winter',      icon: winterIcon,      tint: 'var(--accent2)',      minutes: 240, sky: 'snow',
     kinds: ['snow', 'ski', 'sled', 'sledding', 'snowshoe', 'tubing'], season: { Spring: C, Summer: L, Fall: C, Winter: VH } },
 ]
 const BY_ID = Object.fromEntries(CATEGORIES.map(c => [c.id, c]))

@@ -1,22 +1,20 @@
-/* ── Top bar: the Home Base banner ──
-   A painted village, the brand in the middle, shortcuts at the right.
-   A fixed, fluid height rather than sized by its content: a little taller
-   on big wall screens, never so tall it crowds the tiles on a short tablet. */
+/* ── Top bar: a slim strip ──
+   Brand and tab name, clock and weather, shortcuts. Colors come from the
+   environment (the interface palette), so it follows the season and the
+   light like every other surface. */
 .topbar {
   position: relative;
   flex-shrink: 0;
-  height: clamp(76px, 10vh + 8px, 136px);
+  min-height: clamp(52px, 6.5vh + 14px, 76px);
   min-width: 0;
-  overflow: hidden;
-  border: 1px solid #765d69;
-  border-radius: 13px;
-  background:
-    linear-gradient(0deg, #352733 0%, transparent 48%),
-    url('../../assets/almanac/header.webp') center 60% / cover;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
   display: flex;
   align-items: center;
-  justify-content: center;
-  box-shadow: 0 6px 22px #140e1966;
+  gap: 12px 18px;
+  padding: 4px 12px;
+  flex-wrap: wrap;
 }
 
 .topbar-brand {
@@ -24,53 +22,55 @@
   border: 0;
   color: var(--text);
   cursor: pointer;
-  text-align: center;
+  text-align: left;
   font-family: var(--font-display);
-  font-style: italic;
-  font-size: clamp(1.9rem, 1.1rem + 2.4vmin + 0.9vw, 3.4rem);
-  letter-spacing: -0.04em;
+  font-weight: 700;
+  font-size: var(--fs-xl);
+  letter-spacing: -0.02em;
   line-height: 1;
-  padding: 4px 12px;
-  text-shadow: 0 2px 8px #1c151c, 0 0 2px #1c151c;
+  padding: 4px 4px;
+  margin-right: auto;
 }
 .topbar-brand span {
   display: block;
-  font-style: normal;
+  font-weight: 500;
   font-size: var(--fs-xs);
-  letter-spacing: 0.28em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  margin-top: 5px;
+  color: var(--accent);
+  margin-top: 4px;
 }
 .topbar-brand:focus-visible,
-.topbar-link:focus-visible { outline: 3px solid #e9a447; outline-offset: 2px; }
+.topbar-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
-/* The shortcuts: quiet pills over the lower right of the banner */
-.topbar-links {
-  position: absolute;
-  right: 10px;
-  bottom: 8px;
-  display: flex;
-  gap: 6px;
-}
+.topbar-right { display: flex; align-items: center; gap: 6px; }
+.topbar-links { display: flex; gap: 6px; }
 .topbar-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-height: var(--tap);
   padding: 4px 12px;
-  background: #241a29cc;
-  border: 1px solid #ffffff30;
+  background: var(--surface2);
+  border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--text);
-  font-family: var(--font-display);
+  cursor: pointer;
+  font-family: inherit;
   font-size: var(--fs-sm);
   white-space: nowrap;
-  text-shadow: none;
+  position: relative;
 }
 .topbar-link:hover { border-color: var(--accent); color: var(--accent); }
 
-/* Short screens: a slimmer banner */
-@media (max-height: 800px) { .topbar { height: clamp(60px, 9vh, 76px); } }
+/* Over the scene on At a Glance: translucent glass that reads on any sky */
+.on-scene .topbar-link {
+  background: rgba(14, 24, 38, 0.46);
+  border-color: rgba(255, 255, 255, 0.35);
+  color: #fff;
+  backdrop-filter: blur(3px);
+}
+.on-scene .topbar-link:hover { border-color: #fff; color: #fff; background: rgba(14, 24, 38, 0.64); }
 
 /* Narrower than a laptop: the shortcuts shrink to icons so they never
    crowd the brand (each keeps its name for screen readers and as a tooltip) */
@@ -78,14 +78,14 @@
   .topbar-link { padding: 4px; min-width: var(--tap); justify-content: center; }
   .topbar-link span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 }
-/* Phones: the brand moves left */
+/* Phones: the clock stays, the weather text drops */
 @media (max-width: 640px) {
-  .topbar { height: clamp(84px, 12vh, 120px); justify-content: flex-start; }
-  .topbar-brand { text-align: left; padding-left: 14px; }
-  .topbar-links { right: 6px; bottom: 6px; gap: 5px; }
+  .topbar { gap: 6px 10px; padding: 4px 8px; }
+  .topbar-cw .cw-cond { display: none; }
+  .topbar-cw .cw-clock { font-size: var(--fs-lg); }
 }
 
-/* For screen readers only: the tab's name and today's forecast */
+/* For screen readers only: the tab's name */
 .topbar-sr {
   position: absolute;
   width: 1px;

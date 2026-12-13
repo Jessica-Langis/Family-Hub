@@ -271,9 +271,9 @@ button {
 }
 .chore-check-btn:hover { border-color: var(--accent); color: var(--accent); }
 .chore-check-btn.done {
-  background: rgba(126, 200, 160, 0.18);
-  border-color: rgba(126, 200, 160, 0.5);
-  color: #7ec8a0;
+  background: color-mix(in srgb, var(--accent6) 18%, transparent);
+  border-color: var(--accent6);
+  color: var(--accent6);
   animation: check-pop 0.3s ease;
 }
 @keyframes check-pop {
@@ -406,7 +406,7 @@ button {
 .overlay {
   position: fixed;
   inset: 0;
-  background: rgba(16, 11, 23, 0.7);
+  background: var(--veil);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -415,10 +415,10 @@ button {
 
 .overlay-box {
   position: relative;
-  background: var(--paper-img);
-  border: 1px solid #d3a575;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 17px;
-  box-shadow: 0 20px 100px #0008;
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
   padding: 24px 20px 20px;
   width: min(360px, 92vw);
   display: flex;
@@ -515,7 +515,7 @@ button {
 .fun-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(16, 11, 23, 0.7);
+  background: var(--veil);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -525,10 +525,10 @@ button {
 .fun-overlay-box {
   /* Anchors the corner close button (.overlay-close) to the box */
   position: relative;
-  background: var(--paper-img);
-  border: 1px solid #d3a575;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 17px;
-  box-shadow: 0 20px 100px #0008;
+  box-shadow: 0 20px 60px rgba(0,0,0,.35);
   padding: 24px 20px 20px;
   width: min(360px, 92vw);
   display: flex;

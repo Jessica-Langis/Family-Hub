@@ -1,57 +1,14 @@
 /* ══════════════════════════════════════════
-   AT A GLANCE — the Family Briefing
-   Two columns under the banner, about two-thirds / one-third:
-
-       ┌──────────────────────┬──────────────┐
-       │ Hero (the day's      │ Attention    │
-       │ picture and point)   │ Dinner       │
-       │ Today · quick actions│ Coming Up    │
-       │ The Week Ahead       │ Bulletin     │
-       └──────────────────────┴──────────────┘
-
-   The page never scrolls on a tablet or desktop: each card gets a share
-   of the height and useAutoFit scales its text to fit (lists trim behind
-   "+N more" as a last resort). Phones get one scrolling column instead,
-   in order of importance (see the bottom of this file).
+   AT A GLANCE — shared card styles
+   The cards that live in the planning workspace (Today, Needs Attention,
+   Coming Up, Dinner, the Bulletin) and the event / day dialogs. The scene,
+   ribbon and outlook are in GlanceStage.css.
 ══════════════════════════════════════════ */
-.gl-page {
-  display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr);
-  gap: 12px;
-  height: 100%;
-  padding: 0 4px 4px;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-.gl-main, .gl-side {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  min-width: 0;
-}
-/* The hero, Today and the week share the height in proportion; each
-   scales its own text to fit its share (useAutoFit) */
-.gl-main > .gl-hero { flex: 2 1 0; min-height: 120px; }
-.gl-main > .gl-today { flex: 0.9 1 0; min-height: 96px; }
-.gl-main > .gl-actions { flex: none; }
-.gl-main > .gl-week { flex: 1.5 1 0; min-height: 150px; }
-.gl-side { gap: 8px; }
-.gl-side > .gl-dinner, .gl-side > .gl-attention { flex: 0 1 auto; }
-/* Coming Up and the Bulletin share what's left, each always showing at
-   least a couple of rows */
-.gl-side > .gl-coming { flex: 1 1 0; min-height: 118px; max-height: 34%; }
-.gl-side > .gl-bulletin { flex: 1.4 1 0; min-height: 150px; }
-.gl-side .gl-card { padding: 9px 12px 10px; gap: 6px; }
-/* "+N more" in a card is a slim line, not a full button */
-.gl-card .fit-more { min-height: 0; margin-top: 2px; padding: 3px 6px; font-size: var(--fs-xs); }
-
-/* ── Card ── */
 .gl-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px 14px 18px 14px;
-  box-shadow: inset 0 0 24px #31202c55;
+  border-radius: 16px;
+  box-shadow: none;
   padding: 11px 14px 12px;
   display: flex;
   flex-direction: column;
@@ -94,7 +51,7 @@
   align-self: flex-start;
   display: inline-flex; align-items: center; gap: 8px;
   padding: 4px 12px; border-radius: 999px;
-  background: rgba(232, 184, 109, 0.14); color: var(--accent); font-weight: 700; font-size: var(--fs-md);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 700; font-size: var(--fs-md);
 }
 .gl-headline { font-size: var(--fs-xl); font-weight: 800; line-height: 1.2; color: var(--text); overflow-wrap: break-word; }
 .gl-headline.is-major { color: var(--accent); }
@@ -104,7 +61,7 @@
 .gl-tourney {
   display: flex; flex-direction: column; gap: 4px;
   padding: 8px 12px; border-radius: 10px;
-  background: rgba(136, 201, 168, 0.08); border-left: 3px solid var(--accent6);
+  background: color-mix(in srgb, var(--accent6) 10%, transparent); border-left: 3px solid var(--accent6);
 }
 .gl-tourney-name { font-weight: 700; font-size: var(--fs-md); color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
 .gl-tourney-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: var(--fs-sm); color: var(--muted); }
@@ -116,7 +73,7 @@
 .gl-today-list, .gl-today-focus { display: flex; flex-direction: column; gap: 5px; min-height: 0; min-width: 0; }
 .gl-sub-label { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
 .gl-rows { display: flex; flex-direction: column; gap: 3px; min-height: 0; overflow: hidden; }
-.gl-row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.gl-row { display: flex; align-items: baseline; gap: 10px; padding: 3px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
 .gl-row-time { flex-shrink: 0; width: 4.6em; font-size: var(--fs-sm); color: var(--muted); font-weight: 700; }
 .gl-row-title { font-size: var(--fs-md); color: var(--text); overflow-wrap: break-word; min-width: 0; display: inline-flex; align-items: baseline; gap: 4px; flex-wrap: wrap; }
 .gl-row.is-major .gl-row-title { font-weight: 700; }
@@ -176,7 +133,7 @@
 
 /* ── Coming Up ── */
 .gl-coming-list { display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
-.gl-coming-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.gl-coming-row { display: flex; align-items: baseline; gap: 8px; padding: 4px 2px; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
 .gl-coming-icon { flex-shrink: 0; color: var(--muted); align-self: center; }
 .gl-coming-row.is-tournament .gl-coming-icon { color: var(--accent6); }
 .gl-coming-row.is-birthday .gl-coming-icon, .gl-coming-row.is-trip .gl-coming-icon { color: var(--accent); }
@@ -188,7 +145,7 @@
 .gl-note { display: flex; align-items: flex-start; gap: 8px; padding: 5px 8px; border-radius: 8px; background: var(--surface2); border-left: 3px solid transparent; }
 .gl-note.is-pinned { border-left-color: var(--accent); }
 .gl-note[data-kind='announcement'] { border-left-color: var(--accent5); }
-.gl-note[data-kind='something-good'] .gl-note-icon { color: #f08a9a; }
+.gl-note[data-kind='something-good'] .gl-note-icon { color: var(--accent4); }
 .gl-note.is-poll { border-left-color: var(--accent2); }
 .gl-note.is-closed { opacity: 0.75; }
 .gl-note-icon { flex-shrink: 0; margin-top: 0.2em; color: var(--muted); }
@@ -206,7 +163,7 @@
   color: var(--text); font: inherit; font-size: var(--fs-md); text-align: left; cursor: pointer;
 }
 .gl-poll-opt:disabled { cursor: default; }
-.gl-poll-opt.is-mine { border-color: var(--accent); background: rgba(232, 184, 109, 0.1); }
+.gl-poll-opt.is-mine { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .gl-poll-opt.is-winner { border-color: var(--accent6); }
 .gl-poll-name { flex: 1; font-weight: 600; }
 .gl-poll-voters { display: inline-flex; gap: 4px; flex-wrap: wrap; }
@@ -215,7 +172,7 @@
 /* ── Day details pop-up ── */
 .gl-day-modal { max-height: 80vh; overflow-y: auto; }
 .gl-day-list { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
-.gl-day-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-size: var(--fs-md); }
+.gl-day-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent); font-size: var(--fs-md); }
 .gl-day-row.is-major .gl-day-title { font-weight: 700; }
 .gl-day-row.is-routine .gl-day-title { color: var(--muted); }
 .gl-day-time { width: 4.6em; flex-shrink: 0; color: var(--muted); font-size: var(--fs-sm); font-weight: 700; }
@@ -299,226 +256,14 @@
   font-size: var(--fs-md); color: var(--text); overflow-wrap: anywhere;
 }
 
-
-/* ══════════════════════════════════════════
-   THE FAMILY ALMANAC
-   Plum panels with cream text, parchment cards for the things that read
-   like a page (the hero, Dinner, the Bulletin, the day cards), amber and
-   sage accents, headings in the display face. Text sizes are the fluid
-   tokens throughout; text wraps, never truncates.
-══════════════════════════════════════════ */
-
-/* Card headings: the display face, italic */
-.gl-card .glance-card-label {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: var(--fs-xl);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text);
-}
-.gl-card.paper .glance-card-label { color: #6d303e; }
-.gl-sub-label { font-family: var(--font-display); font-style: italic; text-transform: none; letter-spacing: 0; font-size: var(--fs-md); font-weight: 400; }
-.gl-today-dateline { font-family: var(--font-display); font-style: italic; font-weight: 400; }
-
-/* On parchment, the primary button needs light text on the deep amber */
-.gl-card.paper .gl-note[data-kind='something-good'] .gl-note-icon { color: #b04a63; }
-
-/* ── The hero ── */
-.gl-card.gl-hero {
-  padding: 0;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: 0;
-  border-color: #e6c69c;
-}
-.gl-hero-art {
-  position: absolute;
-  right: 1%;
-  bottom: 1%;
-  width: 38%;
-  max-height: 94%;
-  object-fit: contain;
-  mix-blend-mode: multiply;
-  pointer-events: none;
-}
-.gl-hero-text {
-  position: relative;
-  z-index: 1;
-  min-width: 0;
-  /* Centered when it fits; starts at the top (never clipped) when it doesn't */
-  margin-block: auto;
-  padding: clamp(12px, 2vmin, 26px) 38% clamp(12px, 2vmin, 26px) clamp(16px, 2.6vmin, 34px);
-}
-.gl-eyebrow {
-  font-family: 'DM Sans', sans-serif;
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #83552b;
-  margin-bottom: 0.5em;
-}
-.gl-hero-title {
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: calc(var(--fs-2xl) * 1.1);
-  line-height: 1.07;
-  margin-bottom: 0.25em;
-  color: var(--ink);
-  overflow-wrap: break-word;
-}
-.gl-hero-desc { font-family: var(--font-display); font-size: var(--fs-lg); line-height: 1.35; overflow-wrap: break-word; }
-.gl-hero-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em 1.2em; margin: 0.3em 0 0.2em; }
-.gl-hero-time { font-family: var(--font-display); font-size: var(--fs-2xl); color: #74411c; }
-.gl-hero-detail { font-family: var(--font-display); font-size: var(--fs-md); line-height: 1.35; overflow-wrap: break-word; }
-.gl-hero .gl-occasion { margin-bottom: 0.4em; }
-.gl-hero .gl-prep { display: flex; margin-top: 0.4em; color: #6e4f3d; }
-.gl-hero .gl-prep-bar { background: #e2c796; }
-.gl-hero .gl-prep-bar i { background: #58622e; }
-.gl-cta {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--tap);
-  padding: 0.45em 1.3em;
-  background: linear-gradient(#6b7340, #4a5426);
-  border: 0;
-  border-radius: 24px;
-  color: #fff2d6;
-  font-family: var(--font-display);
-  font-size: var(--fs-md);
-  font-weight: 700;
-  box-shadow: 0 2px 4px #6f58334a;
-  cursor: pointer;
-}
-.gl-cta:hover { filter: brightness(1.12); }
-.gl-cta:focus-visible { outline: 3px solid #e9a447; outline-offset: 3px; }
-
-/* ── Quick actions: pills ── */
-.gl-action { border-radius: 24px; font-family: var(--font-display); }
-.gl-action > .icon { color: var(--accent); }
-
-/* ── Needs Attention ── */
+/* ── Needs Attention (in the planning sheet) ── */
 .gl-attn-head {
   display: inline-flex; align-items: center; gap: 0.5em;
-  background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: default;
+  background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: default; text-transform: inherit; letter-spacing: inherit;
 }
 .gl-count {
-  background: #efab59; color: #4a2d21; border-radius: 18px;
-  font-family: 'DM Sans', sans-serif; font-style: normal; font-weight: 700; font-size: var(--fs-sm); padding: 0.1em 0.65em;
+  background: var(--accent); color: var(--on-accent); border-radius: 18px;
+  font-weight: 700; font-size: var(--fs-sm); padding: 0.1em 0.65em;
 }
-.gl-attention { background: linear-gradient(135deg, #5f4150, #46303f); }
-.gl-attn { background: rgba(255, 255, 255, 0.05); }
-
-/* ── Tonight's Dinner: art in the corner ── */
-.gl-dinner .gl-accent {
-  position: absolute; right: 2%; bottom: 4%; height: 62%; width: auto; max-width: 40%;
-  object-fit: contain; mix-blend-mode: multiply; opacity: 0.5; pointer-events: none;
-}
-/* Buttons on a card keep a solid ground, so a picture behind them never
-   makes their words hard to read */
+.gl-attn { background: color-mix(in srgb, var(--text) 6%, transparent); }
 .gl-card .add-btn { background: var(--surface2); }
-.gl-dinner > :not(.gl-accent) { position: relative; z-index: 1; }
-
-/* ── The week ahead: a card for each day ── */
-.gl-days {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 7px;
-}
-.gl-daycard {
-  display: flex; flex-direction: column; align-items: center; gap: 0.35em;
-  min-width: 0; min-height: 0;
-  padding: 0.7em 0.35em 0.5em;
-  background: var(--paper-img);
-  color: var(--ink);
-  border: 1px solid #e4be97;
-  border-radius: 12px;
-  box-shadow: 0 2px 4px #34202b55;
-  font-family: var(--font-display);
-  text-align: center;
-  cursor: pointer;
-}
-.gl-daycard:focus-visible { outline: 3px solid #e9a447; outline-offset: 2px; }
-.gl-daycard.is-today { background: #63432d; color: #fff0d0; border: 2px solid #f4b75a; }
-.gl-dc-dow { font-family: 'DM Sans', sans-serif; font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; }
-.gl-dc-num { font-size: var(--fs-xl); line-height: 1; }
-.gl-dc-weather { display: inline-flex; align-items: center; gap: 0.3em; font-size: var(--fs-sm); }
-.gl-dc-icon { width: calc(var(--fs-lg) * 1.3); height: calc(var(--fs-lg) * 1.3); }
-.gl-dc-tag {
-  margin-top: auto; width: 100%;
-  background: #f5bf95; color: #51372c;
-  border-radius: 8px; padding: 0.55em 0.3em;
-  font-family: 'DM Sans', sans-serif; font-size: var(--fs-xs); line-height: 1.25;
-  overflow-wrap: break-word; hyphens: auto;
-}
-.gl-dc-tag.is-major { background: #efaf54; font-weight: 700; }
-.gl-dc-tag.is-open, .gl-dc-tag.is-plan { background: #c6ce94; }
-.gl-dc-tag.is-busy { background: #d9b5c9; }
-.gl-dc-dinner {
-  display: flex; gap: 0.3em; align-items: baseline;
-  font-family: 'DM Sans', sans-serif; font-size: var(--fs-xs); color: #6e4f3d; text-align: left; overflow-wrap: anywhere;
-}
-.gl-daycard.is-today .gl-dc-dinner { color: #f3d9a8; }
-.gl-dc-dinner > .icon { color: #8a4f16; }
-.gl-daycard.is-today .gl-dc-dinner > .icon { color: #f4b75a; }
-
-/* ══════════════════════════════════════════
-   NARROW — tablets in portrait and phones: one column, in order of what
-   matters most (hero, today, attention, actions, week, dinner, coming
-   up, bulletin). Tablets in portrait still fit the screen; phones scroll.
-══════════════════════════════════════════ */
-@media (max-width: 1000px) and (orientation: portrait), (max-width: 640px) {
-  .gl-page { display: flex; flex-direction: column; height: auto; overflow: visible; gap: 10px; padding: 0 4px 12px; }
-  .gl-main, .gl-side { display: contents; }
-  .gl-hero      { order: 1; }
-  .gl-today     { order: 2; }
-  .gl-attention { order: 3; }
-  .gl-actions   { order: 4; }
-  .gl-week      { order: 5; }
-  .gl-dinner    { order: 6; }
-  .gl-coming    { order: 7; }
-  .gl-bulletin  { order: 8; }
-  /* Every card keeps its natural height; the page scrolls (phones scroll
-     the whole screen — see global.css; a portrait tablet scrolls here) */
-  .gl-page { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-  .gl-page .gl-card, .gl-page .gl-actions { flex: none; }
-  .gl-side > .gl-coming { max-height: none; }
-  .gl-side > .gl-bulletin { min-height: 180px; }
-  .gl-today-body { grid-template-columns: 1fr; }
-  .gl-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Needs Attention folds behind its heading */
-  .gl-attn-head { cursor: pointer; }
-  .gl-attention:not(.is-open) .gl-attn-list,
-  .gl-attention:not(.is-open) .gl-caught-up { display: none; }
-}
-@media (max-width: 640px) {
-  .gl-page { height: auto; overflow: visible; }
-  .gl-main > .gl-hero { min-height: 0; }
-  .gl-hero-text { padding-right: 38%; }
-  .gl-hero-art { width: 34%; }
-  /* Seven cards across would be too narrow to read: one row per day */
-  .gl-days { grid-template-columns: 1fr; gap: 6px; }
-  .gl-daycard {
-    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start;
-    gap: 0.4em 0.8em; padding: 0.6em 0.8em; text-align: left;
-  }
-  .gl-dc-dow { min-width: 3.2em; }
-  .gl-dc-num { min-width: 1.6em; }
-  .gl-dc-tag { margin-top: 0; width: auto; flex: 1 1 10em; }
-  .gl-dc-dinner { flex: 1 0 100%; }
-}
-
-/* Short screens (a 720p laptop): everything gives up a little height. The
-   day cards drop the dinner line (Tonight's Dinner and the day's own
-   dialog still have it) */
-@media (max-height: 800px) and (min-width: 1001px) {
-  .gl-dc-dinner { display: none; }
-  /* ("Packed 2 of 16" is in Needs Attention too) */
-  .gl-hero .gl-prep { display: none; }
-  .gl-action { min-height: 36px; padding-block: 3px; }
-}

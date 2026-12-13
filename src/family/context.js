@@ -26,7 +26,7 @@ export const numWord = n => (n >= 0 && n <= 10 ? NUM[n] : String(n))
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s)
 const addDays = (ds, k) => { const [y, m, d] = ds.split('-').map(Number); return dateParts(new Date(y, m - 1, d + k)) }
 const toDate = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d) }
-const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / DAY_MS)
+export const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / DAY_MS)
 const weekday = ds => DAY_NAMES[toDate(ds).getDay()]
 const at = (ds, t) => { const m = timeToMinutes(t); const d = toDate(ds); d.setMinutes(m); return d }
 // "in 90 minutes", "in 2 hours", "in 3 days"

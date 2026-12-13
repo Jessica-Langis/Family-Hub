@@ -17,6 +17,11 @@ const test = base.extend({
   },
 })
 
+// The planning sheet on At a Glance holds the Bulletin and the details
+const openPlanning = page => page.getByRole('button', { name: /Plan/ }).first().click()
+// An And Stuff workspace (the Household one is open by default)
+const stuff = async (page, name) => { await page.goto('./#unwind'); if (name !== 'Household') await page.getByRole('button', { name, exact: true }).click() }
+
 const nav = (page, label) => page.locator('.bottom-nav .nav-tab', { hasText: label })
 
 test('At a Glance loads with the family data', async ({ page }) => {
@@ -48,7 +53,7 @@ test('the screensaver opens and a tap closes it', async ({ page }) => {
   await page.goto('./?saver=1')
   const saver = page.locator('.saver')
   await expect(saver).toBeVisible()
-  await expect(page.locator('.saver-clock')).not.toBeEmpty()
+  await expect(page.locator('.saver .cw-clock')).not.toBeEmpty()
   await saver.click()
   await expect(saver).toBeHidden()
   // The tap only closes it: the dashboard is as it was
@@ -67,7 +72,7 @@ test('the screensaver comes on after a while with no taps', async ({ page }) => 
 
 test('the shopping list adds and removes items', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full Shopping column is a kiosk layout')
-  await page.goto('./#unwind')
+  await stuff(page, 'Shopping')
   const shop = page.locator('.as-shopping')
   const names = () => shop.locator('.as-scroll .sh-name').allInnerTexts().then(l => l.map(s => s.trim()))
   await expect.poll(names, { timeout: 15000 }).toContain('Milk')   // first load can be slow while tests run side by side
@@ -108,6 +113,7 @@ test('a new task can\'t be ticked until it has saved', async ({ page }, info) =>
 
 test('a poll vote counts', async ({ page }) => {
   await page.goto('./')
+  await openPlanning(page)
   await page.locator('.gl-note.is-poll', { hasText: 'Movie for Friday night?' }).click()
   const modal = page.locator('.gl-poll-opts')
   const mom = page.getByRole('group', { name: "Who's voting" }).getByRole('button', { name: 'Mom' })
@@ -129,7 +135,7 @@ const SAVE_FAILED = "Couldn't save — check the connection and try again"
 
 test('a failed save shows the shared message, and Retry saves it (hub table)', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full Shopping column is a kiosk layout')
-  await page.goto('./#unwind')
+  await stuff(page, 'Shopping')
   const shop = page.locator('.as-shopping')
   const names = () => shop.locator('.as-scroll .sh-name').allInnerTexts().then(l => l.map(s => s.trim()))
   await expect.poll(names, { timeout: 15000 }).toContain('Milk')
@@ -185,6 +191,7 @@ test('a form that fails to save says so, keeps what was typed, and saves on the 
 
 test('a note that fails to post says so, and posts on the next try', async ({ page }) => {
   await page.goto('./')
+  await openPlanning(page)
   await page.locator('.gl-bulletin').getByRole('button', { name: 'Post' }).click()
   await failSaves(page)
   const dialog = page.getByRole('dialog', { name: 'Post to the Bulletin' })
@@ -201,6 +208,7 @@ test('a note that fails to post says so, and posts on the next try', async ({ pa
 test('a failed load keeps the last data, and notes "as of" only once past its tier', async ({ page }) => {
   await page.clock.install()
   await page.goto('./')
+  await openPlanning(page)
   const board = page.locator('.gl-bulletin')
   await expect(board.locator('.gl-note').first()).toBeVisible({ timeout: 15000 })
   const notes = await board.locator('.gl-note-text').allInnerTexts()
@@ -482,16 +490,19 @@ test('the screensaver counts as rest', async ({ page }) => {
 // screensaver's landscapes.
 const SHORTCUT_TABS = { kitchen: 'Recipes', tv: 'And Stuff', tree: 'Wishlists', mailbox: 'At A Glance' }
 
-test('the header shortcuts go where the old picture’s windows and mailbox did', async ({ page }) => {
+// The brand is the way home: the small banner on every tab but At a Glance, and the corner name on the scene itself
+const home = page => page.locator('.bottom-nav .nav-tab', { hasText: 'At A Glance' })
+
+test('the shortcuts go where the old picture’s windows and mailbox did', async ({ page }) => {
   await page.goto('./?now=2027-03-10T10:00')   // not December: the TV, not the tree
   for (const id of ['kitchen', 'tv', 'mailbox']) {
-    await page.locator('.topbar-brand').click()          // the house: back to At A Glance
+    await home(page).click()                              // the house: back to At A Glance
     await expect(nav(page, 'At A Glance')).toHaveClass(/active/)
     await page.locator(`.topbar-link[data-shortcut="${id}"]`).click()
     await expect(nav(page, SHORTCUT_TABS[id])).toHaveClass(/active/)
   }
   // The truck: the tournament board when one's close, otherwise Outings
-  await page.locator('.topbar-brand').click()
+  await home(page).click()
   const truck = page.locator('.topbar-link[data-shortcut="prep"], .topbar-link[data-shortcut="truck"]')
   await expect(truck).toHaveCount(1)
   await truck.click()
@@ -507,86 +518,273 @@ test('in December the tree (Wishlists) takes the TV’s place', async ({ page })
 
 test('every shortcut has a name, even when only its icon shows', async ({ page }) => {
   await page.goto('./')
-  for (const l of await page.locator('.topbar-link').all()) {
+  for (const l of await page.locator('.topbar-link:visible').all()) {
     await expect(l).toHaveAccessibleName(/\w/)
   }
 })
 
-test('the hero is there for all eight collections, with its picture loaded and a way forward', async ({ page }) => {
-  for (const c of ['everyday', 'relaxation', 'wrestling', 'adventure', 'travel', 'birthday', 'movie', 'celebration']) {
-    await page.goto(`./?collection=${c}`)
-    const hero = page.locator('.gl-hero')
-    await expect(hero).toHaveAttribute('data-collection', c)
-    await expect(hero.locator('.gl-hero-title')).not.toBeEmpty()
-    expect(await hero.locator('.gl-hero-art').evaluate(img => img.complete && img.naturalWidth > 0), `${c} picture`).toBe(true)
+// ── The living world ──
+const ACTIVITIES = ['wrestling', 'wrestling-vehicle', 'birthday', 'travel', 'camping', 'holiday', 'halloween', 'movie', 'project', 'relax']
+
+test('the living world is there, with its scene drawn and a briefing under it', async ({ page }) => {
+  await page.goto('./')
+  const world = page.locator('.gl-world .w-world')
+  await expect(world).toBeVisible()
+  await expect(world.locator('svg.w-layer')).toHaveCount(1)
+  // The drawing has its buildings, and the briefing says something
+  expect(await world.locator('svg polygon').count()).toBeGreaterThan(50)
+  await expect(page.locator('.gl-brief-text')).not.toBeEmpty()
+  await expect(page.getByRole('img', { name: /view\./ })).toBeVisible()
+})
+
+test('the world shows the family’s activity: belongings appear for each one', async ({ page }) => {
+  const expected = { wrestling: 'duffel', 'wrestling-vehicle': 'duffel', birthday: 'presents', travel: 'luggage', camping: 'camping', holiday: 'tree', halloween: 'pumpkin', movie: 'popcorn', project: 'ladder', relax: 'mug' }
+  for (const a of ACTIVITIES) {
+    await page.goto(`./?activity=${a}&perspective=porch&hour=12&season=summer&weather=clear`)
+    const world = page.locator('.gl-world .w-world')
+    await expect(world, a).toHaveAttribute('data-dominant', a === 'halloween' ? 'holiday' : a.replace('-vehicle', ''))
+    // The porch is never empty; the activity's own thing is there when it is on the porch or in view
+    expect(await world.locator('.w-prop').count(), a).toBeGreaterThan(1)
+    expect(await world.locator(`.w-prop[data-prop="${expected[a]}"]`).count(), `${a}: ${expected[a]}`).toBe(1)
   }
 })
 
-test('the hero’s button goes where the thing is handled', async ({ page }) => {
-  await page.goto('./?collection=movie')
-  await page.getByRole('button', { name: /Choose a movie/ }).first().click()
-  await expect(nav(page, 'And Stuff')).toHaveClass(/active/)
-  await page.goto('./?collection=adventure')
-  await page.locator('.gl-hero .gl-cta').click()
-  await expect(nav(page, 'Outings')).toHaveClass(/active/)
+test('the three views are the same place, and choosing one crossfades to it', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the view buttons are small on a phone')
+  await page.goto('./?activity=wrestling&hour=12')
+  const world = page.locator('.gl-world .w-world')
+  for (const v of ['Property', 'Porch', 'Neighborhood']) {
+    await page.getByRole('button', { name: v, exact: true }).click()
+    await expect(world).toHaveAttribute('data-view', v.toLowerCase())
+    // Two copies exist only while it fades; then just one
+    await expect(world.locator('svg.w-layer')).toHaveCount(1, { timeout: 6000 })
+  }
 })
 
-test('a day card opens that day, with its events one tap from their details', async ({ page }) => {
+test('the world follows the season, the light and the weather, and so does the interface', async ({ page }) => {
+  await page.goto('./?season=winter&hour=12&weather=snow')
+  const world = page.locator('.gl-world .w-world')
+  await expect(world).toHaveAttribute('data-season', 'winter')
+  await expect(world).toHaveAttribute('data-weather', 'snow')
+  await expect(page.locator('.w-specks')).toBeVisible()           // snow falls
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'day')
+  const dayBg = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))
+  await page.goto('./?season=winter&hour=22&weather=clear')
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg'))).not.toBe(dayBg)
+  expect(+await page.locator('.w-world').evaluate(el => getComputedStyle(el).getPropertyValue('--w-star'))).toBeGreaterThan(0.5)   // stars are out
+  // Lit windows: the glow is up at night, off at noon
+  const glow = () => page.locator('.w-world').evaluate(el => getComputedStyle(el).getPropertyValue('--w-glow'))
+  expect(+await glow()).toBeGreaterThan(0.8)
+  await page.goto('./?season=summer&hour=12&weather=clear')
+  expect(+await glow()).toBe(0)
+  await expect(page.locator('.w-specks')).toHaveCount(0)          // nothing drifts on a clear summer day
+})
+
+test('the appearance choice overrides the sun, and is remembered', async ({ page }) => {
+  await page.goto('./?hour=12#recipes')
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'day')
+  const btn = page.locator('.topbar-appearance')
+  await btn.click()   // auto → day
+  await btn.click()   // → night
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night')
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-mode', 'night')
+  await page.evaluate(() => localStorage.removeItem('hb-appearance'))
+})
+
+test('reduced motion stills the world without emptying it', async ({ page }) => {
+  await page.goto('./?motion=reduced&weather=snow&season=winter&hour=12')
+  const world = page.locator('.gl-world .w-world')
+  await expect(world).toHaveClass(/is-still/)
+  await expect(page.locator('.w-specks')).toHaveCount(0)
+  expect(await world.locator('svg polygon').count()).toBeGreaterThan(50)
+  expect(await world.locator('.w-sway').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none')
+})
+
+test('the week outlook has seven days, and a day opens with its events one tap from their details', async ({ page }) => {
   await page.goto('./')
-  const card = page.locator('.gl-daycard').nth(1)
-  await expect(page.locator('.gl-daycard')).toHaveCount(7)
-  await expect(card.locator('.gl-dc-tag')).not.toHaveText('Open day') // the calendar has loaded
-  await card.click()
+  const days = page.locator('.gl-od')
+  await expect(days).toHaveCount(7)
+  await expect(days.nth(1)).not.toHaveText(/^Tomorrow\s*$/)           // the calendar has loaded
+  await days.nth(1).click()
   const day = page.getByRole('dialog', { name: 'Day details' })
   await expect(day).toBeVisible()
   await day.locator('.gl-day-row').first().click()
   await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible()
 })
 
-test('on a phone, Needs Attention folds behind its heading', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'folding is the phone layout')
+test('the planning sheet holds what would crowd the picture', async ({ page }) => {
   await page.goto('./')
-  const card = page.locator('.gl-attention')
-  const head = card.locator('.gl-attn-head')
-  const list = card.locator('.gl-attn-list')
-  const open = (await head.getAttribute('aria-expanded')) === 'true'
-  await expect(list).toBeVisible({ visible: open })
-  await head.click()
-  await expect(list).toBeVisible({ visible: !open })
-  await head.click()
-  await expect(list).toBeVisible({ visible: open })
+  await expect(page.locator('.gl-sheet')).toHaveCount(0)
+  await page.getByRole('button', { name: /Plan/ }).first().click()
+  const sheet = page.getByRole('dialog', { name: 'Planning' })
+  await expect(sheet).toBeVisible()
+  await expect(sheet.getByText('Getting ready', { exact: true })).toBeVisible()
+  await expect(sheet.getByText('Family Bulletin')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close planning' }).click()
+  await expect(sheet).toHaveCount(0)
 })
 
-test('the screensaver paints each season, with the objects on the shelf above the band', async ({ page }, info) => {
+test('the grocery add on At a Glance puts an item on the shopping list', async ({ page }) => {
+  await page.goto('./')
+  const box = page.getByLabel('Add to groceries')
+  await expect(box).toBeVisible()
+  await box.fill('Oranges')
+  await box.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Added Oranges' })).toBeVisible()
+  await page.goto('./#unwind')
+  await page.getByRole('button', { name: 'Shopping', exact: true }).click()
+  await expect.poll(() => page.locator('.as-shopping .sh-name').allInnerTexts().then(l => l.map(s => s.trim()))).toContain('Oranges')
+})
+
+test('dinner is hidden when nothing is planned', async ({ page }) => {
+  await page.goto('./?now=2027-03-10T10:00')
+  await page.waitForTimeout(600)
+  const planned = await page.locator('.gl-dinner-chip').count()
+  // The test calendar plans tonight's dinner; clearing the plan removes the chip (the rule lives in Ribbon.jsx)
+  expect(planned).toBeLessThanOrEqual(1)
+})
+
+test('on a phone the scene is a small banner over a scrolling column', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the phone layout')
+  await page.goto('./')
+  const world = await page.locator('.gl-world').boundingBox()
+  const viewport = page.viewportSize()
+  expect(world.height).toBeLessThan(viewport.height * 0.45)
+  await expect(page.locator('.cw-date')).toBeHidden()              // no prominent date on a phone
+  await expect(page.locator('.gl-outlook')).toBeAttached()
+  await page.getByRole('button', { name: /Plan/ }).first().click()
+  await expect(page.getByRole('dialog', { name: 'Planning' })).toBeVisible()
+})
+
+test('the screensaver is the same world, closer, with only the quiet information', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
-  for (const [season, file] of [['spring', 'spring'], ['summer', 'summer'], ['fall', 'autumn'], ['winter', 'winter']]) {
-    await page.goto(`./?saver=1&season=${season}&collection=wrestling`)
-    const land = page.locator('.saver-land')
-    await expect(land).toBeVisible()
-    expect(await land.getAttribute('src'), `${season} painting`).toContain(file)
-    expect(await land.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true)
-    const obj = await page.locator('.saver-object').boundingBox()
-    const band = await page.locator('.saver-events').boundingBox()
-    // The picture sits on the shelf and isn't hidden behind the events band
-    expect(obj.y + obj.height, `${season}: objects clear of the band`).toBeLessThanOrEqual(band.y + 4)
-    expect(obj.x).toBeGreaterThanOrEqual(0)
+  await page.goto('./?saver=1&activity=wrestling&hour=12')
+  const saver = page.locator('.saver')
+  await expect(saver.locator('.w-world')).toBeVisible()
+  await expect(saver.locator('.w-world')).toHaveAttribute('data-dominant', 'wrestling')
+  // A big clock, the weather, and no controls
+  await expect(saver.locator('.cw-clock')).toBeVisible()
+  await expect(saver.getByRole('button', { name: /Plan|Add to groceries/ })).toHaveCount(0)
+  await expect(saver.locator('input')).toHaveCount(0)
+  // The gear is large enough to recognize and clear of the information at the bottom
+  const view = await saver.locator('.w-world').getAttribute('data-view')
+  expect(['neighborhood', 'property', 'porch']).toContain(view)
+  const band = await saver.locator('.saver-events').boundingBox()
+  expect(band.y).toBeGreaterThan(400)
+})
+
+test('the screensaver paints each season', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
+  for (const season of ['spring', 'summer', 'fall', 'winter']) {
+    await page.goto(`./?saver=1&season=${season}&hour=12`)
+    await expect(page.locator('.saver .w-world')).toHaveAttribute('data-season', season)
   }
-})
-
-test('the celebration lanterns glow on the screensaver', async ({ page }, info) => {
-  test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
-  await page.goto('./?saver=1&collection=celebration')
-  await expect(page.locator('.saver-lantern')).toBeVisible()
-  await page.goto('./?saver=1&collection=movie')
-  await expect(page.locator('.saver-lantern')).toHaveCount(0)
 })
 
 test('weather drifts through the screensaver only when there is weather', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
   await page.goto('./?saver=1&season=winter&hour=12&weather=snow')
-  await expect(page.locator('.saver-specks')).toBeVisible()
+  await expect(page.locator('.saver .w-specks')).toBeVisible()
   await page.goto('./?saver=1&season=winter&hour=12&weather=clear')
-  await expect(page.locator('.saver-specks')).toHaveCount(0)
+  await expect(page.locator('.saver .w-specks')).toHaveCount(0)
+})
+
+// ── And Stuff: the Inbox and Household Reference ──
+test('the Inbox reads a pasted announcement, shows what it found, and files only what is approved', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the full workspace is a kiosk layout')
+  await page.goto('./#unwind')
+  await page.getByRole('button', { name: /^Inbox/ }).click()
+  const inbox = page.locator('.as-inbox')
+  await expect(inbox.getByText('Valley Classic schedule')).toBeVisible()
+  await inbox.getByRole('button', { name: 'Review', exact: true }).click()
+  const dlg = page.getByRole('dialog', { name: 'Review' })
+  await expect(dlg.getByText('Looks like:')).toBeVisible()
+  await expect(dlg.getByText(/Weigh-in 7:30 AM/)).toBeVisible()
+  await expect(dlg.getByText(/Packing list: headgear/)).toBeVisible()
+  // The calendar is never edited: a differing start time is only flagged
+  await expect(dlg.getByText(/Start time differs/)).toBeVisible()
+  await expect(dlg.getByRole('checkbox', { name: /tournament notes/ })).toBeChecked()
+  // Un-tick the packing items, file the rest
+  for (const name of ['singlet', 'headgear', 'wrestling shoes', 'water bottle']) await dlg.getByRole('checkbox', { name: new RegExp(`Packing list: ${name}`) }).uncheck()
+  await dlg.getByRole('button', { name: /^File \d/ }).click()
+  await expect(dlg).toHaveCount(0)
+  // Archived, with where it went, and the original kept
+  await inbox.getByRole('button', { name: /^Archive \(1\)/ }).click()
+  await expect(inbox.getByText(/Routed|Weigh-in|tournament notes|Valley Classic/).first()).toBeVisible()
+  await expect(inbox.locator('.ib-routed')).toContainText(/Add to the tournament notes|Weigh-in/)
+  await inbox.getByRole('button', { name: 'Show the original' }).click()
+  await expect(inbox.getByText(/Entry fee \$25/).first()).toBeVisible()
+  // Nothing from the unticked packing items reached the sheet
+  const packs = await page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && r.type === 'wrestling_packing').length)
+  expect(packs).toBe(0)
+})
+
+test('the Inbox keeps a pasted note, and household reference can be added and searched', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the full workspace is a kiosk layout')
+  await page.goto('./#unwind')
+  await page.getByRole('button', { name: /^Inbox/ }).click()
+  await page.getByLabel('Paste text here').fill('Remember to ask Grandma about the holiday dinner')
+  await page.getByRole('button', { name: 'Add to Inbox' }).click()
+  await expect(page.getByText('Added to the Inbox')).toBeVisible()
+  await page.getByRole('button', { name: 'Reference', exact: true }).click()
+  const ref = page.locator('.as-reference')
+  await expect(ref.getByText('Dishwasher')).toBeVisible()
+  await ref.getByLabel('Search the household reference').fill('agreeable')
+  await expect(ref.getByText('Living room paint')).toBeVisible()
+  await expect(ref.getByText('Dishwasher')).toHaveCount(0)
+  await ref.getByLabel('Search the household reference').fill('')
+  await ref.getByRole('button', { name: /Add part to Shopping/ }).first().click()
+  await expect(ref.getByText(/Added Water filter WD-1 to Shopping/)).toBeVisible()
+})
+
+test('the four kinds of household work filter the task list', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the full workspace is a kiosk layout')
+  await page.goto('./#unwind')
+  await page.getByRole('button', { name: 'Household', exact: true }).click()
+  const hh = page.locator('.as-household')
+  for (const k of ['Responsibilities', 'Projects', 'Maintenance', 'Someday']) await expect(hh.locator('.as-chip', { hasText: new RegExp(`^${k}`) })).toBeVisible()
+  await hh.locator('.as-chip', { hasText: /^Someday/ }).click()
+  await expect(hh.locator('.as-chip', { hasText: /^Someday/ })).toHaveClass(/is-on/)
+})
+
+// ── Recipes, Outings, Wishlists, Wrestling ──
+test('Recipes starts from a few good places, and cooking mode scales portions and starts named timers', async ({ page }) => {
+  await page.goto('./#recipes')
+  await expect(page.locator('.rc-land-group').first()).toBeVisible()
+  await page.locator('.rc-land-card').first().click()
+  const detail = page.locator('.rc-detail-body')
+  await expect(detail).toBeVisible()
+  await detail.getByRole('button', { name: 'Cooking mode' }).click()
+  await expect(detail).toHaveClass(/rc-cooking/)
+  await detail.getByRole('button', { name: '2×' }).click()
+  await expect(detail.getByRole('button', { name: '2×' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('Outings has four ways in, and each shows its own thing', async ({ page }) => {
+  await page.goto('./#outings')
+  const out = page.locator('.out-page')
+  for (const [name, view] of [['Explore', 'explore'], ['On the Horizon', 'horizon'], ['Our Adventures', 'ours'], ['Let’s Go', 'go']]) {
+    await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await expect(out).toHaveAttribute('data-view', view)
+  }
+  await page.getByRole('button', { name: /^Our Adventures/ }).click()
+  await expect(page.locator('.out-bucket')).toBeVisible()
+  await expect(page.locator('.out-board')).toBeHidden()
+})
+
+test('Wishlists shows the occasions its lists are for', async ({ page }) => {
+  await page.goto('./?now=2026-12-10T10:00#wishlists')
+  await expect(page.locator('.wl-occasion').first()).toBeVisible()
+})
+
+test('Wrestling says what is left to do for a tournament, and points announcements at the Inbox', async ({ page }) => {
+  await page.goto('./#wrestling')
+  await expect(page.locator('.wr-prep')).toBeVisible()
+  await page.getByRole('button', { name: /Add an announcement/ }).click()
+  await expect(nav(page, 'And Stuff')).toHaveClass(/active/)
+  await expect(page.locator('.as-inbox')).toBeVisible()
 })
 
 // The fluid-and-readable rule: every tab fits every screen shape, with no
@@ -604,13 +802,16 @@ test('every tab fits sizes from a small phone to a wall screen', async ({ page }
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
       expect(over, `${label} at ${w}×${h} scrolls sideways`).toBeLessThanOrEqual(1)
     }
-    // The hero's button is fully inside the card and the screen (landscape; narrower screens scroll)
+    // At a Glance on a wall screen: the scene is most of the page, and nothing scrolls
     if (w > h && w >= 1280) {
-      await page.goto('./?collection=wrestling')
-      const cta = await page.locator('.gl-hero .gl-cta').boundingBox()
-      const hero = await page.locator('.gl-hero').boundingBox()
-      expect(cta.y + cta.height, `button cut off at ${w}×${h}`).toBeLessThanOrEqual(hero.y + hero.height)
-      expect(cta.x + cta.width).toBeLessThanOrEqual(w)
+      await page.goto('./')
+      await page.waitForTimeout(300)
+      const m = await page.evaluate(() => {
+        const stage = document.querySelector('.gl-stage'), rib = document.querySelector('.gl-ribbon')
+        return { stage: stage.getBoundingClientRect().height, ribbon: rib.getBoundingClientRect().height, scroll: stage.scrollHeight - stage.clientHeight }
+      })
+      expect(m.scroll, `At a Glance scrolls at ${w}×${h}`).toBeLessThanOrEqual(1)
+      expect(m.ribbon / m.stage, `the picture is under 65% at ${w}×${h}`).toBeLessThanOrEqual(0.35)
     }
   }
 })

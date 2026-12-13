@@ -1,0 +1,49 @@
+/* ── The living world ──
+   The wrapper holds the palette (--w-… variables); the SVG layers are the
+   drawing. Motion is transforms and opacity only, stepped to about 10
+   frames a second: slow things don't need more, and a kiosk has to idle. */
+.w-world { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--w-sky-top); contain: strict; }
+.w-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.w-layer.is-new { animation: w-fade 3s ease-in-out both; }
+@keyframes w-fade { from { opacity: 0; } to { opacity: 1; } }
+.w-specks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* Trees: a slow sway from the trunk */
+.w-sway { transform-box: fill-box; transform-origin: 50% 100%; animation: w-sway 6s steps(60) infinite alternate; }
+@keyframes w-sway { from { transform: rotate(-1.3deg); } to { transform: rotate(1.3deg); } }
+
+/* Clouds: drift across and around again */
+.w-cloud { animation: w-cloud 240s steps(1200) infinite linear; }
+@keyframes w-cloud { from { transform: translateX(-300px); } to { transform: translateX(2000px); } }
+
+/* Cars: pass along the street, then rest out of sight for a while */
+.w-drive { animation: w-drive 90s steps(900) infinite linear; opacity: 0; }
+@keyframes w-drive {
+  0% { transform: translate(0, 0); opacity: 1; }
+  34% { transform: translate(var(--dx), var(--dy)); opacity: 1; }
+  34.1%, 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; }
+}
+
+/* Lit windows and lamps come up as the light goes */
+.w-lit { opacity: var(--w-glow); }
+.w-tv { opacity: var(--w-glow); animation: w-tv 4.5s steps(22) infinite alternate; }
+@keyframes w-tv { from { fill: #ffd68c; } to { fill: #9fc4ff; } }
+.w-star { animation: w-twinkle 5s steps(10) infinite alternate; }
+@keyframes w-twinkle { from { opacity: 1; } to { opacity: 0.35; } }
+.w-bulb { animation: w-twinkle 2.4s steps(6) infinite alternate; }
+.w-steam { animation: w-steam 3.4s steps(17) infinite; }
+@keyframes w-steam { from { opacity: 0.1; transform: translateY(3px); } 50% { opacity: 0.8; } to { opacity: 0; transform: translateY(-5px); } }
+.w-flame { animation: w-flame 1.2s steps(6) infinite alternate; transform-box: fill-box; transform-origin: 50% 100%; }
+@keyframes w-flame { from { transform: scale(1, 1); } to { transform: scale(0.88, 1.12); } }
+.w-float { animation: w-float 4.5s steps(22) infinite alternate; }
+@keyframes w-float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+
+/* Reduced motion: the picture still changes with the day, nothing moves */
+.w-world.is-still *, .w-world.is-still { animation: none !important; }
+.w-world.is-still .w-drive, .w-world.is-still .w-steam { display: none; }
+.w-world.is-still .w-cloud { transform: translateX(300px); }
+@media (prefers-reduced-motion: reduce) {
+  .w-world * { animation: none !important; }
+  .w-world .w-drive, .w-world .w-steam { display: none; }
+  .w-world .w-cloud { transform: translateX(300px); }
+}

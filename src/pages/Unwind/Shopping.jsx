@@ -13,6 +13,7 @@ import { str } from '../Recipes/recipeFields'
 import { recipeForPlan } from '../Recipes/dinnerPlan'
 import { CATEGORIES, categorize, STORE_SUGGESTIONS, shoppingItems, recentlyBought, ingredientsFrom } from './shoppingRules'
 import { Section } from './unwindShared'
+import { addGrocery } from './quickAdd'
 
 // ── Shopping: the family's list, beyond groceries ──────────────────────
 // Type an item and press Enter ("2 milk" sets the amount too). Items file
@@ -35,6 +36,7 @@ export default function Shopping() {
   const [store, setStore] = useState('')
   const [editing, setEditing] = useState(null)
   const [fromRecipes, setFromRecipes] = useState(false)
+  const [presetRecipe, setPresetRecipe] = useState('')
   const [mode, setMode] = useState(false)
   const meta = useHubTable('shopping', { key: 'item' })
   const inputRef = useRef(null)
@@ -56,6 +58,8 @@ export default function Shopping() {
   }, [status, meta.status]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useIntent('unwind', intent => {
+    // From a recipe: its ingredients, ready to pick from
+    if (intent?.startsWith('from-recipe:')) { setPresetRecipe(intent.slice(12)); setFromRecipes(true); return true }
     if (intent !== 'add-grocery') return false
     inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); inputRef.current?.focus()
     return true
@@ -68,15 +72,7 @@ export default function Shopping() {
   const bought = items.filter(i => i.purchased)
   const changed = () => announceChange('grocery', 'shopping')
 
-  async function add(raw, extra = {}) {
-    const m = raw.trim().match(/^(\d+(?:\.\d+)?)\s*x?\s+(.+)$/i)
-    const name = (m ? m[2] : raw).trim()
-    if (!name) return
-    // Same item in any case ("milk" / "Milk") is one row
-    const existing = meta.rows.find(r => String(r.item).toLowerCase() === name.toLowerCase())
-    meta.upsert({ item: existing ? existing.item : name, onList: 'Yes', category: existing?.category || categorize(name), purchased: '', addedAt: nowIso(), ...(m ? { qty: m[1] } : {}), ...extra })
-    changed()
-  }
+  const add = (raw, extra = {}) => addGrocery(meta, raw, extra)
   function onQuick(e) { e.preventDefault(); const v = quick; setQuick(''); add(v, cat ? { category: cat } : {}) }
   const toggle = i => { meta.upsert({ item: i.name, purchased: i.purchased ? '' : 'Yes', purchasedAt: i.purchased ? '' : nowIso(), category: i.category }); changed() }
   function remove(i) { meta.upsert({ item: i.name, onList: '' }); changed() }
@@ -132,7 +128,7 @@ export default function Shopping() {
         )}
       </div>
       {editing && <ItemForm item={editing} stores={stores} onClose={() => setEditing(null)} onSave={f => { meta.upsert({ item: editing.name, ...f }); changed(); setEditing(null) }} />}
-      {fromRecipes && <FromRecipes onClose={() => setFromRecipes(false)} onList={names} onAdd={list => { list.forEach(x => add(x.name, { qty: x.qty, note: x.note, category: categorize(x.name) })); setFromRecipes(false) }} />}
+      {fromRecipes && <FromRecipes initial={presetRecipe} onClose={() => { setFromRecipes(false); setPresetRecipe('') }} onList={names} onAdd={list => { list.forEach(x => add(x.name, { qty: x.qty, note: x.note, category: categorize(x.name) })); setFromRecipes(false) }} />}
       {mode && <ShoppingMode items={items} stores={stores} onToggle={toggle} onAdd={add} onClear={clearBought} onClose={() => setMode(false)} row={row} />}
     </Panel>
   )
@@ -157,11 +153,11 @@ function ItemForm({ item, stores, onClose, onSave }) {
 }
 
 // ── Ingredients from recipes: planned dinners first, or search any ──
-function FromRecipes({ onClose, onAdd, onList }) {
+function FromRecipes({ onClose, onAdd, onList, initial = '' }) {
   const { data } = useFamilyData()
   const recipes = data.recipes || []
   const planned = (data.dinners || []).filter(p => p.name).map(p => ({ plan: p, recipe: recipeForPlan(p, recipes) })).filter(x => x.recipe)
-  const [chosen, setChosen] = useState(() => new Set(planned.slice(0, 1).map(x => x.recipe.name)))
+  const [chosen, setChosen] = useState(() => new Set(initial ? [initial] : planned.slice(0, 1).map(x => x.recipe.name)))
   const [q, setQ] = useState('')
   const [need, setNeed] = useState(() => new Set())
   const picked = recipes.filter(r => chosen.has(r.name))

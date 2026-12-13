@@ -5,15 +5,31 @@
    it's one section at a time, picked from the bar at the top.
 ══════════════════════════════════════════ */
 .as-page {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 4fr);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   height: 100%;
   min-height: 0;
   overflow: hidden;
 }
-.as-switch { display: none; }
-.as-col { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+/* The compact bar to the five workspaces */
+.as-switch { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+.as-switch-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 4px 16px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--muted); font: inherit; font-size: var(--fs-md); font-weight: 600; cursor: pointer;
+}
+.as-switch-btn:hover { color: var(--text); }
+.as-switch-btn.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.as-switch-btn .as-count { background: var(--accent5); color: var(--on-accent); }
+/* Only the open workspace shows; it takes the room */
+.as-col { display: none; }
+.as-page[data-section='inbox'] .as-col-inbox,
+.as-page[data-section='household'] .as-col-household,
+.as-page[data-section='shopping'] .as-col-shopping,
+.as-page[data-section='reference'] .as-col-reference,
+.as-page[data-section='unwind'] .as-col-unwind { display: flex; flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; }
+.as-col { min-height: 0; min-width: 0; flex-direction: column; }
 .as-col > .panel { flex: 1; min-height: 0; }
 .as-panel { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 .as-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -67,7 +83,7 @@ input.as-input.un-search { background: var(--surface2); border: 1px solid var(--
 .hh-task.is-pending button { cursor: progress; }
 .hh-check {
   flex-shrink: 0; width: 26px; height: 26px; border-radius: 7px;
-  border: 2px solid var(--border); background: var(--surface2); color: #0f1117;
+  border: 2px solid var(--border); background: var(--surface2); color: var(--on-accent);
   display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
 }
 .hh-check[aria-pressed='true'] { background: var(--accent6); border-color: var(--accent6); }
@@ -174,23 +190,66 @@ input.as-input.un-search { background: var(--surface2); border: 1px solid var(--
 
 /* ── Phones (and tablets in portrait): one section at a time ── */
 @media (max-width: 1000px) and (orientation: portrait), (max-width: 640px) {
-  .as-page { display: flex; flex-direction: column; height: auto; overflow: visible; }
-  .as-switch {
-    display: flex; gap: 6px; position: sticky; top: 0; z-index: 5;
-    padding: 4px 0 8px; background: var(--bg, #0f1117);
-  }
-  .as-switch-btn {
-    flex: 1; min-height: 46px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    border-radius: 11px; border: 1px solid var(--border); background: var(--surface);
-    color: var(--muted); font: inherit; font-size: var(--fs-md); font-weight: 700; cursor: pointer;
-  }
-  .as-switch-btn.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .as-col { display: none; }
-  .as-page[data-section='household'] .as-col-household,
-  .as-page[data-section='shopping'] .as-col-shopping,
-  .as-page[data-section='unwind'] .as-col-unwind { display: flex; }
+  .as-page { height: auto; overflow: visible; }
+  .as-switch { flex-wrap: nowrap; overflow-x: auto; position: sticky; top: 0; z-index: 5; padding: 4px 0 8px; background: var(--bg); }
+  .as-switch-btn { flex: 1 0 auto; padding: 4px 12px; font-size: var(--fs-sm); }
   .as-col > .panel, .as-panel { overflow: visible; }
   .as-scroll { overflow: visible; }
   .hh-check { width: 30px; height: 30px; }
   .hh-task-body, .sh-item-body { padding: 8px 0; }
 }
+
+
+/* ── Inbox ── */
+.ib-capture { display: flex; flex-direction: column; gap: 6px; margin: 2px 12px 8px; }
+.ib-capture textarea { resize: vertical; min-height: 4.2em; }
+.ib-capture-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ib-capture-row .overlay-input { flex: 1 1 12em; min-width: 0; }
+.ib-file { cursor: pointer; max-width: 14em; overflow-wrap: anywhere; }
+.ib-said { color: var(--accent6); font-weight: 700; font-size: var(--fs-sm); display: flex; gap: 6px; align-items: center; }
+.ib-warn { font-size: var(--fs-sm); color: var(--accent5); }
+.ib-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ib-item header { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.ib-item header b { font-size: var(--fs-md); overflow-wrap: anywhere; }
+.ib-meta { font-size: var(--fs-xs); color: var(--muted); }
+.ib-excerpt { font-size: var(--fs-sm); color: var(--muted); overflow-wrap: anywhere; }
+.ib-item footer { display: flex; gap: 6px; flex-wrap: wrap; }
+.ib-item.is-done { opacity: 0.9; }
+.ib-routed { font-size: var(--fs-sm); color: var(--accent6); display: flex; gap: 6px; align-items: baseline; }
+.ib-source { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: var(--fs-sm); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; max-height: 14em; overflow: auto; }
+.ib-review { width: min(560px, 94vw); }
+.ib-kind { font-size: var(--fs-md); }
+.ib-sugs { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.ib-sug { border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); }
+.ib-sug label, .ib-sug-info { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; cursor: pointer; }
+.ib-sug-info { cursor: default; }
+.ib-sug input { margin-top: 0.3em; width: 1.2em; height: 1.2em; flex-shrink: 0; }
+.ib-sug-body, .ib-sug-info > span { display: flex; flex-direction: column; flex: 1; min-width: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.ib-sug small { color: var(--muted); font-size: var(--fs-xs); }
+.ib-sug em { color: var(--muted); font-style: normal; }
+.ib-sug.is-conflict { border-color: var(--accent5); }
+.ib-sug.is-duplicate { opacity: 0.8; }
+.ib-chip { font-size: var(--fs-xs); font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; background: color-mix(in srgb, var(--accent6) 18%, transparent); color: var(--accent6); }
+.ib-chip.is-duplicate { background: color-mix(in srgb, var(--muted) 18%, transparent); color: var(--muted); }
+.ib-chip.is-conflict { background: color-mix(in srgb, var(--accent5) 18%, transparent); color: var(--accent5); }
+
+/* ── Household Reference ── */
+.rf-intro { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); font-size: var(--fs-sm); }
+.rf-intro b { color: var(--text); font-size: var(--fs-md); }
+.rf-said { margin: 0 12px; color: var(--accent6); font-weight: 700; font-size: var(--fs-sm); }
+.rf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18em), 1fr)); gap: 8px; }
+.rf-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.rf-card header { display: flex; flex-direction: column; gap: 4px; }
+.rf-title { background: none; border: 0; color: var(--text); font: inherit; font-size: var(--fs-md); font-weight: 700; text-align: left; cursor: pointer; padding: 0; overflow-wrap: anywhere; }
+.rf-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+.rf-tag { font-size: var(--fs-xs); padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.rf-tag.is-room { background: color-mix(in srgb, var(--accent3) 16%, transparent); color: var(--accent3); }
+.rf-details { font-size: var(--fs-sm); overflow-wrap: anywhere; white-space: pre-line; }
+.rf-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: var(--fs-sm); }
+.rf-facts dt { color: var(--muted); }
+.rf-facts dd { overflow-wrap: anywhere; font-weight: 600; }
+.rf-warranty.is-expired { color: var(--muted); }
+.rf-warranty.is-soon { color: var(--accent5); }
+.rf-card footer { display: flex; gap: 6px; flex-wrap: wrap; }
+a.as-chip { text-decoration: none; }
+.ib-hint { font-size: var(--fs-xs); color: var(--muted); }
