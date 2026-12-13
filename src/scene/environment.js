@@ -129,7 +129,7 @@ export const contrast = (a, b) => { const x = luminance(a), y = luminance(b); re
 // greys them. Everything is a CSS variable on the world's wrapper, so the
 // drawing itself never changes when the light does.
 const SEASON = {
-  winter: { grass: [226, 234, 238], grass2: [208, 220, 228], leaf: [58, 104, 84], leaf2: [44, 84, 68], bare: [112, 96, 84], orchard: [120, 104, 92], field: [226, 232, 236], snow: 0.85, cap: 0.85, bloom: [160, 60, 70] },
+  winter: { grass: [146, 182, 140], grass2: [130, 168, 128], leaf: [58, 104, 84], leaf2: [44, 84, 68], bare: [112, 96, 84], orchard: [120, 104, 92], field: [196, 206, 190], snow: 0.45, cap: 0.85, bloom: [160, 60, 70] },
   spring: { grass: [132, 190, 96], grass2: [112, 172, 84], leaf: [104, 176, 90], leaf2: [86, 152, 76], bare: [112, 92, 76], orchard: [244, 206, 220], field: [150, 196, 110], snow: 0, cap: 0.6, bloom: [240, 150, 180] },
   summer: { grass: [112, 174, 72], grass2: [94, 158, 62], leaf: [64, 146, 62], leaf2: [48, 124, 52], bare: [112, 92, 76], orchard: [92, 156, 66], field: [176, 178, 108], snow: 0, cap: 0.25, bloom: [250, 196, 70] },
   fall:   { grass: [168, 168, 84], grass2: [150, 152, 74], leaf: [214, 140, 52], leaf2: [188, 92, 44], bare: [112, 92, 76], orchard: [220, 130, 50], field: [196, 170, 100], snow: 0, cap: 0.4, bloom: [210, 100, 50] },
@@ -156,6 +156,14 @@ const WEATHER_GREY = { clear: 0, wind: 0.05, cloudy: 0.3, rain: 0.42, snow: 0.3,
 // scene/world/property.js). They are lit exactly like everything else, so a
 // green house with navy trim stays green with navy trim at noon, at dusk
 // and in snow; only the light on it changes.
+// How much snow is lying around (0..1): some all winter, much more while it
+// snows, a little if it snows out of season. Roofs, lawns, hedges and the
+// edges of things use it; evergreens and house colors keep their own.
+export function snowCover({ season, weather }) {
+  const base = season === 'winter' ? 0.45 : 0
+  return clamp01(base + (weather === 'snow' ? (season === 'winter' ? 0.4 : 0.55) : 0))
+}
+
 export function worldPalette({ season, e, weather = 'clear', looks = {} }) {
   const S = SEASON[season] || SEASON.summer
   const L = lightAt(e)
@@ -167,26 +175,34 @@ export function worldPalette({ season, e, weather = 'clear', looks = {} }) {
   }
   const sky = palette(e)
   const skyG = c => (grey ? mix(c, weather === 'fog' ? [196, 200, 204].map(v => v * Math.max(0.35, L.k)) : [128, 138, 150].map(v => v * Math.max(0.35, L.k)), grey) : c)
-  const snow = clamp01(S.snow + (weather === 'snow' ? 0.9 : 0))
-  const groundBase = mix(S.grass, [236, 242, 246], snow * (season === 'winter' ? 0.35 : 0.8))
-  const ground2 = mix(S.grass2, [226, 234, 240], snow * (season === 'winter' ? 0.35 : 0.8))
-  const road = [86, 92, 102]
+  const snow = snowCover({ season, weather })
+  const groundBase = mix(S.grass, [238, 243, 247], snow * 0.7)
+  const ground2 = mix(S.grass2, [230, 237, 243], snow * 0.7)
+  const white = (c, k) => mix(c, [236, 240, 244], snow * k)   // pavement under snow, still lighter or darker than the street
+  const road = mix([86, 92, 102], [140, 146, 154], snow * 0.25)
   const night = clamp01((0.08 - e) / 0.2)       // 0 by day → 1 deep night
   const o = {
     '--w-sky-top': rgb(skyG(sky.top)), '--w-sky-bot': rgb(skyG(sky.bot)),
     '--w-far': rgb(skyG(sky.far)), '--w-mid': rgb(skyG(sky.mid)), '--w-near': rgb(skyG(sky.near)),
     '--w-peak': rgb(mix(skyG(sky.far), sky.snow, S.cap)),
+    '--w-ridge0': rgb(mix(skyG(sky.far), skyG(sky.bot), 0.55)),
+    '--w-hill1': rgb(lit(mix(mix(S.leaf2, [86, 128, 98], 0.5), [236, 242, 246], snow * 0.45))),
+    '--w-forest': rgb(lit([38, 84, 72])), '--w-forest2': rgb(lit([34, 78, 56])),
     '--w-grass': rgb(lit(groundBase)), '--w-grass2': rgb(lit(ground2)),
-    '--w-field': rgb(lit(S.field)),
+    '--w-field': rgb(lit(S.field)), '--w-meadow': rgb(lit(mix(groundBase, [74, 140, 82], 0.28))),
     '--w-leaf': rgb(lit(S.leaf)), '--w-leaf2': rgb(lit(S.leaf2)),
     '--w-bare': rgb(lit(S.bare)), '--w-orchard': rgb(lit(S.orchard)),
     '--w-road': rgb(lit(road)), '--w-road2': rgb(lit(road, 1.12)), '--w-line': rgb(lit([240, 226, 150])), '--w-edge': rgb(lit([226, 230, 234])),
-    '--w-drive': rgb(lit([196, 194, 188])), '--w-drive2': rgb(lit([196, 194, 188], 0.86)), '--w-path': rgb(lit([206, 196, 176])),
-    '--w-walk': rgb(lit([214, 214, 208])), '--w-curb': rgb(lit([226, 226, 220])), '--w-curb2': rgb(lit([226, 226, 220], 0.78)),
+    '--w-drive': rgb(lit(white([196, 194, 188], 0.6))), '--w-drive2': rgb(lit(white([196, 194, 188], 0.6), 0.86)), '--w-path': rgb(lit(white([206, 196, 176], 0.6))),
+    '--w-walk': rgb(lit(white([214, 214, 208], 0.7))), '--w-curb': rgb(lit(white([226, 226, 220], 0.7))), '--w-curb2': rgb(lit(white([226, 226, 220], 0.7), 0.78)),
     '--w-shrub': rgb(lit(mix(S.leaf, [40, 90, 56], 0.45))), '--w-shrub2': rgb(lit(mix(S.leaf2, [34, 72, 50], 0.45))),
     '--w-leaf3': rgb(lit(mix(S.leaf, [255, 255, 220], 0.22))),
     '--w-bloom': rgb(lit(S.bloom)),
-    '--w-bed': rgb(lit([112, 86, 62])),
+    '--w-bed': rgb(lit(mix([112, 86, 62], [226, 232, 238], snow * 0.6))),
+    '--w-pine': rgb(lit([56, 108, 76])), '--w-pine2': rgb(lit([44, 92, 66])),
+    '--w-stone': rgb(lit([150, 146, 136])), '--w-stone-r': rgb(lit([150, 146, 136], 0.8)),
+    '--w-mat': rgb(lit([150, 112, 78])), '--w-lampbody': rgb(lit([30, 34, 44])), '--w-mail': rgb(lit([60, 66, 78])),
+    '--w-chrome': rgb(lit([196, 202, 210])), '--w-headlight': 'rgba(236,240,250,.9)', '--w-garage': rgb(lit([238, 232, 214])),
     '--w-glass': rgb(lit([58, 84, 112], 0.9)), '--w-glint': 'rgba(255,255,255,.55)',
     '--w-wood': rgb(lit([166, 124, 88])), '--w-wood2': rgb(lit([166, 124, 88], 0.8)),
     '--w-shadowfill': `rgba(20,30,52,${(0.17 + 0.07 * (1 - night)).toFixed(2)})`,
@@ -212,7 +228,7 @@ export function worldPalette({ season, e, weather = 'clear', looks = {} }) {
     return grey ? mix(tinted, [150, 158, 166].map(v => v * k), grey * 0.45) : tinted
   }
   for (const [name, L2] of Object.entries(looks)) {
-    const roofC = mix(L2.roof, [244, 248, 252], snow * 0.9)
+    const roofC = L2.roof
     o[`--w-${name}-wall-l`] = rgb(litB(L2.wall)); o[`--w-${name}-wall-r`] = rgb(litB(L2.wall, 0.8))
     o[`--w-${name}-trim`] = rgb(litB(L2.trim)); o[`--w-${name}-trim-r`] = rgb(litB(L2.trim, 0.8))
     o[`--w-${name}-roof-l`] = rgb(litB(roofC)); o[`--w-${name}-roof-r`] = rgb(litB(roofC, 0.8))

@@ -9,32 +9,65 @@ const sh = <ellipse cx="3" cy="2" rx="22" ry="6.5" fill="rgba(20,28,44,.2)" />
 
 const Duffel = () => (
   <g>
-    {sh}
-    <path d="M-24 -4 L-24 -26 Q-24 -34 -14 -34 L16 -34 Q26 -34 26 -26 L26 -4 Q26 2 18 2 L-16 2 Q-24 2 -24 -4Z" fill="#6b3fa0" />
-    <path d="M-24 -20 L26 -20" stroke="#52307e" strokeWidth="1.6" fill="none" />
-    <path d="M-16 -34 Q-6 -52 6 -34" stroke="#2c2234" strokeWidth="4" fill="none" strokeLinecap="round" />
-    <rect x="-14" y="-31" width="30" height="5" rx="2.5" fill="#8a5bc4" />
-    <circle cx="17" cy="-12" r="5" fill="#f2f0f6" /><path d="M14.5 -12 h5 M17 -14.5 v5" stroke="#6b3fa0" strokeWidth="1.5" />
+    <ellipse cx="4" cy="2" rx="30" ry="6.5" fill="rgba(20,28,44,.22)" />
+    {/* the handles and strap */}
+    <path d="M-12 -30 Q-8 -46 0 -46 Q8 -46 12 -30" stroke="#2a2233" strokeWidth="4.2" fill="none" strokeLinecap="round" />
+    <path d="M-24 -22 Q-4 -41 24 -22" stroke="#3a2f4a" strokeWidth="2.4" fill="none" />
+    {/* the body: a rounded barrel with end caps, lit on top */}
+    <path d="M-30 -6 L-30 -24 Q-30 -34 -18 -34 L18 -34 Q30 -34 30 -24 L30 -6 Q30 2 20 2 L-20 2 Q-30 2 -30 -6Z" fill="#6b3fa6" />
+    <path d="M-30 -24 Q-30 -34 -18 -34 L18 -34 Q30 -34 30 -24 L30 -20 L-30 -20Z" fill="#8559c2" />
+    <path d="M18 -34 Q30 -34 30 -24 L30 -6 Q30 2 20 2 L14 2 L14 -34Z" fill="#552f8a" />
+    <path d="M-30 -24 Q-30 -34 -18 -34 L-14 -34 L-14 2 L-20 2 Q-30 2 -30 -6Z" fill="#552f8a" />
+    {/* two white stripes, the zipper, and a logo */}
+    <rect x="-22" y="-34" width="3.2" height="36" fill="#f4f1fa" />
+    <rect x="-17" y="-34" width="1.8" height="36" fill="#f4f1fa" />
+    <rect x="9" y="-34" width="1.8" height="36" fill="#f4f1fa" />
+    <rect x="13.5" y="-34" width="3.2" height="36" fill="#f4f1fa" />
+    <path d="M-12 -28 H8" stroke="#2f1d4d" strokeWidth="1.6" />
+    <circle cx="-4" cy="-14" r="6" fill="#f4f1fa" /><path d="M-7 -14 h6 M-4 -17 v6" stroke="#6b3fa6" strokeWidth="1.8" />
   </g>
 )
 const Shoes = () => (
   <g>
-    {sh}
-    {[-12, 12].map(dx => (
-      <g key={dx} transform={`translate(${dx} 0)`}>
-        <path d="M-12 0 L-12 -12 Q-12 -17 -6 -17 L2 -17 L12 -8 L13 -1 Q13 2 9 2 L-9 2Z" fill="#7a47b5" />
-        <path d="M-12 0 L13 0 L13 3 L-12 3Z" fill="#f2f0f6" />
-        <path d="M-5 -16 l3 6 M0 -15 l3 6" stroke="#f2f0f6" strokeWidth="1.4" />
+    <ellipse cx="3" cy="2" rx="34" ry="6" fill="rgba(20,28,44,.2)" />
+    {[0, 1].map(i => (
+      <g key={i} transform={`translate(${i ? 18 : -18} ${i ? -3 : 0})`}>
+        {/* sole, high-top upper, toe, laces, ankle strap, white stripe */}
+        <path d="M-17 1 L-17 -3 L19 -3 Q22 -3 21 0 L20 3 L-16 3Z" fill="#f4f1fa" />
+        <path d="M-17 -3 L-17 -28 Q-17 -31 -13 -31 L-6 -31 L-3 -20 L8 -14 Q18 -11 20 -5 L20 -3Z" fill="#7a47b8" />
+        <path d="M-3 -20 L8 -14 Q18 -11 20 -5 L20 -3 L-3 -3Z" fill="#8f5bd0" />
+        <path d="M-14 -26 L-8 -26 M-14 -22 L-6 -22 M-12 -18 L-4 -18 M-6 -14 L2 -12 M-1 -11 L6 -9" stroke="#f4f1fa" strokeWidth="1.7" />
+        <path d="M-17 -12 Q-4 -8 -3 -20" stroke="#f4f1fa" strokeWidth="2.4" fill="none" />
+        <path d="M-17 -28 Q-17 -31 -13 -31 L-6 -31" stroke="#4b2a7a" strokeWidth="2.2" fill="none" />
       </g>
     ))}
   </g>
 )
 const Headgear = () => (
   <g>
-    {sh}
-    <path d="M-17 0 Q-19 -20 0 -22 Q19 -20 17 0 Q8 -6 0 -6 Q-8 -6 -17 0Z" fill="#2e2f3a" />
-    <path d="M-17 -4 Q-24 -8 -22 -16 M17 -4 Q24 -8 22 -16" stroke="#6b3fa0" strokeWidth="3" fill="none" strokeLinecap="round" />
-    <path d="M-6 -22 L-6 -8 M6 -22 L6 -8" stroke="#6b3fa0" strokeWidth="2.4" />
+    <ellipse cx="3" cy="2" rx="22" ry="5" fill="rgba(20,28,44,.2)" />
+    {/* a shell with two ear guards, straps and a chin cup */}
+    <path d="M-18 -2 Q-22 -24 0 -26 Q22 -24 18 -2 Q14 -9 0 -9 Q-14 -9 -18 -2Z" fill="#eceaf2" />
+    <path d="M-18 -2 Q-22 -24 0 -26 L0 -9 Q-14 -9 -18 -2Z" fill="#fafafc" />
+    <circle cx="-17" cy="-8" r="7.5" fill="#cfcbdb" /><circle cx="-17" cy="-8" r="4.6" fill="#8c86a0" />
+    <circle cx="17" cy="-8" r="7.5" fill="#bdb8cc" /><circle cx="17" cy="-8" r="4.6" fill="#78728c" />
+    <path d="M-10 -24 L-8 -8 M0 -26 L0 -9 M10 -24 L8 -8" stroke="#6b3fa6" strokeWidth="3.2" />
+    <path d="M-14 -1 Q0 6 14 -1" stroke="#6b3fa6" strokeWidth="2.6" fill="none" />
+    <ellipse cx="0" cy="3" rx="6" ry="3.4" fill="#d8d4e4" />
+  </g>
+)
+const Bench = () => (
+  <g>
+    <ellipse cx="6" cy="2" rx="40" ry="6" fill="rgba(20,28,44,.2)" />
+    {/* legs, seat, back slats */}
+    <rect x="-34" y="-18" width="4.6" height="19" fill="#7a5130" /><rect x="29" y="-18" width="4.6" height="19" fill="#6b4529" />
+    <rect x="-37" y="-24" width="74" height="7" rx="1.5" fill="#a56f3f" /><rect x="-37" y="-18" width="74" height="2.4" fill="#7c5230" />
+    <rect x="-35" y="-52" width="70" height="4.4" rx="1" fill="#a56f3f" /><rect x="-35" y="-45" width="70" height="4.4" rx="1" fill="#a56f3f" /><rect x="-35" y="-38" width="70" height="4.4" rx="1" fill="#a56f3f" />
+    <rect x="-35" y="-54" width="4.4" height="32" fill="#7c5230" /><rect x="30" y="-54" width="4.4" height="32" fill="#6b4529" />
+    {/* a plaid blanket over the arm and a cream pillow */}
+    <path d="M-26 -50 L-6 -50 L0 -24 L-22 -24Z" fill="#b5455c" /><path d="M-24 -44 H-2 M-23 -36 H-1 M-22 -30 H-1 M-18 -50 L-16 -24 M-10 -50 L-6 -24" stroke="#ecd9b8" strokeWidth="1.8" opacity=".85" />
+    <path d="M-26 -50 L-6 -50" stroke="#7a2a3c" strokeWidth="2" />
+    <path d="M6 -46 Q8 -52 20 -52 Q30 -52 30 -44 L28 -30 Q16 -26 8 -30Z" fill="#f1e6cc" /><path d="M8 -44 Q18 -48 28 -44" stroke="#d9c9a4" strokeWidth="1.6" fill="none" />
   </g>
 )
 const Suitcase = ({ c = '#1f8f96' }) => (
@@ -160,7 +193,7 @@ const Plant = () => (
 const Bike = () => (<g>{sh}<circle cx="-14" cy="-10" r="10" fill="none" stroke="#2b3138" strokeWidth="2.4" /><circle cx="14" cy="-10" r="10" fill="none" stroke="#2b3138" strokeWidth="2.4" /><path d="M-14 -10 L-2 -26 H8 L14 -10 M-2 -26 L2 -10 H-14 M8 -26 l-2 -6 h6" stroke="#3b8fd9" strokeWidth="2.6" fill="none" /></g>)
 
 export const PROPS = {
-  duffel: Duffel, shoes: Shoes, headgear: Headgear, luggage: Luggage, camping: Camping, toolbox: Toolbox,
+  duffel: Duffel, shoes: Shoes, headgear: Headgear, bench: Bench, luggage: Luggage, camping: Camping, toolbox: Toolbox,
   books: Books, blanket: Blanket, mug: Mug, popcorn: Popcorn, cake: Cake, presents: Presents, balloons: Balloons,
   pumpkin: Pumpkin, tree: Tree, bunting: Bunting, ladder: Ladder, paintCans: PaintCans, wateringCan: WateringCan,
   groceries: Groceries, bins: Bins, lantern: Lantern, chair: Chair, plant: Plant, bike: Bike,
@@ -168,7 +201,7 @@ export const PROPS = {
 
 // Plain-words names, for the screen-reader description of the world
 export const PROP_NAMES = {
-  duffel: 'wrestling bag', shoes: 'wrestling shoes', headgear: 'headgear', luggage: 'luggage', camping: 'camping gear',
+  duffel: 'wrestling bag', shoes: 'wrestling shoes', headgear: 'headgear', bench: 'porch bench', luggage: 'luggage', camping: 'camping gear',
   toolbox: 'tools', books: 'books', blanket: 'blanket', mug: 'coffee', popcorn: 'popcorn', cake: 'birthday cake',
   presents: 'presents', balloons: 'balloons', pumpkin: 'pumpkins', tree: 'holiday tree', bunting: 'bunting',
   ladder: 'ladder', paintCans: 'paint cans', wateringCan: 'watering can', groceries: 'groceries', bins: 'bins',

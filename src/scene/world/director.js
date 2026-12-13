@@ -106,9 +106,9 @@ export function direct({ ctx, moments = {}, now = ctx?.t || new Date(), force = 
     if (w.stage === 'vehicle') {
       put('duffel', 'vehicle-side', sc); put('shoes', 'vehicle-back', sc); if (w.dayIn === 0) put('headgear', 'garage', sc)
     } else {
-      put('duffel', 'porch-door', sc)
-      if (w.dayIn <= 2) put('shoes', 'porch-left', sc)
-      if (w.dayIn <= 1) put('headgear', 'porch-far', sc)
+      put('duffel', 'porch-left', sc)
+      if (w.dayIn <= 2) put('shoes', 'porch-door', sc)
+      if (w.dayIn <= 1) put('headgear', 'porch-right', sc)
     }
   }
   if (has('birthday')) {
@@ -131,7 +131,7 @@ export function direct({ ctx, moments = {}, now = ctx?.t || new Date(), force = 
   if (moments.groceryBags) putAny('groceries', ['steps'], { scale: 0.85 })
   if (moments.popcorn || moments.watchNight) { /* from And Stuff: counted with movie night */ }
   // The porch is never empty: a chair and a plant
-  put('chair', 'porch-right', { scale: 1, base: true }); put('plant', 'porch-far', { scale: 1, base: true })
+  put('bench', 'porch-bench', { scale: 0.7, base: true }); put('plant', 'porch-plant', { scale: 0.9, base: true })
 
   // ── Decoration and light ──
   const decor = {

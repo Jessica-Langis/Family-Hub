@@ -24,7 +24,7 @@ describe('the wrestling gear follows the plan', () => {
   it('puts the bag, shoes and headgear where the stage says', () => {
     const porch = direct({ ctx: ctxAt('2027-01-15T10:00', tourney, { wrestling }) })
     expect(porch.dominant.id).toBe('wrestling')
-    expect(porch.props.find(p => p.id === 'duffel').slot).toBe('porch-door')
+    expect(porch.props.find(p => p.id === 'duffel').slot).toBe('porch-left')
     expect(ids(porch)).toEqual(expect.arrayContaining(['duffel', 'shoes', 'headgear']))
     const truck = direct({ ctx: ctxAt('2027-01-16T05:30', tourney, { wrestling }) })
     expect(truck.props.find(p => p.id === 'duffel').slot).toBe('vehicle-side')
@@ -38,7 +38,7 @@ describe('which activity leads', () => {
   it('is a calm day when nothing is going on, with only the porch basics', () => {
     const d = direct({ ctx: ctxAt('2027-01-13T10:00') })
     expect(d.dominant.id).toBe('everyday')
-    expect(ids(d).sort()).toEqual(['chair', 'plant'])
+    expect(ids(d).sort()).toEqual(['bench', 'plant'])
   })
   it('puts the day before a tournament ahead of a birthday three days out, by significance', () => {
     const ctx = ctxAt('2027-01-15T10:00', tourney, { wrestling })
