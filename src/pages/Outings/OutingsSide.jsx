@@ -1,3 +1,4 @@
+import CollectionArt, { outingArt } from '../../components/CollectionArt/CollectionArt'
 import { useState } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import AsOf from '../../components/AsOf/AsOf'
@@ -77,6 +78,7 @@ function BucketRow({ a, onOpen, onBeen, note }) {
         onClick={() => onBeen(a, !been)}
       ><Icon name="check" /></button>
       <button type="button" className="out-bucket-body" onClick={() => onOpen(a)}>
+        <CollectionArt scene={outingArt(a.name, cat.label)} />
         <span className="out-bucket-name"><img src={cat.icon} alt="" /> {a.name}</span>
         <span className="out-bucket-meta">{note || `${cat.short} · ${driveText(a)}`}</span>
       </button>

@@ -47,3 +47,28 @@ export function Flock({ epoch }) {
     </g>
   )
 }
+
+// Local to the mailbox, keeping the same landing spot in both street views.
+export function Magpie({ epoch }) {
+  return (
+    <g transform="translate(-2 -40)">
+      <g className="w-magpie" fill="#162433" style={{ animationDelay: `${-(epoch % 180)}s` }}>
+        <path d="M-3 -6L-3 0H0M2 -5V0H5" fill="none" stroke="#263342" strokeWidth="1.2" />
+        <path d="M-6 -10L-29 -4L-30 -1L-7 -5Z" fill="#194352" />
+        <path d="M-11 -8Q-3 -18 7 -13Q12 -5 3 -3Q-4 -2 -11 -8" />
+        <path d="M-7 -7Q0 -12 5 -4Q-2 -1 -7 -7" fill="#f8f6ea" />
+        <g className="w-peek" style={{ animationDelay: 'inherit' }}>
+          <circle cx="6" cy="-13" r="5" />
+          <path d="M9 -15L17 -12L9 -12Z" />
+          <circle cx="8" cy="-14" r=".85" fill="white" />
+        </g>
+        <path d="M2 -11Q-3 -15 -14 -6Q-1 -7 2 -11" fill="#387890" />
+        <path d="M1 -12Q-2 -15 -8 -10L-2 -10Z" fill="white" />
+        <g className="w-flight" style={{ animationDelay: 'inherit' }}>
+          <path d="M1 -10Q-2 -23 -21 -27L-16 -22L-20 -23Q-10 -7 1 -10" />
+          <path d="M0 -11L-9 -21L-13 -20L-5 -11Z" fill="#fff" />
+        </g>
+      </g>
+    </g>
+  )
+}

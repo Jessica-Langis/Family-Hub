@@ -68,3 +68,39 @@
 .w-world[data-season=spring] .w-maple { filter: hue-rotate(16deg) brightness(var(--art-light)); }
 .w-world[data-season=winter] .w-range { filter: saturate(.52) brightness(var(--art-light)); }
 .w-range { opacity: .84; }
+
+/* A short visit every three minutes. Idle intervals have no changing frames. */
+.w-magpie { opacity: 0; animation: w-visit 180s linear infinite; }
+@keyframes w-visit {
+  0%, 100% { opacity: 0; transform: translate(-800px,-160px); }
+  .1% { opacity: 1; transform: translate(-745px,-150px); }
+  1% { transform: translate(-113px,-22px); }
+  1.35%, 5.9% { transform: none; animation-timing-function: step-end; }
+  6%, 8% { transform: scaleX(-1); }
+  8.4% { transform: translate(-108px,-69px) scaleX(-1); }
+  9.35% { opacity: 1; transform: translate(-745px,-155px) scaleX(-1); }
+  9.5%, 99.99% { opacity: 0; transform: translate(-800px,-160px) scaleX(-1); }
+}
+.w-peek { transform-origin: 5px -11px; animation: w-peek 180s ease-in-out infinite; }
+@keyframes w-peek {
+  0%, 2%, 2.4%, 4%, 4.5%, 7%, 7.4%, 100% { transform: none; }
+  2.15%, 7.2% { transform: rotate(34deg); }
+  4.15% { transform: rotate(-24deg); }
+}
+.w-flight { transform-origin: 0 -10px; animation: w-flight 180s linear infinite; }
+@keyframes w-flight {
+  0%, .4%, .8%, 1.2%, 8%, 8.4%, 8.8%, 9.2%, 100% { transform: scaleY(1); }
+  .2%, .6%, 1%, 8.2%, 8.6%, 9% { transform: scaleY(-.65); }
+  1.35%, 7.9% { transform: scaleY(0); }
+}
+
+.w-world[data-season=spring] :is(.orchard-0,.orchard-2) {
+  filter: grayscale(1) brightness(1.5) sepia(.65) hue-rotate(285deg) brightness(var(--art-light));
+}
+.w-world[data-season=fall] :is(.orchard-0,.maple-0) { filter: hue-rotate(-74deg) saturate(1.12) brightness(var(--art-light)); }
+.w-world[data-season=fall] :is(.orchard-1,.maple-1) { filter: hue-rotate(-31deg) saturate(1.22) brightness(var(--art-light)); }
+.w-ripple { opacity: 0; animation: w-ripple 3.6s steps(9) infinite; }
+@keyframes w-ripple {
+  0% { opacity: .8; transform: scale(.14); }
+  24%, 100% { opacity: 0; transform: scale(1.2); }
+}

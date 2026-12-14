@@ -13,6 +13,20 @@ import { EventDetailModal, DayModal, CalendarStatus } from './glanceShared'
 import './Glance.css'
 import './GlanceStage.css'
 
+// Only supplement the headline when the activity adds information.
+// Birthday signals cover several dates, so avoid assigning a day or person.
+function activityCue({ id, dayIn, away }, brief) {
+  const headline = [brief.kicker, brief.text, brief.sub].join(' ')
+  if (id === 'wrestling' && !/tournament|wrestling/i.test(headline)) {
+    const when = dayIn === 0 ? 'today' : dayIn === 1 ? 'tomorrow' : `in ${dayIn} days`
+    return `Wrestling ${when}`
+  }
+  if (id === 'birthday' && !/birthday/i.test(headline)) return 'Birthday week'
+  if (id === 'camping' && !/camping/i.test(headline)) return 'Camping ahead'
+  if (id === 'travel' && !away && !/trip|travel/i.test(headline)) return 'Trip coming up'
+  return ''
+}
+
 // ── At a Glance: the living neighborhood, with the day written on it ──
 // The picture is the page. Over it: the clock and weather in the upper
 // corner, quiet shortcuts at the top left, and along the bottom, type on a
@@ -30,6 +44,7 @@ export default function Glance() {
   const [planning, setPlanning] = useState(false)
   const days = useMemo(() => weekOutlook({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
   const brief = useMemo(() => briefing(ctx, world.dir), [ctx, world.dir])
+  const cue = activityCue(world.dir.dominant, brief)
   const loaded = !!status.loadedAt || !!data.calDays
   // Keep the open panel in sync when the calendar loads after a tap.
   const dayOpen = selectedDate && (days.find(d => d.date === selectedDate) || {
@@ -71,6 +86,7 @@ export default function Glance() {
               <div className="gl-status">
                 {brief.kicker && <span className="gl-brief-kicker">{brief.kicker}</span>}
                 <CalendarStatus status={status} />
+                {cue && <span className="gl-cue">{cue}</span>}
               </div>
               <Briefing b={brief} onOpen={setEvent} onDay={setSelectedDate} />
             </div>

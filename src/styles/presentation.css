@@ -118,3 +118,20 @@ button:enabled:active { filter: brightness(.92); }
   .section-header-left { flex-wrap: wrap; }
   .section-header .add-btn { padding-inline: .55em; }
 }
+
+/* Carry the collection artwork into search results and saved adventures. */
+.rc-item > .collection-art, .out-bucket-body > .collection-art {
+  flex: none; width: 3.4em; height: 3em; border-radius: 9px;
+}
+.out-bucket-body:has(> .collection-art) {
+  display: grid; grid-template-columns: auto minmax(0,1fr); column-gap: .7em;
+  align-items: center; padding-block: .42em;
+}
+.out-bucket-body > .collection-art { grid-row: span 2; }
+.out-bucket-body:has(> .collection-art) .out-bucket-name img { display: none; }
+:is(.rc-item,.out-bucket-body,.gl-od,.gl-chip,.gl-view,.nav-tab):focus-visible {
+  outline: 3px solid var(--accent); outline-offset: -3px;
+}
+:is(.rc-item,.out-bucket-body,.gl-od,.gl-chip,.gl-view,.nav-tab):active {
+  background-color: color-mix(in srgb,var(--accent) 20%,var(--surface));
+}

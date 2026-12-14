@@ -176,8 +176,12 @@ export function GableFront({ x, y, w, d, z, rise, over = 0.3, end = 'wall-l', sn
 // A soft shadow on the ground: a box's shadow falls to the right, as long
 // as the thing is tall. `h` is its height in pixels.
 export function CastShadow({ x, y, w, d, h }) {
-  const L = Math.min(3.2, h / 46)
-  return <Poly p={[[x, y + d, 0], [x + w, y + d, 0], [x + w + L, y + d - L * 0.15, 0], [x + w + L, y - L * 0.15, 0], [x + w, y, 0], [x, y, 0]]} f="shadowfill" />
+  const { shadowX = 1 } = useWorldState()
+  const offset = Math.min(3.2, h / 46) * shadowX
+  const edge = offset < 0 ? x : x + w
+  const projected = edge + offset
+  const dy = Math.abs(offset) * .15
+  return <Poly p={[[edge, y + d], [projected, y + d - dy], [projected, y - dy], [edge, y]]} f="shadowfill" />
 }
 // …and for something round or small: a flat ellipse, offset the same way
 export function Shadow({ x, y, rx = 30, ry = 12, dx = 8 }) {

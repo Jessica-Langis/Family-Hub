@@ -5,6 +5,8 @@ import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shr
 import { PROPS, PROP_NAMES } from './props'
 import { PROPERTY, CAMS } from './property'
 import { worldPalette, particleKind, snowCover } from '../environment'
+import { Daylight, Lamplight, lowSun } from './Daylight'
+import { Magpie } from './Atmosphere'
 import Specks from './Specks'
 import './World.css'
 
@@ -35,6 +37,9 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const winter = season === 'winter'
   const { decor } = dir
   const snow = snowCover({ season, weather: env.weather })
+  const strength = lowSun(env.e, env.weather)
+  const shadowStretch = 1 + strength * .72
+  const shadowX = shadowStretch * Math.cos(Math.PI * sky.sun.t)
   const entities = []
   const add = (key, depth, node) => entities.push({ key, depth, node })
 
@@ -54,7 +59,9 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const garageDepth = P.garage.x + P.garage.w + P.garage.y + P.garage.d
   add('garage', garageDepth, <Garage g={P.garage} />)
   if (!decor.away) add('truck', garageDepth + .1, <Vehicle x={P.truck.x} y={P.truck.y} />)
-  add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y} />)
+  add('mailbox', P.mailbox.x + P.mailbox.y, <Mailbox x={P.mailbox.x} y={P.mailbox.y}>
+    {env.e > .1 && !dir.props.some(p => p.slot === 'mailbox') && ['clear', 'cloudy'].includes(env.weather) && <Magpie epoch={epoch} />}
+  </Mailbox>)
   // traffic: an occasional car along the street
   const lane = (P.street.y1 - P.street.y0) / 4
   add('car1', 31.5, <DrivingCar y={P.street.y0 + lane} x0={48} x1={-12} delay={58} period={140} epoch={epoch} />)
@@ -63,13 +70,14 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   // The house and everything on its porch are one stack
   const porchProps = dir.props.filter(p => p.slot.startsWith('porch'))
   const otherProps = dir.props.filter(p => !p.slot.startsWith('porch'))
+  const focusScale = { neighborhood: 1.32, property: 1.19, porch: 1.04 }[view]
   const drawProp = (p, i) => {
     const s = P.slots[p.slot]
     const Art = PROPS[p.id]
     if (!s || !Art) return null
     const [px, py] = cam.p(s.x, s.y, s.z)
     // belongings grow with the camera, and a little more in the wider views
-    const k = (p.scale || 1) * cam.s * (p.base ? 0.95 : 0.8 * cam.boost * emphasis)
+    const k = (p.scale || 1) * cam.s * (p.base ? 0.95 : 0.8 * cam.boost * Math.max(emphasis, focusScale))
     return <g key={`${p.id}${i}`} className="w-prop" data-prop={p.id} transform={`translate(${px} ${py}) scale(${k})`}><Art /></g>
   }
   add('house', P.house.x + P.house.w + P.house.y + P.house.d + 1.2, (
@@ -90,16 +98,22 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
     add('bunting', 30, <g transform={`translate(${bx} ${by}) scale(${cam.s * 1.4})`}>{PROPS.bunting()}</g>)
   }
 
-  // The porch view looks straight at the house: nothing from across the street belongs in it
-  const shown = view === 'porch' ? entities.filter(e => !/^(n[23]|t1[2-6]|car|mailbox)/.test(e.key)) : entities
+  // The closer cameras are in front of the houses across the street.
+  // Their roofs would otherwise hide gear set out beside the truck.
+  const shown = entities.filter(({ key }) => {
+    if (view !== 'neighborhood' && /^(n[23]|t1[2-6])$/.test(key)) return false
+    return view !== 'porch' || !/^(car|mailbox)/.test(key)
+  })
   shown.sort((a, b) => a.depth - b.depth)
 
   return (
     <CamProvider value={cam}>
-      <WorldContext.Provider value={{ snow, season, uid }}>
+      <WorldContext.Provider value={{ snow, season, uid, shadowStretch, shadowX }}>
         <Backdrop uid={uid} sun={{ ...sky.sun, e: env.e }} moon={sky.moon} epoch={epoch} weather={env.weather} />
-        <Ground season={season} prop={P} mowed={decor.mowed} uid={uid} />
+        <Ground season={season} prop={P} weather={env.weather} mowed={decor.mowed} uid={uid} />
+        <Lamplight property={P} />
         {shown.map(e => <g key={e.key}>{e.node}</g>)}
+        <Daylight sun={sky.sun} strength={strength} />
         {env.weather === 'fog' && <rect x="-700" y={cam.horizon - 40} width="3200" height="700" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
         <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>
       </WorldContext.Provider>
@@ -144,7 +158,7 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
       {layers.map((l, i) => {
         const [x, y, w, h] = VIEWS[l.view].box
         return (
-          <svg key={l.id} className={`w-layer${i > 0 ? ' is-new' : ''}`} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+          <svg key={l.id} data-view={l.view} className={`w-layer${i > 0 ? ' is-new' : ''}`} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
             <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} emphasis={emphasis} />
           </svg>
         )
