@@ -77,7 +77,8 @@ export default function WishlistPanel({ type, person }) {
     <>
       <Panel className="wishlist-panel" data-person={person?.toLowerCase()}>
         <PanelHeader
-          title={title}
+          title={<><span className="wl-initial" aria-hidden="true">{person?.[0]}</span>{title}</>}
+          badge={status === 'ok' && items.length > 0 ? String(items.length) : null}
           note={<AsOf source="wishlists" at={loadedAt} />}
           actions={<button className="add-btn" onClick={() => setShowAdd(true)}><Icon name="plus" size="1em" /> Add</button>}
         />

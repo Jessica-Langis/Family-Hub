@@ -709,3 +709,37 @@ button.wp-meal-name:hover { color: var(--accent); }
 .rc-land-icon .rc-icon, .rc-land-icon img { width: 1.8em; height: 1.8em; }
 .rc-land-name { font-size: var(--fs-md); font-weight: 700; overflow-wrap: break-word; }
 .rc-land-sub { font-size: var(--fs-xs); color: var(--muted); }
+
+/* Cookbook covers use a dish illustration when one matches the recipe. */
+.rc-landing .rc-land-row { grid-template-columns: repeat(auto-fit,minmax(min(100%,10em),1fr)); gap: .7em; }
+.rc-landing .rc-land-row .rc-land-card {
+  gap: .35em; padding: 0 0 .75em; overflow: hidden; border-radius: 14px;
+  background: var(--surface2); box-shadow: none;
+}
+.rc-land-card > .collection-art, .rc-land-card .rc-land-icon { height: clamp(78px,12vh,155px); }
+.rc-land-card .rc-land-icon {
+  display: grid; place-items: center; width: 100%;
+  background: radial-gradient(ellipse at bottom, color-mix(in srgb,var(--accent) 18%,var(--surface)),var(--surface2));
+}
+.rc-land-card .rc-land-name { margin: .24em .65em 0; font: 700 var(--fs-lg)/1.16 Georgia,serif; }
+.rc-land-card .rc-land-sub { margin: auto .85em 0; }
+.rc-landing .rc-land-group h3 { margin: .55em 0; color: var(--accent); }
+.rc-detail-body > .collection-art { height: clamp(105px,21vh,240px); border-radius: 12px; }
+.wp-meal-name .collection-art { width: 3em; height: 2.5em; border-radius: 9px; }
+.wp-days .wp-day.is-today { background: color-mix(in srgb,var(--accent) 9%,var(--surface2)); box-shadow: inset 3px 0 var(--accent); }
+.rc-detail-body .rc-steps { list-style: none; padding: 0; counter-reset: method; }
+.rc-detail-body .rc-steps li {
+  position: relative; counter-increment: method; padding: .75em .25em .75em 2.7em;
+  border-bottom: 1px solid var(--hairline); line-height: 1.55;
+}
+.rc-steps li::before {
+  content: counter(method); position: absolute; left: 0; top: .5em;
+  width: 2em; height: 2em; display: grid; place-items: center; border-radius: 50%;
+  background: var(--surface2); color: var(--accent); font-weight: 700;
+}
+.rc-ingredients li { padding-block: .28em; line-height: 1.45; }
+.rc-cooking .rc-timer-btn, .rc-cookbar .rc-btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .rc-landing .rc-land-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .rc-land-card:only-child { grid-column: 1/-1; }
+}

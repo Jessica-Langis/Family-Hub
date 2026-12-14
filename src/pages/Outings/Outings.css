@@ -103,7 +103,8 @@
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
+  grid-auto-rows: minmax(max-content, 1fr);
+  overflow-y: auto;
   gap: 10px;
   padding: 10px 12px 12px;
 }
@@ -459,4 +460,35 @@
   .out-views { overflow-x: auto; flex-wrap: nowrap; }
   .out-view { flex: 0 0 auto; }
   .out-page[data-view='horizon'] .out-side { flex-direction: column; }
+}
+
+/* Illustrated edges leave the destination and travel information in front. */
+.out-page .out-views { width: 100%; }
+.out-page .out-views .out-view { flex: 1; padding-inline: .9em; text-align: left; }
+.out-page .out-view b { font-size: var(--fs-md); }
+.out-page .out-view small { line-height: 1.35; }
+.out-page .out-opp[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.out-cards .out-card-body {
+  position: relative; isolation: isolate; flex: 1 0 auto;
+  padding-right: 2.3em;
+}
+.out-card-body .collection-art {
+  position: absolute; right: 0; top: 0; z-index: -1;
+  width: 49%; height: 100%; opacity: .94;
+  mask-image: linear-gradient(90deg,transparent,#000 75%);
+}
+.out-card-body:has(.collection-art) > span:not(.out-card-top) { max-width: 68%; }
+.out-card .out-card-skip { color: var(--text); opacity: 1; background: var(--bg); border-radius: 50%; }
+.out-card-body .out-card-name { font-size: var(--fs-lg); text-wrap: balance; }
+.out-card-body .out-card-top { padding-bottom: 0; }
+.out-card-body .out-card-why { margin-top: .2em; }
+.out-cards .out-card-actions { background: var(--surface2); padding: 6px 10px; flex-wrap: wrap; }
+.out-card-actions .out-dots { margin-left: auto; }
+@media (max-width: 640px) {
+  .out-page .out-views .out-view { white-space: normal; min-width: 0; }
+  .out-card-body .collection-art {
+    position: static; width: 100%; height: 112px; mask-image: none; border-radius: 10px;
+  }
+  .out-card-body:has(.collection-art) > span:not(.out-card-top) { max-width: 100%; }
+  .out-page .out-cards .out-card-body { padding: 10px; gap: 8px; }
 }

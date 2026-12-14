@@ -41,8 +41,10 @@ const MAX_EVENTS = 3
 // tomorrow's. From the shared reading of the calendar (family/context.js).
 function eventsToShow(ctx) {
   const allDayFirst = list => [...list.filter(e => !e.time), ...list.filter(e => e.time)]
-  if (ctx.remaining.length) return { label: 'Today', events: allDayFirst(ctx.remaining) }
-  if (ctx.tomorrow.length) return { label: 'Nothing else today · Tomorrow', events: allDayFirst(ctx.tomorrow) }
+  const today = ctx.remaining.filter(e => !e.routine)
+  const tomorrow = ctx.tomorrow.filter(e => !e.routine)
+  if (today.length) return { label: 'Today', events: allDayFirst(today) }
+  if (tomorrow.length) return { label: 'Tomorrow', events: allDayFirst(tomorrow) }
   return { label: 'Today', events: [] }
 }
 
@@ -114,10 +116,9 @@ function SaverContent({ shift, onClose }) {
     // Closes on click (not pointerdown) so the whole tap lands here and
     // nothing underneath gets pressed
     <div className="saver" role="button" tabIndex={-1} aria-label="Tap to return to the dashboard" onClick={onClose}>
-      <div className="saver-world"><LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} emphasis={1.25} /></div>
+      <div className="saver-world" data-view={world.view}><LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} emphasis={1.42} /></div>
       <div className="saver-scrim" />
-      <div className="saver-layer" style={{ transform: `translate(${dx}px, ${dy}px)` }}>
-        <span className="saver-hint">Tap anywhere to go back</span>
+      <div className="saver-layer" data-motion={world.motion} style={{ transform: `translate(${dx}px, ${dy}px)` }}>
         <ClockWeather size="xl" date className="saver-cw on-scene" />
 
         <div className={`saver-events${soon ? ' is-soon' : ''}`}>
@@ -130,7 +131,7 @@ function SaverContent({ shift, onClose }) {
             ))}
           </div>
           {shown.length === 0 ? (
-            <div className="saver-events-empty">Nothing on the calendar</div>
+            <div className="saver-events-empty">No upcoming highlights</div>
           ) : (
             <div className="saver-events-row" data-count={shown.length + (more > 0 ? 1 : 0)}>
               {shown.map((ev, i) => (

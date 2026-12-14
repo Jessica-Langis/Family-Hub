@@ -1,3 +1,4 @@
+import CollectionArt, { dishArt } from '../../components/CollectionArt/CollectionArt'
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import useWakeLock from '../../hooks/useWakeLock'
 import { useHoldReload } from '../../utils/safeReload'
@@ -324,6 +325,7 @@ function RecipeDetail({ recipe: r }) {
 
   return (
     <div className={`rc-detail-body${cooking ? ' rc-cooking' : ''}`}>
+      {!cooking && <CollectionArt scene={dishArt(r.name)} />}
       <div className="rc-cookbar">
         <button type="button" className={`rc-chip rc-toggle${cooking ? ' active' : ''}`} aria-pressed={cooking} onClick={() => setCooking(c => !c)}>
           <Icon name="chefHat" size="1em" /> Cooking mode
@@ -688,7 +690,7 @@ export default function Recipes() {
                     <div className="rc-land-row">
                       {g.items.map(r => (
                         <button key={recipeKey(r)} className="rc-land-card" onClick={() => { setWeekOpen(false); openRecipe(r) }}>
-                          <span className="rc-land-icon">{typeIcon(r.category)}</span>
+                          <CollectionArt scene={dishArt(r.name)}><span className="rc-land-icon">{typeIcon(r.category)}</span></CollectionArt>
                           <span className="rc-land-name">{r.name}</span>
                           <span className="rc-land-sub">{[formatTime(r.time), effortOf(r.effort)].filter(Boolean).join(' · ')}</span>
                         </button>

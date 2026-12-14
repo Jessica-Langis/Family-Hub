@@ -1,3 +1,4 @@
+import CollectionArt, { dishArt } from '../../components/CollectionArt/CollectionArt'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { saveMessage, reportSaveFailure } from '../../api/saving'
 import { PanelHeader } from '../../components/Panel/Panel'
@@ -91,7 +92,7 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
                 {p.name ? (
                   recipe
                     ? <button className="wp-meal-name" onClick={() => onOpen(recipe)}>
-                        <span className="wp-icon">{iconFor(recipe)}</span> {p.name}
+                        <CollectionArt scene={dishArt(recipe.name)}><span className="wp-icon">{iconFor(recipe)}</span></CollectionArt> {p.name}
                       </button>
                     : <span className="wp-meal-name is-plain">{p.name}</span>
                 ) : <span className="wp-empty">Nothing planned</span>}

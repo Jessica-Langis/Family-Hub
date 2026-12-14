@@ -173,6 +173,7 @@ function Packing({ t, d, kids, rows, status, onRetry, lastTrip, onToggle, onEdit
                 role="tab"
                 aria-selected={l === cur}
                 className="wr-pack-tab"
+                style={c.total ? { '--packed': `${100 * c.done / c.total}%` } : undefined}
                 data-person={l.toLowerCase()}
                 onClick={() => setPick(l)}
               >
@@ -269,7 +270,7 @@ function TournamentDetail({ t, d, saveError, onSave, onEdit, children }) {
       />
       <div className="wr-detail-body">
         <div className="wr-when">
-          <span className="wr-when-date">{dateSpan(t)}</span>
+          <span className="wr-when-date"><Icon name="calendar" size="1em" /> {dateSpan(t)}</span>
           {t.location && (
             <a className="wr-directions" href={directionsUrl(t.location)} target="_blank" rel="noreferrer">
               <Icon name="pin" size="1em" /> {t.location} <Icon name="external" size="0.85em" />
