@@ -816,8 +816,10 @@ test('Outings has four ways in, and each shows its own thing', async ({ page }) 
   await page.goto('./#outings')
   const out = page.locator('.out-page')
   for (const [name, view] of [['Explore', 'explore'], ['On the Horizon', 'horizon'], ['Our Adventures', 'ours'], ['Let’s Go', 'go']]) {
-    await page.getByRole('button', { name: new RegExp(`^${name}`) }).click()
+    await out.getByRole('navigation').getByRole('button', { name: new RegExp(`^${name}`) }).click()
     await expect(out).toHaveAttribute('data-view', view)
+    // The content needs room for at least one touch target, even without the time strip.
+    await expect.poll(() => out.locator('.out-main').evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44)
   }
   await page.getByRole('button', { name: /^Our Adventures/ }).click()
   await expect(page.locator('.out-bucket')).toBeVisible()

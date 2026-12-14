@@ -707,7 +707,7 @@ export default function Recipes() {
                 className={`rc-item${recipeKey(r) === selectedKey ? ' active' : ''}`}
                 onClick={() => { setWeekOpen(false); openRecipe(r) }}
               >
-                <span className="rc-item-icon">{typeIcon(r.category)}</span>
+                <CollectionArt scene={dishArt(r.name)}><span className="rc-item-icon">{typeIcon(r.category)}</span></CollectionArt>
                 <span className="rc-item-body">
                   <span className="rc-item-title">{r.name}</span>
                   <span className="rc-item-sub">

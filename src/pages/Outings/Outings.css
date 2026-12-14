@@ -460,6 +460,7 @@
   .out-views { overflow-x: auto; flex-wrap: nowrap; }
   .out-view { flex: 0 0 auto; }
   .out-page[data-view='horizon'] .out-side { flex-direction: column; }
+  .out-page[data-view='horizon'] .out-side > .panel { flex: none; }
 }
 
 /* Illustrated edges leave the destination and travel information in front. */
@@ -492,3 +493,11 @@
   .out-card-body:has(.collection-art) > span:not(.out-card-top) { max-width: 100%; }
   .out-page .out-cards .out-card-body { padding: 10px; gap: 8px; }
 }
+
+/* Only Let's Go includes a time strip. The remaining views need the
+   full row under the tabs, including on portrait tablets. */
+@media (min-width: 641px) {
+  .out-page:not([data-view='go']) { grid-template-rows: auto minmax(0,1fr); }
+  .out-page:not([data-view='go']) .out-main { grid-template-rows: minmax(0,1fr); }
+}
+.out-page .out-view.is-on b { color: var(--accent); }

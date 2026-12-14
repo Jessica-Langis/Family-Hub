@@ -1,3 +1,4 @@
+import { Orchard, Lawn, Puddles } from './Seasons'
 import Illustration from './Illustration'
 import { Clouds, Flock } from './Atmosphere'
 import { useCam, useWorldState, Poly, Ln, fill } from './iso'
@@ -78,7 +79,7 @@ function Bank({ x0, y0, x1, y1, width, snow }) {
 // The lots and what runs between them: lawns, sidewalk with its joints,
 // curb, the street with its markings, the driveway and the stepping stones
 // to the porch
-export function Ground({ prop, mowed = false, uid, season }) {
+export function Ground({ prop, weather, mowed = false, uid, season }) {
   const { horizon, detail } = useCam()
   const { snow } = useWorldState()
   const { driveway: dv, walkway: wk, street: st, lots } = prop
@@ -105,16 +106,7 @@ export function Ground({ prop, mowed = false, uid, season }) {
         <g transform={`translate(0 ${horizon})`}>
           <path d="M0 -5Q210 -13 480 -6T960 -7T1600 -5V120 Q1380 38 1100 85 T510 67 Q230 32 0 96Z" style={fill('hill1')} />
           <path d="M0 12Q400 94 760 28T1600 48V108Q1200 7 660 83T0 55Z" style={fill('field')} opacity=".52" />
-          {Array.from({ length: 36 }, (_, i) => {
-            const x = i * 46 + Math.sin(i * 5) * 5
-            const y = 39 + Math.sin(i / 4) * 16 + Math.cos(i * 2) * 4
-            return (
-              <g key={i} transform={`translate(${x} ${y})`}>
-                <ellipse cy="1" rx="23" ry="4" style={fill('shadow')} />
-                <Illustration name={season === 'winter' ? 'bare' : 'maple'} width={38 + i % 4 * 3} height={28 + i % 5 * 3} className="w-art w-maple" />
-              </g>
-            )
-          })}
+          <Orchard season={season} />
         </g>
       )}
       {!snow && stripes}
@@ -126,6 +118,7 @@ export function Ground({ prop, mowed = false, uid, season }) {
       <Strip y0={st.y0} y1={st.y1} f="road" />
       <Strip y0={st.y0 + 0.16} y1={st.y0 + 0.24} f="edge" op={0.7} />
       <Strip y0={st.y1 - 0.24} y1={st.y1 - 0.16} f="edge" op={0.7} />
+      {weather === 'rain' && <Strip y0={st.y0} y1={st.y1} f="shadow" op={.8} />}
       {dashes}
       <Strip y0={st.y1} y1={st.y1 + 0.3} f="curb" />
       <Strip y0={st.y1 + 0.3} y1={st.y1 + 1.1} f="walk" />
@@ -138,6 +131,8 @@ export function Ground({ prop, mowed = false, uid, season }) {
       <Ln a={[dv.x, dv.y0 - 0.4, 0]} b={[dv.x, walk0, 0]} color="rgba(12,24,44,.10)" />
       <Ln a={[dv.x + dv.w, dv.y0 - 0.4, 0]} b={[dv.x + dv.w, walk0, 0]} color="rgba(12,24,44,.10)" />
       {pavers}
+      <Lawn season={season} snow={snow} />
+      {weather === 'rain' && detail !== 'near' && <Puddles />}
       {snow > 0 && (
         <g opacity={.44 + .53 * snow}>
           {[[-10, wk.x], [wk.x + wk.w, dv.x], [dv.x + dv.w, 52]].map(([a,b]) => (

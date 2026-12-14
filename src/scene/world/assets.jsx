@@ -22,11 +22,11 @@ export function Tree({ x, y, kind = 'round', s = 1, seed = 1, winter = false, st
         <path transform={`scale(${seed % 2 ? -1 : 1} 1)`} opacity={ws.snow} style={fill('snow')}
           d="M-39 4Q-35 0 -25 0Q-21 -7 -9 -5Q3 -11 17 -4Q34 -2 37 4Q22 6 18 5Q-2 11 -39 4 M-23 10q6 -5 14 -2t-14 2" />
       )}
-      <ellipse cx="20" cy="3" rx="40" ry="9" style={fill('shadow')} />
+      <ellipse cx={20 * ws.shadowX} cy="3" rx={40 * ws.shadowStretch} ry="9" style={fill('shadow')} />
       <g className={swayCls} style={sway}>
         <g transform={seed % 2 ? 'scale(-1 1)' : undefined}>
           <Illustration name={pine ? 'fir' : winter ? 'bare' : 'maple'}
-            width={pine ? 83 : 116} height={height} className={pine || winter ? 'w-art' : 'w-art w-maple'} />
+            width={pine ? 83 : 116} height={height} className={pine || winter ? 'w-art' : `w-art w-maple maple-${seed % 3}`} />
         </g>
         {pine && ws.snow > .2 && (
           <path d="M0 -118l-9 16 10 -5 9 6Z M-5 -90l-14 11 13 -3 7 -6 13 6 -12 -11Z M-11 -57l-20 14 17 -4 10 -10Z"
@@ -149,7 +149,10 @@ export function House({ h, tvWindow = true, decor = {}, door = 12 }) {
       <Win axis="x" at={side} a={y + 1} b={y + 2.3} z={g1} h={34} />
       <Win axis="x" at={side} a={front - 2.5} b={front - 1.2} z={g1} h={34} />
       <Win axis="x" at={side} a={y + d / 2 - 0.6} b={y + d / 2 + 0.6} z={g2} h={30} />
-      {decor.lights && null}
+      {decor.lights && <>
+        <PorchLights x={x} w={gx - x} y={front + .4} z={wallH} />
+        <PorchLights x={gx + gw} w={side - gx - gw} y={front + .4} z={wallH} />
+      </>}
     </Look>
   )
 }
@@ -292,11 +295,13 @@ export function Porch({ p: pc, house, door = 12, decor = {} }) {
 // A string of warm bulbs along the porch roof's front edge
 function PorchLights({ x, w, y, z }) {
   const { p, s } = useCam()
-  const n = Math.round(w * 2.6)
+  const { uid } = useWorldState()
+  const n = Math.max(2, Math.round(w * 2.6))
   const dots = [], cord = []
   for (let i = 0; i <= n; i++) {
     const t = i / n, [px, py] = p(x - 0.2 + (w + 0.4) * t, y, z - Math.sin(Math.PI * t) * 5)
     cord.push([px, py])
+    dots.push(<circle key={`halo-${i}`} cx={px} cy={py} r={8 * s} fill={`url(#w-glow-${uid})`} style={{ opacity: 'var(--w-glow)' }} />)
     dots.push(<circle key={i} cx={px} cy={py + 1.4 * s} r={1.6 * s} className="w-bulb" style={{ fill: ['#ffd36a', '#ffb457', '#ffe39a'][i % 3], animationDelay: `${-(i % 4) * 0.6}s` }} />)
   }
   return (
@@ -358,7 +363,7 @@ export function DrivingCar({ y, x0, x1, delay, period, epoch }) {
 }
 
 // A mailbox on a wooden post, with its flag up
-export function Mailbox({ x, y }) {
+export function Mailbox({ x, y, children }) {
   const { p, s } = useCam()
   const [px, py] = p(x, y, 0)
   return (
@@ -368,6 +373,7 @@ export function Mailbox({ x, y }) {
       <rect x="-10" y="-40" width="20" height="13" rx="6" style={fill('mail')} />
       <rect x="-10" y="-40" width="20" height="4.5" rx="2.2" style={{ fill: 'rgba(255,255,255,.28)' }} />
       <rect x="-9" y="-30" width="18" height="2.4" style={{ fill: 'rgba(0,0,0,.18)' }} />
+      {children}
       <rect x="8" y="-48" width="3" height="12" style={fill('car')} />
     </g>
   )
