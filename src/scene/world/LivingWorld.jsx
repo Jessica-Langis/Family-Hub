@@ -154,7 +154,7 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
   const kind = still ? 'none' : particleKind({ season: env.season, weather: env.weather, light: env.light })
   const alt = `${dir.summary}. ${VIEWS[view].label} view.`
   return (
-    <div className={`w-world${still ? ' is-still' : ''} ${className}`} style={vars} data-view={view} data-weather={env.weather} data-light={env.light} data-season={env.season} data-dominant={dir.dominant.id} role="img" aria-label={alt}>
+    <div className={`w-world${still ? ' is-still' : ''} ${className}`} style={vars} data-view={view} data-weather={env.weather} data-light={env.light} data-daylit={env.e >= 0.14} data-season={env.season} data-dominant={dir.dominant.id} role="img" aria-label={alt}>
       {layers.map((l, i) => {
         const [x, y, w, h] = VIEWS[l.view].box
         return (

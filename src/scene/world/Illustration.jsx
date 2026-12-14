@@ -1,3 +1,4 @@
+import belongings from '../../assets/belongings.webp'
 import valley from '../../assets/valley.webp'
 import traffic from '../../assets/traffic.webp'
 import porch from '../../assets/porch.webp'
@@ -6,6 +7,12 @@ import garden from '../../assets/garden.webp'
 
 // Source rectangles in the 1536 × 1024 transparent sheets.
 const frames = {
+  pack: [belongings, '54 18 417 460'],
+  popcorn: [belongings, '545 31 435 445'],
+  blanket: [belongings, '1020 92 505 360'],
+  bike: [belongings, '17 570 490 440'],
+  cake: [belongings, '536 520 435 480'],
+  tree: [belongings, '1080 514 391 492'],
   wagon: [traffic, '215 20 1100 532'],
   sedan: [traffic, '235 553 1032 471'],
   flowers: [garden, '10 97 496 332'],

@@ -92,3 +92,6 @@
   .saver-event { flex-direction: row; gap: 10px; align-items: baseline; }
   .saver-event-time { min-width: 5em; }
 }
+
+/* Preserve the person's palette contrast over the permanent dark scrim. */
+.saver-event-time .person-tag { background: var(--surface); }

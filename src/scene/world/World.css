@@ -104,3 +104,5 @@
   0% { opacity: .8; transform: scale(.14); }
   24%, 100% { opacity: 0; transform: scale(1.2); }
 }
+/* Avoid creating a filter surface per sprite in full daylight. */
+.w-world[data-daylit=true] .w-art:where(:not(.w-maple,.w-range,[class*="orchard-"])) { filter: none; }

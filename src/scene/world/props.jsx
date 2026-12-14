@@ -25,48 +25,24 @@ const Bench = belonging('bench', 56, 40)
 const Plant = belonging('plant', 36, 40)
 const Luggage = belonging('luggage', 30, 53)
 
-const Camping = () => (
-  <g>
-    <ellipse cx="6" cy="2" rx="46" ry="10" fill="rgba(20,28,44,.2)" />
-    <polygon points="-34,0 0,-46 34,0" fill="#d96b3c" /><polygon points="0,-46 34,0 12,0" fill="#b9532c" />
-    <polygon points="-8,0 0,-22 8,0" fill="#4a2c20" />
-    <g transform="translate(46 0)"><rect x="-6" y="-18" width="12" height="16" rx="3" fill="#4d7a4d" /><path d="M-3 -18 v-5 h6 v5" stroke="#2c3a2c" strokeWidth="2" fill="none" /><circle cx="0" cy="-10" r="3" fill="var(--w-lamp)" /></g>
-    <g transform="translate(-48 0)"><path d="M-9 -2 L-6 -22 H8 L11 -2 M-6 -22 L-10 -34 M8 -22 L12 -34" stroke="#3a4a5c" strokeWidth="3" fill="none" /><rect x="-8" y="-24" width="17" height="6" fill="#6f8fb0" /></g>
-  </g>
-)
+const Camping = belonging('pack', 42, 46)
+
 const Toolbox = belonging('tools', 42, 37)
 const Books = belonging('books', 26, 21)
 const Coffee = belonging('coffee', 15, 15)
 
-const Blanket = () => (
-  <g>
-    {sh}
-    <path d="M-26 0 L-22 -14 Q0 -22 24 -14 L28 0Z" fill="#b8473a" />
-    <path d="M-24 -7 Q0 -14 26 -7 M-22 -12 Q0 -18 24 -12" stroke="#f0d9b5" strokeWidth="1.6" fill="none" />
-    <path d="M-10 -15 v15 M8 -15 v15" stroke="#f0d9b5" strokeWidth="1.2" opacity=".7" />
-  </g>
-)
+const Blanket = belonging('blanket', 36, 25)
+
 const Mug = () => (
   <g>
     <Coffee />
     <path className="w-steam" d="M-3 -22 q-3 -5 0 -9 q3 -4 0 -9" stroke="rgba(255,255,255,.7)" strokeWidth="1.8" fill="none" strokeLinecap="round" />
   </g>
 )
-const Popcorn = () => (
-  <g>
-    {sh}
-    <path d="M-14 -22 L-11 0 H11 L14 -22Z" fill="#fff" /><path d="M-9 -22 L-7 0 M-2 -22 V0 M5 -22 L4 0 M10 -22 L8 0" stroke="#d1362f" strokeWidth="3.4" />
-    <g fill="#fff6d6" stroke="#e8d28b" strokeWidth="0.8">{[[-9, -26], [-2, -29], [6, -27], [11, -24], [-5, -22], [2, -24]].map(([a, b], i) => <circle key={i} cx={a} cy={b} r="4.6" />)}</g>
-  </g>
-)
-const Cake = () => (
-  <g>
-    {sh}
-    <rect x="-20" y="-16" width="40" height="16" rx="3" fill="#f6d6e0" /><rect x="-14" y="-28" width="28" height="12" rx="3" fill="#fff3ec" />
-    <path d="M-20 -16 q5 6 10 0 q5 6 10 0 q5 6 10 0 q5 6 10 0" fill="#e86a9a" /><rect x="-1.5" y="-38" width="3" height="10" fill="#4ca0e0" />
-    <ellipse className="w-flame" cx="0" cy="-41" rx="2.6" ry="4" fill="#ffcf5a" />
-  </g>
-)
+const Popcorn = belonging('popcorn', 26, 27)
+
+const Cake = belonging('cake', 32, 35)
+
 const Presents = () => (
   <g>
     {sh}
@@ -84,15 +60,8 @@ const Balloons = () => (
   </g>
 )
 const Pumpkin = () => (<g>{sh}<ellipse cx="-8" cy="-9" rx="12" ry="10" fill="#e0782a" /><ellipse cx="9" cy="-8" rx="10" ry="9" fill="#d96a1f" /><rect x="-10" y="-22" width="3" height="5" fill="#5a7a2a" /></g>)
-const Tree = () => (
-  <g>
-    {sh}
-    <rect x="-3" y="-8" width="6" height="8" fill="#6b4a2c" />
-    <polygon points="0,-78 -20,-40 20,-40" fill="#2e7a4a" /><polygon points="0,-60 -26,-18 26,-18" fill="#2a6c42" /><polygon points="0,-40 -32,-6 32,-6" fill="#265f3a" />
-    {[[-8, -50, '#ffcf5a'], [8, -34, '#ff7a6a'], [-14, -22, '#7ad0ff'], [10, -18, '#ffcf5a'], [0, -66, '#ff7a6a']].map(([a, b, c], i) => <circle key={i} className="w-bulb" style={{ animationDelay: `${-i * 0.5}s` }} cx={a} cy={b} r="2.6" fill={c} />)}
-    <path d="M0 -84 l2 5 5 .5 -4 3.5 1.2 5 -4.2 -2.8 -4.2 2.8 1.2 -5 -4 -3.5 5 -.5Z" fill="#ffd95a" />
-  </g>
-)
+const Tree = belonging('tree', 49, 62)
+
 const Bunting = () => (
   <g>
     <path d="M-40 -30 Q0 -14 40 -30" stroke="#6a6f78" strokeWidth="1.4" fill="none" />
@@ -113,7 +82,7 @@ const Chair = () => (
     <path d="M-18 -14 H18" stroke="#8a5a34" strokeWidth="3.4" />
   </g>
 )
-const Bike = () => (<g>{sh}<circle cx="-14" cy="-10" r="10" fill="none" stroke="#2b3138" strokeWidth="2.4" /><circle cx="14" cy="-10" r="10" fill="none" stroke="#2b3138" strokeWidth="2.4" /><path d="M-14 -10 L-2 -26 H8 L14 -10 M-2 -26 L2 -10 H-14 M8 -26 l-2 -6 h6" stroke="#3b8fd9" strokeWidth="2.6" fill="none" /></g>)
+const Bike = belonging('bike', 59, 52)
 
 export const PROPS = {
   duffel: Duffel, shoes: Shoes, headgear: Headgear, bench: Bench, luggage: Luggage, camping: Camping, toolbox: Toolbox,

@@ -95,7 +95,7 @@ export const PROPERTY = {
     'porch-door': { x: 11.9, y: 13.9, z: 9 },
     'porch-left': { x: 10.5, y: 13.7, z: 9 },
     'porch-right': { x: 13.0, y: 13.7, z: 9 },
-    'porch-far': { x: 13.0, y: 13.0, z: 9 },
+    'porch-far': { x: 12.15, y: 13.15, z: 9 },
     'porch-bench': { x: 10.6, y: 12.65, z: 9 },
     'porch-plant': { x: 13.4, y: 12.75, z: 9 },
     steps: { x: 11.9, y: 15.7, z: 0 },

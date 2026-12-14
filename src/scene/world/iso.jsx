@@ -82,7 +82,7 @@ export function Box({ x, y, w, d, h, z = 0, top = 'trim', left = 'wall-l', right
 // Lap siding: faint horizontal lines on a wall (a hint of texture, no more)
 export function Siding({ axis = 'y', at, a, b, z0, z1, gap = 8 }) {
   const { detail } = useCam()
-  if (detail === 'far') return null
+  if (detail === "far") gap *= 1.5
   const P = (u, z) => (axis === 'y' ? [u, at, z] : [at, u, z])
   const lines = []
   for (let z = z0 + gap; z < z1 - 2; z += gap) lines.push(<Ln key={z} a={P(a, z)} b={P(b, z)} color="rgba(12,24,44,.11)" />)
@@ -205,7 +205,7 @@ export function Win({ axis = 'y', at, a, b, z, h = 26, lit = true, tv = false, s
   const inset = [P(a + f, z + 3), P(b - f, z + 3), P(b - f, z + h - 3), P(a + f, z + h - 3)]
   const glint = [P(a + f, z + h - 3), P(a + f + (b - a) * 0.38, z + h - 3), P(a + f, z + h * 0.42)]
   const bars = []
-  if (detail !== 'far') {
+  if (panes > 0) {
     for (let i = 1; i < panes; i++) { const u = a + f + (b - a - 2 * f) * (i / panes); bars.push([P(u, z + 3), P(u, z + h - 3)]) }
     bars.push([P(a + f, z + h / 2), P(b - f, z + h / 2)])
   }
@@ -221,7 +221,7 @@ export function Win({ axis = 'y', at, a, b, z, h = 26, lit = true, tv = false, s
           <Poly p={inset} f="lamp" className={tv ? 'w-tv' : 'w-lit'} style={tv ? undefined : { fill: `url(#w-window-${uid})` }} />
         </g>
       )}
-      {bars.map(([a2, b2], i) => { const [x1, y1] = p(...a2), [x2, y2] = p(...b2); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: `var(--w-${trim})`, strokeWidth: 1.5 * Math.max(1, Math.sqrt(s)) }} /> })}
+      {bars.map(([a2, b2], i) => { const [x1, y1] = p(...a2), [x2, y2] = p(...b2); return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} style={{ stroke: `var(--w-${trim})`, strokeWidth: (detail === "far" ? 1 : 1.5) * Math.max(1, Math.sqrt(s)) }} /> })}
       {sill && <Poly p={[P(a - f, z), P(b + f, z), P(b + f, z - 3), P(a - f, z - 3)]} f="trim" />}
     </g>
   )
