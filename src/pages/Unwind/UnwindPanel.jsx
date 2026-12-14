@@ -1,3 +1,4 @@
+import CollectionArt from '../../components/CollectionArt/CollectionArt'
 import { useMemo, useState } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import AsOf from '../../components/AsOf/AsOf'
@@ -111,6 +112,7 @@ export default function UnwindPanel() {
       <div className="as-scroll" data-fit-scroll>
         {/* ── Tonight's Pick ── */}
         <div className="un-pick-card">
+          <CollectionArt scene="cinema" />
           {planned ? (
             <>
               <span className="un-kicker"><Icon name="sparkle" size="1em" /> Tonight's plan</span>

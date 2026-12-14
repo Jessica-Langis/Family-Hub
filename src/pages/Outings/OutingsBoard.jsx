@@ -1,3 +1,4 @@
+import CollectionArt, { outingArt } from '../../components/CollectionArt/CollectionArt'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import EmptyState from '../../components/EmptyState/EmptyState'
 import Icon from '../../components/Icon/Icon'
@@ -48,6 +49,7 @@ function AdventureCard({ card, onOpen, onPlan, onInterest, onSave, onNotToday })
   return (
     <div className="out-card" style={{ '--tint': category.tint }}>
       <button type="button" className="out-card-body" onClick={() => onOpen(a)}>
+        <CollectionArt scene={outingArt(a.name, category.label)} />
         <span className="out-card-top">
           <img className="out-card-icon" src={category.icon} alt="" />
           <span className="out-card-theme">{theme}</span>

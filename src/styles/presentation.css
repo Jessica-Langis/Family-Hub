@@ -25,10 +25,6 @@ button:enabled:active { filter: brightness(.92); }
 @media (max-width: 640px) {
   .sh-big-name, .as-switch-btn, .out-view { min-height: 44px; }
 }
-.saver .saver-scrim {
-  background: linear-gradient(180deg,#0c1b308a,transparent 26%, transparent 56%,#071525e8);
-}
-.saver-cw, .saver-event-time { font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
 .rc-landing { gap: 1.3em; }
 .rc-land-row { gap: .65em; }
 .rc-land-row .rc-land-card { background: linear-gradient(140deg,var(--surface),var(--surface2)); padding: .85em; }
@@ -92,4 +88,33 @@ button:enabled:active { filter: brightness(.92); }
   .out-page .out-views { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
   .out-views .out-view { min-width: 0; padding: 5px 8px; white-space: normal; }
   .out-view small { overflow-wrap: anywhere; }
+}
+
+/* Shared controls and section hierarchy for the five workspaces. */
+.collection-art { display: block; flex: none; width: 100%; overflow: hidden; }
+.section-header .add-btn, .wp-actions .wp-btn, .out-card-actions .out-btn {
+  min-height: var(--tap); padding-inline: .75em; border-radius: 10px;
+}
+:is(.section-header .add-btn,.rc-chip,.as-chip,.wp-btn,.out-btn,.wr-prep-step):enabled:hover {
+  border-color: var(--accent);
+}
+:is(.as-switch,.out-views) { gap: 5px; background: color-mix(in srgb,var(--bg) 70%,var(--surface2)); }
+:is(.as-switch .as-switch-btn,.out-views .out-view) {
+  min-height: 46px; font-weight: 600;
+}
+.as-switch .as-switch-btn.is-on, .out-views .out-view.is-on {
+  color: var(--accent); background: color-mix(in srgb,var(--accent) 13%,var(--surface));
+  border-color: color-mix(in srgb,var(--accent) 55%,transparent);
+}
+.out-views .out-view.is-on small { color: var(--text); }
+:is(.as-quick,.rc-search-wrap):focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
+:is(.overlay-box,.fun-overlay-box,.rc-overlay-box) {
+  background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: 18px; box-shadow: 0 20px 60px #0006;
+}
+:is(.as-empty,.rc-empty,.reminder-empty,.empty-state) { color: var(--muted); line-height: 1.5; }
+@media (max-width: 640px) {
+  :is(.as-input,.as-select,.rc-input,.overlay-input,.rc-textarea,.out-form input) { font-size: 16px; }
+  .section-header-left { flex-wrap: wrap; }
+  .section-header .add-btn { padding-inline: .55em; }
 }

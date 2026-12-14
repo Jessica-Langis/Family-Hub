@@ -44,3 +44,30 @@
 .wl-occasion.is-on, .wl-occasion:not(:disabled):hover { border-color: var(--accent4); }
 .wishlists-cell.is-focus .panel { outline: 3px solid var(--accent4); outline-offset: -3px; }
 @media (max-width: 640px) { .wishlists-page { height: auto; } }
+
+.wishlists-page .wl-occasion { gap: .8em; padding: .65em 1em; }
+.wl-occasion span { gap: .18em; }
+.wl-occasion .icon { width: 1.45em; height: 1.45em; }
+.wishlists-cell .wishlist-panel[data-person] {
+  border: 1px solid color-mix(in srgb,var(--person) 35%,var(--surface));
+  background: linear-gradient(145deg,color-mix(in srgb,var(--person) 6%,var(--surface)),var(--surface) 55%);
+}
+.wishlists-cell .wishlist-panel[data-person] .section-header {
+  padding: .8em 1em; border-radius: 0; background: transparent;
+}
+.wishlist-panel .section-title { display: inline-flex; align-items: center; gap: .6em; font-size: var(--fs-lg); }
+.wl-initial {
+  display: grid; place-items: center; border-radius: 50%; font: 700 1.1em/1 Georgia,serif;
+  width: 2em; height: 2em; flex: none; color: var(--person);
+  background: color-mix(in srgb,var(--person) 15%,var(--surface2));
+  border: 1px solid color-mix(in srgb,var(--person) 52%,transparent);
+}
+.wishlist-panel .section-badge { color: var(--person); font-weight: 700; }
+.wishlist-panel .section-header .add-btn { color: var(--person); background: var(--surface2); }
+.wishlist-panel .reminder-item { padding: .5em .75em; gap: .7em; }
+.wishlist-panel .reminder-text { font-size: var(--fs-md); line-height: 1.4; }
+.wishlist-panel .empty-state .icon { color: var(--person); opacity: .8; }
+@media (max-width: 640px) {
+  .wishlists-cell .wishlist-panel[data-person] .section-header { padding: .55em .75em; }
+  .wishlists-page .wishlists-content { gap: 14px; }
+}
