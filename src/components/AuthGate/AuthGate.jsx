@@ -21,8 +21,9 @@ export default function AuthGate({ children }) {
   if (SKIP_AUTH) return children
 
   const [session, setSession] = useState(() => getStoredSession())
-  const [status, setStatus]   = useState('idle') // idle | verifying | denied | error
+  const [status, setStatus]   = useState('idle') // idle | verifying | denied | failed | error
   const [deniedEmail, setDeniedEmail] = useState('')
+  const [failReason, setFailReason]   = useState('')
   const buttonRef = useRef(null)
 
   const handleCredential = useCallback(async (response) => {
@@ -37,6 +38,11 @@ export default function AuthGate({ children }) {
         const stored = storeSession({ token: data.session, expiresAt: data.expiresAt, email: data.email })
         setSession(stored)
         setStatus('idle')
+      } else if (data.error) {
+        // The script refused for a reason other than the allowlist (wrong
+        // CLIENT_ID, missing Sessions tab, bad token, script crash) — show it
+        setFailReason(String(data.error))
+        setStatus('failed')
       } else {
         setDeniedEmail(data.email || '')
         setStatus('denied')
@@ -99,6 +105,9 @@ export default function AuthGate({ children }) {
           <div className="authgate-denied">
             {deniedEmail || 'That account'} isn't on the family list. Ask Jessica to add it.
           </div>
+        )}
+        {status === 'failed' && (
+          <div className="authgate-denied">Sign-in was refused: {failReason}</div>
         )}
         {status === 'error' && (
           <div className="authgate-denied">Something went wrong verifying sign-in — try again.</div>
