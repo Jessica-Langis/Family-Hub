@@ -725,6 +725,18 @@ test('the screensaver is the same world, closer, with only the quiet information
   expect(band.y).toBeGreaterThan(400)
 })
 
+test('the screensaver separates today from dated upcoming events', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'wall display')
+  await page.goto('./?saver=1&now=2026-12-15T06:28:00')
+  const today = page.locator('.saver-today')
+  const upcoming = page.locator('.saver-upcoming')
+  await expect(today).toContainText('Dentist Appointment')
+  await expect(upcoming).toContainText('Family Movie Night')
+  await expect(upcoming.locator('time').first()).toHaveAttribute('datetime', '2026-12-17')
+  await expect(today).not.toContainText('Family Movie Night')
+  expect((await upcoming.boundingBox()).x).toBeGreaterThan((await today.boundingBox()).x)
+})
+
 test('the screensaver paints each season', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the screensaver is for the wall screen')
   for (const season of ['spring', 'summer', 'fall', 'winter']) {
