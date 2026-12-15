@@ -32,20 +32,14 @@ const idleMs = () => {
 }
 const enabled = () => preview('saver') === '1' || parseFloat(preview('idle')) > 0 || (MINUTES > 0 && window.innerWidth > 640)
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']
-// More than this and the rest become "+N more": the band is one row, and
-// three keeps each title big enough to read across the room
-const MAX_EVENTS = 3
+const dateLabel = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
-// What's left today (an event drops off once it ends, or an hour after it
-// starts when it has no end time), all-day first. Once today is done,
-// tomorrow's. From the shared reading of the calendar (family/context.js).
-function eventsToShow(ctx) {
-  const allDayFirst = list => [...list.filter(e => !e.time), ...list.filter(e => e.time)]
-  const today = ctx.remaining.filter(e => !e.routine)
-  const tomorrow = ctx.tomorrow.filter(e => !e.routine)
-  if (today.length) return { label: 'Today', events: allDayFirst(today) }
-  if (tomorrow.length) return { label: 'Tomorrow', events: allDayFirst(tomorrow) }
-  return { label: 'Today', events: [] }
+// Reserve one slot for the next major event even on a busy calendar.
+function upcomingEvents(ctx) {
+  const future = ctx.comingUp.filter(e => e.date > ctx.todayStr && e.kind !== 'holiday')
+  const first = future[0]
+  const second = future.slice(1).find(e => e.event?.major) || future[1]
+  return [first, second].filter(Boolean)
 }
 
 export default function Screensaver() {
@@ -96,17 +90,27 @@ export default function Screensaver() {
 function SaverContent({ shift, onClose }) {
   const { ctx } = useFamilyContext()
   const world = useWorld('saver')
-  // What's left today (an event drops off once it ends). Once today is
-  // done, tomorrow's. Routine things (practice, bins) stay off.
-  const { label, events } = eventsToShow(ctx)
-  const shown = events.slice(0, MAX_EVENTS)
+  const events = ctx.remaining.filter(e => !e.routine && e.date === ctx.todayStr)
+    .sort((a, b) => Number(!!a.time) - Number(!!b.time))
+  const shown = events.slice(0, 3)
   const more = events.length - shown.length
-  // No chores, nudges or the next-event line (the band already has it)
+  const upcoming = upcomingEvents(ctx)
   const lines = saverMessages({ ...ctx, attention: [], next: null, opportunities: [], sundayOpen: false }, events)
   const dinner = lines.find(m => m.tone === 'dinner')
-  const notes = lines.filter(m => m.tone !== 'dinner').slice(0, 2)
+  const tomorrowDinner = ctx.tc.hour >= 19.5 && ctx.dinner.tomorrow
+  const notes = lines.filter(m => m.id === 'occasion' || m.id === 'tourney-done' || (m.id === 'tourney' && ctx.tourney?.today))
+  const hasFuture = upcoming.length > 0 || (tomorrowDinner && dinner)
   // When to leave, next to a tournament's start time in the band
-  const leaveFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.leave && x.state === 'before')?.leave.time
+  const tournamentFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.state === 'before')
+  const leaveFor = ev => tournamentFor(ev)?.leave?.time
+  const detailsFor = ev => {
+    const match = ev.event && tournamentFor(ev.event)
+    if (!match) return ''
+    return [
+      match.leave && `Leave ${shortTime(match.leave.time)}`,
+      match.dayIn === 1 && match.prep && `Packing ${match.prep.done} of ${match.prep.total}`,
+    ].filter(Boolean).join(' · ')
+  }
   // A departure within the hour grows
   const soon = ctx.tourney?.today && ctx.tourney.state === 'before' && ctx.tourney.leave
   const offsets = [[0, 0], [10, 6], [20, 0], [10, -6], [0, 6], [16, -4]]
@@ -122,32 +126,51 @@ function SaverContent({ shift, onClose }) {
         <ClockWeather size="xl" date className="saver-cw on-scene" />
 
         <div className={`saver-events${soon ? ' is-soon' : ''}`}>
-          <div className="saver-events-head">
-            <span className="saver-events-label">{label}</span>
-            {notes.map(m => (
-              <span key={m.id} className={`saver-note is-${m.tone}`}>
-                {m.text}{m.sub && <small>{m.sub}</small>}
-              </span>
-            ))}
-          </div>
-          {shown.length === 0 ? (
-            <div className="saver-events-empty">No upcoming highlights</div>
-          ) : (
-            <div className="saver-events-row" data-count={shown.length + (more > 0 ? 1 : 0)}>
-              {shown.map((ev, i) => (
-                <div className="saver-event" key={i}>
-                  <span className="saver-event-time">
-                    {leaveFor(ev) && <span className="saver-leave">Leave {shortTime(leaveFor(ev))} ·</span>}
-                    {!ev.time ? 'All day' : shortTime(ev.time)}
-                    {ev.person && <PersonTag name={ev.person} />}
-                  </span>
-                  <span className="saver-event-title">{ev.title}</span>
+          <section className="saver-today" aria-label="Today">
+            <div className="saver-events-head">
+              <span className="saver-events-label">Today</span>
+              {notes.map(m => (
+                <span key={m.id} className={`saver-note is-${m.tone}`}>
+                  {m.text}{m.sub && <small>{m.sub}</small>}
+                </span>
+              ))}
+            </div>
+            {shown.length === 0 ? (
+              <div className="saver-events-empty">No more highlights today</div>
+            ) : (
+              <div className="saver-events-row" data-count={shown.length}>
+                {shown.map((ev, i) => (
+                  <div className="saver-event" key={i}>
+                    <span className="saver-event-time">
+                      {leaveFor(ev) && <span className="saver-leave">Leave {shortTime(leaveFor(ev))} ·</span>}
+                      {!ev.time ? 'All day' : shortTime(ev.time)}
+                      {ev.person && <PersonTag name={ev.person} />}
+                    </span>
+                    <span className="saver-event-title">{ev.title}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {more > 0 && <div>+{more} more today</div>}
+            {dinner && !tomorrowDinner && <div className="saver-dinner">{dinner.text}</div>}
+          </section>
+          {hasFuture && (
+            <section className="saver-upcoming" aria-label="Coming up">
+              <div className="saver-events-label">Coming up</div>
+              {upcoming.map(ev => (
+                <div className="saver-future" key={ev.date + ev.title}>
+                  <time dateTime={ev.date}>
+                    {ev.date === ctx.tomorrowStr && 'Tomorrow · '}
+                    {dateLabel.format(new Date(ev.date + 'T12:00:00'))}
+                    {ev.time && ` · ${shortTime(ev.time)}`}
+                  </time>
+                  <strong>{ev.title}</strong>
+                  {detailsFor(ev)}
                 </div>
               ))}
-              {more > 0 && <div className="saver-event is-more">+{more} more</div>}
-            </div>
+              {tomorrowDinner && dinner && <div className="saver-dinner">{dinner.text}</div>}
+            </section>
           )}
-          {dinner && <div className="saver-dinner">{dinner.text}</div>}
         </div>
       </div>
     </div>
