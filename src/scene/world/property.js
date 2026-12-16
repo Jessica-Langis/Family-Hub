@@ -105,6 +105,7 @@ export const PROPERTY = {
     'vehicle-side': { x: 14.9, y: 15.6, z: 0 },
     'vehicle-back': { x: 19.15, y: 15.6, z: 0 },
     mailbox: { x: 14.0, y: 16.0, z: 0 },
+    curb: { x: 10.25, y: 17.15, z: 0 }, // curb strip left of the front walk
     garage: { x: 19.55, y: 12.55, z: 0 },
   },
 }

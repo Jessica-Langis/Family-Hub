@@ -129,8 +129,8 @@ export function direct({ ctx, moments = {}, now = ctx?.t || new Date(), force = 
   // Small everyday things
   // The schedule says which bins (green garbage every week, blue recycling
   // every other); otherwise a calendar garbage day or chore shows both
-  if (moments.binNight) put(moments.binNight.recycling ? 'bins' : 'garbageBin', 'garage', { scale: 0.9 })
-  else if (moments.garbage || moments.binsOut) put('bins', 'garage', { scale: 0.9 })
+  if (moments.binNight) put(moments.binNight.recycling ? 'bins' : 'garbageBin', 'curb', { scale: 0.9 })
+  else if (moments.garbage || moments.binsOut) put('bins', 'curb', { scale: 0.9 })
   if (moments.groceryBags) putAny('groceries', ['steps'], { scale: 0.85 })
   if (moments.popcorn || moments.watchNight) { /* from And Stuff: counted with movie night */ }
   // The porch is never empty: a chair and a plant
