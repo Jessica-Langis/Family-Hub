@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { collectionOn } from './collection'
+import { collectionOn, binsOutAt } from './collection'
 import { deriveContext, saverMessages } from './context'
 import { sundayDigest } from './intelligence'
 import { setNow, realTime, allDay, calDays } from '../test/helpers'
@@ -39,6 +39,17 @@ describe('garbage and recycling night', () => {
     // Given Needs Attention too, still one line for the night
     const full = saverMessages(deriveContext({}, [], setNow('2026-12-22T18:00')))
     expect(full.filter(l => /out tonight/.test(l.text))).toHaveLength(1)
+  })
+
+  it('puts the bins out in the scene from Tuesday evening until Thursday morning', () => {
+    const out = iso => binsOutAt(new Date(iso))
+    expect(out('2026-12-22T16:59')).toBe(false)
+    expect(out('2026-12-22T17:00')).toBe(true)
+    expect(out('2026-12-23T00:30')).toBe(true)
+    expect(out('2026-12-23T23:59')).toBe(true)
+    expect(out('2026-12-24T04:59')).toBe(true)
+    expect(out('2026-12-24T05:00')).toBe(false)
+    expect(out('2026-12-21T20:00')).toBe(false)
   })
 
   it('is in the Sunday digest for the week ahead', () => {

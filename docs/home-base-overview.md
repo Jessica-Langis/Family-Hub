@@ -90,7 +90,7 @@ The top bar has no title, clock or text. It is a wide, animated, hand-painted pi
 - **Ambient motion.** Chimney smoke, twinkling holiday lights, swaying trees, drifting leaves and blossoms.
 
 **"Calendar moments" drawn into the picture**
-- Bins at the curb on garbage day.
+- Bins at the curb from Tuesday 5 PM until 5 AM Thursday (the garbage schedule below), or on a calendar garbage day.
 - The truck loaded on tournament morning, and duffel bags by the door the night before.
 - Balloons on the mailbox for a birthday.
 - December: lights, wreath, and a twinkling Christmas tree in the window.
@@ -309,7 +309,7 @@ Candidates, with their urgency score (0–100):
 | Trip within 5 days: "time to start getting ready" | 40 |
 | Birthday within 10 days, with how many ideas are on that person's wishlist | 30–66, rising as it gets closer |
 
-**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar: garbage every Tuesday night; recycling every other Tuesday night, in step with Dec 22, 2026 (so Dec 22, Jan 5, Jan 19…). Uses the device's local date, so clock changes don't shift it. It shows in three places, all from the same rule: Needs Attention all day Tuesday, the screensaver on Tuesday evenings, and the Sunday digest ("The week ahead" in Planning) as "Garbage and recycling: Tuesday night". To change the night or the recycling week, edit `COLLECTION` in that file.
+**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar: garbage every Tuesday night; recycling every other Tuesday night, in step with Dec 22, 2026 (so Dec 22, Jan 5, Jan 19…). Uses the device's local date, so clock changes don't shift it. The scene's bins follow the same nights: out from Tuesday 5 PM, all of Wednesday, gone at 5 AM Thursday. The reminder shows in three places, all from the same rule: Needs Attention all day Tuesday, the screensaver on Tuesday evenings, and the Sunday digest ("The week ahead" in Planning) as "Garbage and recycling: Tuesday night". To change the night or the recycling week, edit `COLLECTION` in that file.
 | Thursday–Saturday: "Sunday has no plan yet". Soft. | 22 |
 
 ### Tile: Coming Up
