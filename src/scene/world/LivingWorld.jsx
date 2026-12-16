@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { makeCam, CamProvider, WorldContext } from './iso'
 import { Backdrop, Ground } from './Backdrop'
 import { House, Garage, Porch, Vehicle, DrivingCar, Mailbox, Neighbor, Tree, Shrub, Bed, Hedge, Fence } from './assets'
@@ -30,6 +30,42 @@ export const VIEWS = {
 }
 const CAM_CACHE = {}
 const camFor = view => (CAM_CACHE[view] ||= makeCam(CAMS[view]))
+
+// The same curb point projects lower in the closer cameras. Pan the whole
+// drawing just enough to clear the live schedule, including wrapped titles.
+// Each crossfade layer measures against its own SVG, before the pan.
+function CurbFrame({ view, active, children }) {
+  const frame = useRef(null)
+  useLayoutEffect(() => {
+    if (!active) return
+    const group = frame.current
+    const svg = group.ownerSVGElement
+    const host = svg.closest('.gl-stage, .saver')
+    const bar = host?.querySelector('.gl-ribbon, .saver-events')
+    const cam = camFor(view)
+    const { x, y } = PROPERTY.slots.curb
+    const [cx, cy] = cam.p(x, y)
+    function fit() {
+      const matrix = svg.getScreenCTM()
+      if (!matrix?.a) return
+      const rect = svg.getBoundingClientRect()
+      const bottom = Math.min(rect.bottom, bar?.getBoundingClientRect().top ?? rect.bottom)
+      const edge = Math.max(0, rect.left)
+      const dx = Math.max(0, (edge - matrix.e) / matrix.a + 26 * cam.s - cx)
+      const dy = Math.min(0, (bottom - matrix.f - 12) / matrix.d - cy - 10 * cam.s)
+      group.setAttribute('transform', `translate(${dx} ${dy})`)
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(svg)
+    if (bar) observer.observe(bar)
+    return () => {
+      observer.disconnect()
+      group.removeAttribute('transform')
+    }
+  }, [active, view])
+  return <g ref={frame}>{children}</g>
+}
 
 function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
   const P = PROPERTY
@@ -77,7 +113,8 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
     if (!s || !Art) return null
     const [px, py] = cam.p(s.x, s.y, s.z)
     // belongings grow with the camera, and a little more in the wider views
-    const k = (p.scale || 1) * cam.s * (p.base ? 0.95 : 0.8 * cam.boost * Math.max(emphasis, focusScale))
+    const size = p.slot === 'curb' ? cam.boost : p.base ? 0.95 : 0.8 * cam.boost * Math.max(emphasis, focusScale)
+    const k = (p.scale || 1) * cam.s * size
     return <g key={`${p.id}${i}`} className="w-prop" data-prop={p.id} transform={`translate(${px} ${py}) scale(${k})`}><Art /></g>
   }
   add('house', P.house.x + P.house.w + P.house.y + P.house.d + 1.2, (
@@ -159,7 +196,9 @@ export default function LivingWorld({ env, dir, sky, view = 'neighborhood', moti
         const [x, y, w, h] = VIEWS[l.view].box
         return (
           <svg key={l.id} data-view={l.view} className={`w-layer${i > 0 ? ' is-new' : ''}`} viewBox={`${x} ${y} ${w} ${h}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
-            <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} emphasis={emphasis} />
+            <CurbFrame view={l.view} active={dir.props.some(p => p.slot === 'curb')}>
+              <Scene uid={`u${l.id}`} env={env} dir={dir} sky={sky} view={l.view} season={env.season} epoch={epoch} emphasis={emphasis} />
+            </CurbFrame>
           </svg>
         )
       })}
