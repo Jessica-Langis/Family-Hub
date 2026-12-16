@@ -127,10 +127,10 @@ The whole page's accent colors also shift slightly with the season and the time 
 **Layout**
 - **Top right:** a very large clock (about a fifth of the screen height) and the date. It's sized to read from about 15 ft on a 15" screen.
 - **Everything else** sits in one band across the bottom, over the street:
-  - **Left:** "TODAY", plus up to two "big picture" lines under it. Examples: "Tournament Saturday", "Happy Birthday!", a tournament's leave-by time.
+  - **Left:** "TODAY", plus up to two "big picture" lines under it. Examples: "Tournament Saturday", "Happy Birthday!", a tournament's leave-by time, and on Tuesday evenings (from 5 PM) "Garbage out tonight" or "Garbage and recycling out tonight".
   - **Middle:** what's left of today's events, up to 3, each with its time and person tag, then "+N more". An event drops off once it ends, or an hour after it starts if it has no end time. Once today is done, the band shows tomorrow's events, labeled "Nothing else today · Tomorrow".
   - **Right:** tonight's dinner, the short forecast with high and low, and the next sunrise or sunset.
-- **Kept off on purpose:** chores, overdue tasks, reminders, and the family's "lately" description. Guests walking in can see this screen.
+- **Kept off on purpose:** chores, overdue tasks, reminders (except the Tuesday-evening bins line), and the family's "lately" description. Guests walking in can see this screen.
 
 **Behavior**
 - One tap anywhere closes it, and that tap is used up, so it never presses whatever was underneath.
@@ -299,7 +299,7 @@ Candidates, with their urgency score (0–100):
 |---|---|
 | Tournament packing incomplete, within 2 days ("Wenatchee tournament: packed 9 of 14") | 92 today, 80 tomorrow, 58 two days out |
 | Dinner prep reminders | 85 when urgent, 55 otherwise |
-| Bins to the curb (garbage day, or the evening before) | 78 in the evening, 60 otherwise |
+| Bins out tonight, every Tuesday: "Garbage out tonight", or "Garbage and recycling out tonight" on recycling weeks (see below). On other days, a garbage event on the calendar: "Bins to the curb" (that day, or the evening before). Never both for the same night. | 78 in the evening, 60 otherwise |
 | No leave time set for a tournament this week | 75 within a day, 48 otherwise |
 | Same person double-booked | 72 today, 52 later |
 | Overdue tasks | 70 |
@@ -308,6 +308,8 @@ Candidates, with their urgency score (0–100):
 | For a planned dinner: "check for chicken, cream, mushrooms". Never says something is missing, since the app can't see the pantry. Notes what's already on the grocery list. Before 2 PM it covers tonight's dinner, after that tomorrow's. Soft. | 40–44 |
 | Trip within 5 days: "time to start getting ready" | 40 |
 | Birthday within 10 days, with how many ideas are on that person's wishlist | 30–66, rising as it gets closer |
+
+**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar: garbage every Tuesday night; recycling every other Tuesday night, in step with Dec 22, 2026 (so Dec 22, Jan 5, Jan 19…). Uses the device's local date, so clock changes don't shift it. It shows in three places, all from the same rule: Needs Attention all day Tuesday, the screensaver on Tuesday evenings, and the Sunday digest ("The week ahead" in Planning) as "Garbage and recycling: Tuesday night". To change the night or the recycling week, edit `COLLECTION` in that file.
 | Thursday–Saturday: "Sunday has no plan yet". Soft. | 22 |
 
 ### Tile: Coming Up

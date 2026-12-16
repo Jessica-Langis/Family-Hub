@@ -98,7 +98,7 @@ function SaverContent({ shift, onClose }) {
   const lines = saverMessages({ ...ctx, attention: [], next: null, opportunities: [], sundayOpen: false }, events)
   const dinner = lines.find(m => m.tone === 'dinner')
   const tomorrowDinner = ctx.tc.hour >= 19.5 && ctx.dinner.tomorrow
-  const notes = lines.filter(m => m.id === 'occasion' || m.id === 'tourney-done' || (m.id === 'tourney' && ctx.tourney?.today))
+  const notes = lines.filter(m => m.id === 'occasion' || m.id === 'collection' || m.id === 'tourney-done' || (m.id === 'tourney' && ctx.tourney?.today))
   const hasFuture = upcoming.length > 0 || (tomorrowDinner && dinner)
   // When to leave, next to a tournament's start time in the band
   const tournamentFor = ev => ctx.tournaments.find(x => x.t.summary === ev.summary && x.t.date === ev.date && x.state === 'before')
