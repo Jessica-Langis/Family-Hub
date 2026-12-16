@@ -9,10 +9,13 @@ import { dateParts } from '../utils/calendar'
 // so a DST change never shifts the fortnight. At a Glance (Needs
 // Attention), the screensaver (Tuesday evenings) and the Sunday digest all
 // ask collectionOn() — one answer, never two reminders for one night.
+// The scene's bins (binsOutAt) follow the same nights.
 
 export const COLLECTION = {
   dow: 2,                          // Tuesday
   recyclingAnchor: '2026-12-22',   // a recycling Tuesday; every 14 days from it
+  binsOutHour: 17,                 // bins appear in the scene that evening…
+  binsInHour: 5,                   // …and are gone this hour, two mornings later (Thursday)
 }
 
 const toDate = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d) }
@@ -28,4 +31,13 @@ export function collectionOn(ds) {
     recycling,
     label: recycling ? 'Garbage and recycling' : 'Garbage',
   }
+}
+
+// Are the bins out at the curb at moment `t`? From the collection night's
+// evening, all the next day, until early the morning after that
+// (Tuesday 5 PM → Thursday 5 AM).
+export function binsOutAt(t) {
+  const h = t.getHours()
+  const daysAgo = k => collectionOn(new Date(t.getFullYear(), t.getMonth(), t.getDate() - k))
+  return !!((daysAgo(0) && h >= COLLECTION.binsOutHour) || daysAgo(1) || (daysAgo(2) && h < COLLECTION.binsInHour))
 }

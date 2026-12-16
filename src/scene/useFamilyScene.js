@@ -3,6 +3,7 @@ import { dateParts, evSummary, classifyEvent, getDayDiff } from '../utils/calend
 import { collectTournaments, tournamentForGlance } from '../utils/wrestling'
 import useFamilyData, { useTick } from '../family/useFamilyData'
 import { isEatingOut, now as ctxNow } from '../family/context'
+import { binsOutAt } from '../family/collection'
 import { preview, seasonOf } from './sky'
 import { sceneOf, categoryOf, isDoneNow } from '../pages/Unwind/householdRules'
 
@@ -134,10 +135,11 @@ export function familyMoments(data, t = ctxNow()) {
   const events = day => (data?.calDays || []).find(d => dayDiff(d.date) === day)?.events || []
   const titles = day => events(day).map(evSummary)
 
-  // Garbage day: on the calendar today (or tomorrow, from 3 PM), or an
-  // unfinished chore due today about the bins
+  // Garbage day: the Tuesday schedule (out from Tuesday evening until
+  // Thursday morning, family/collection.js), on the calendar today (or
+  // tomorrow, from 3 PM), or an unfinished chore due today about the bins
   const choreBins = (data?.chores || []).some(c => !c.done && RE.garbage.test(c.name) && String(c.dueDate || '').slice(0, 10) === today)
-  if (titles(0).some(s => RE.garbage.test(s)) || (hour >= 15 && titles(1).some(s => RE.garbage.test(s))) || choreBins) m.garbage = true
+  if (titles(0).some(s => RE.garbage.test(s)) || (hour >= 15 && titles(1).some(s => RE.garbage.test(s))) || choreBins || binsOutAt(t)) m.garbage = true
 
   // Tournament today → the truck is loaded; tomorrow, from 5 PM → bags by the door
   const tournaments = collectTournaments(data?.calDays)
