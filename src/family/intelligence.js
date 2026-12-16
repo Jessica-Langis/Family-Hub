@@ -1,5 +1,6 @@
 import { dateParts, DAY_ABBR, DAY_NAMES, shortTime } from '../utils/calendar'
 import { freeDay, FREE_TIME } from './freeTime'
+import { collectionOn } from './collection'
 
 // ── Household intelligence: the rules everything else asks ────────────
 // Plain, explainable rules (no AI) built on the shared reading of the
@@ -140,6 +141,10 @@ export function sundayDigest(ctx) {
   if (prep.length) lines.push(`Getting ready: ${prep.slice(0, 2).map(p => `${p.title} (${p.open.length} to do)`).join('; ')}`)
   const open = week.filter(d => d.free && !d.tags.important)
   if (open.length) lines.push(`Open time: ${open.slice(0, 3).map(d => d.dayName).join(', ')}`)
+  for (const d of week) {
+    const c = collectionOn(d.date)
+    if (c) lines.push(`${c.label}: ${d.dayName} night`)
+  }
   return { title: 'The week ahead', lines, outlook }
 }
 

@@ -7,6 +7,7 @@ import { recipeForPlan } from '../pages/Recipes/dinnerPlan'
 import { recipeIngredients } from '../pages/Recipes/ingredientIndex'
 import { appNow } from '../scene/sky'
 import { isOpenDay } from './freeTime'
+import { collectionOn } from './collection'
 
 // ── What's going on: the family's data, read for meaning ──────────────
 // Plain rules, no AI: these functions read the calendar, the plan, the
@@ -408,8 +409,13 @@ export function deriveContext(data, weather = [], t = now()) {
     const check = names.filter(n => !onList.includes(n)).slice(0, 4)
     if (check.length) attention.push({ id: 'check-ingredients', icon: 'basket', text: `For ${tc.hour < 14 ? "tonight's" : "tomorrow's"} ${shopFor.name}: check for ${check.map(n => n.toLowerCase()).join(', ')}`, sub: onList.length ? `Already on the grocery list: ${onList.slice(0, 3).map(n => n.toLowerCase()).join(', ')}` : 'Add anything you need to the grocery list', urgency: tc.hour < 14 ? 44 : 40, link: { tab: 'unwind', intent: 'add-grocery' }, soft: true })
   }
-  const garbage = events.find(e => RE.garbage.test(e.summary) && (e.date === todayStr ? tc.hour < 20 : e.date === tomorrowStr && tc.hour >= 15))
-  if (garbage) attention.push({ id: 'garbage', icon: 'house', text: garbage.date === todayStr ? 'Bins to the curb today' : 'Bins to the curb tonight', sub: '', urgency: tc.part === 'evening' ? 78 : 60, event: garbage })
+  // Bins: the fixed Tuesday schedule (family/collection.js) first; a
+  // garbage event on the calendar only when the schedule has nothing to
+  // say today, so the same night is never reminded twice
+  const collection = collectionOn(todayStr)
+  const garbage = !collection && events.find(e => RE.garbage.test(e.summary) && (e.date === todayStr ? tc.hour < 20 : e.date === tomorrowStr && tc.hour >= 15))
+  if (collection) attention.push({ id: 'garbage', icon: 'house', text: `${collection.label} out tonight`, sub: '', urgency: tc.part === 'evening' || tc.part === 'night' ? 78 : 60 })
+  else if (garbage) attention.push({ id: 'garbage', icon: 'house', text: garbage.date === todayStr ? 'Bins to the curb today' : 'Bins to the curb tonight', sub: '', urgency: tc.part === 'evening' ? 78 : 60, event: garbage })
   const bseen = new Set()
   for (const e of events.filter(e => e.kind === 'birthday' && e.date > todayStr && daysBetween(todayStr, e.date) <= 10)) {
     if (bseen.has(e.key)) continue
@@ -477,7 +483,7 @@ export function deriveContext(data, weather = [], t = now()) {
   return {
     t, todayStr, tomorrowStr, tc, events, todays, remaining, tomorrow, next, tourney, tournaments,
     dinner, occasion, headline, countdowns, opportunities, attention, comingUp, focus, forecast,
-    plans, sunday, sundayOpen, clashes,
+    plans, sunday, sundayOpen, clashes, collection,
   }
 }
 
@@ -503,6 +509,9 @@ export function saverMessages(ctx, bandEvents = []) {
   const fixed = [], rotating = []
   const inBand = new Set(bandEvents.map(e => `${e.title}|${e.date}`.toLowerCase()))
   if (occasion) fixed.push({ id: 'occasion', text: occasion.short, tone: 'occasion' })
+  // Tuesday evening: the bins (stands in for the Needs Attention item)
+  const bins = ctx.collection && tc.hour >= 17
+  if (bins) fixed.push({ id: 'collection', text: `${ctx.collection.label} out tonight`, tone: 'attention' })
   const doneToday = ctx.tournaments.find(x => x.today && x.state === 'after')
   if (doneToday && !tourney?.today) fixed.push({ id: 'tourney-done', tone: 'major', text: 'Tournament day complete' })
   if (tourney) {
@@ -512,7 +521,7 @@ export function saverMessages(ctx, bandEvents = []) {
     else if (x.dayIn === 1 && tc.hour >= 12) fixed.push({ id: 'tourney', tone: 'major', text: x.leave ? `Tournament tomorrow — leave by ${x.leave.time}` : 'Tournament tomorrow', sub: x.prep ? `Packing ${x.prep.done} of ${x.prep.total}` : '' })
   }
   if (next && startsAt(next) - t < 75 * 60e3 && !tourney?.today) fixed.push({ id: 'next', tone: 'soon', text: `${cap(next.title)} at ${shortTime(next.time)}` })
-  for (const a of attention.filter(a => a.urgency >= 60 && !a.id.startsWith('pack-') && !a.id.startsWith('leave-')).slice(0, 2)) fixed.push({ id: a.id, text: a.text, tone: 'attention' })
+  for (const a of attention.filter(a => a.urgency >= 60 && !(bins && a.id === 'garbage') && !a.id.startsWith('pack-') && !a.id.startsWith('leave-')).slice(0, 2)) fixed.push({ id: a.id, text: a.text, tone: 'attention' })
   // Dinner: tonight, or tomorrow's in the evening; "undecided" only in the late afternoon
   if (tc.hour >= 19.5 && dinner.tomorrow) rotating.push({ id: 'dinner', text: dinner.tomorrow.eatingOut ? 'Tomorrow: eating out' : `Tomorrow: ${dinner.tomorrow.name}`, tone: 'dinner', stable: true })
   else if (dinner.tonight && tc.hour < 20.5) rotating.push({ id: 'dinner', text: dinner.tonight.eatingOut ? 'Dinner: eating out' : `Tonight: ${dinner.tonight.name}`, tone: 'dinner', stable: true })
