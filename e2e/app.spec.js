@@ -727,7 +727,9 @@ test('the screensaver is the same world, closer, with only the quiet information
 
 test('the screensaver separates today from dated upcoming events', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'wall display')
-  await page.goto('./?saver=1&now=2026-12-15T06:28:00')
+  // The mock calendar builds events relative to the browser clock.
+  await page.clock.setFixedTime(new Date('2026-12-15T06:28:00-08:00'))
+  await page.goto('./?saver=1')
   const today = page.locator('.saver-today')
   const upcoming = page.locator('.saver-upcoming')
   await expect(today).toContainText('Dentist Appointment')
