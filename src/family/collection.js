@@ -8,8 +8,11 @@ import { dateParts } from '../utils/calendar'
 // Dates are local (the device's clock, like everything else in the app),
 // so a DST change never shifts the fortnight. At a Glance (Needs
 // Attention), the screensaver (Tuesday evenings) and the Sunday digest all
-// ask collectionOn() — one answer, never two reminders for one night.
-// The scene's bins (binsOutAt) follow the same nights.
+// ask the same schedule — one answer, never two reminders for one night:
+//   Tuesday    "Garbage (and recycling) out tonight"
+//   Wednesday  "Garbage (and recycling) collection today" (informational)
+// The scene's bins (binsOutAt) follow the same nights: the green garbage
+// bin every week, the blue recycling bin beside it on recycling weeks.
 
 export const COLLECTION = {
   dow: 2,                          // Tuesday
@@ -33,11 +36,22 @@ export function collectionOn(ds) {
   }
 }
 
-// Are the bins out at the curb at moment `t`? From the collection night's
-// evening, all the next day, until early the morning after that
+const daysBefore = (t, k) => collectionOn(new Date(t.getFullYear(), t.getMonth(), t.getDate() - k))
+
+// The reminder for moment `t`: the collection night itself (all of
+// Tuesday) or collection day (all of Wednesday), or null
+export function collectionNow(t) {
+  const tonight = daysBefore(t, 0)
+  if (tonight) return { ...tonight, phase: 'tonight', text: `${tonight.label} out tonight` }
+  const today = daysBefore(t, 1)
+  if (today) return { ...today, phase: 'today', text: `${today.label} collection today` }
+  return null
+}
+
+// Which bins are at the curb at moment `t`, or null. From the collection
+// night's evening, all the next day, until early the morning after that
 // (Tuesday 5 PM → Thursday 5 AM).
 export function binsOutAt(t) {
   const h = t.getHours()
-  const daysAgo = k => collectionOn(new Date(t.getFullYear(), t.getMonth(), t.getDate() - k))
-  return !!((daysAgo(0) && h >= COLLECTION.binsOutHour) || daysAgo(1) || (daysAgo(2) && h < COLLECTION.binsInHour))
+  return (h >= COLLECTION.binsOutHour && daysBefore(t, 0)) || daysBefore(t, 1) || (h < COLLECTION.binsInHour && daysBefore(t, 2)) || null
 }

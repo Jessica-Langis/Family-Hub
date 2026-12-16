@@ -7,7 +7,7 @@ import { recipeForPlan } from '../pages/Recipes/dinnerPlan'
 import { recipeIngredients } from '../pages/Recipes/ingredientIndex'
 import { appNow } from '../scene/sky'
 import { isOpenDay } from './freeTime'
-import { collectionOn } from './collection'
+import { collectionNow } from './collection'
 
 // ── What's going on: the family's data, read for meaning ──────────────
 // Plain rules, no AI: these functions read the calendar, the plan, the
@@ -412,9 +412,10 @@ export function deriveContext(data, weather = [], t = now()) {
   // Bins: the fixed Tuesday schedule (family/collection.js) first; a
   // garbage event on the calendar only when the schedule has nothing to
   // say today, so the same night is never reminded twice
-  const collection = collectionOn(todayStr)
+  const collection = collectionNow(t)
   const garbage = !collection && events.find(e => RE.garbage.test(e.summary) && (e.date === todayStr ? tc.hour < 20 : e.date === tomorrowStr && tc.hour >= 15))
-  if (collection) attention.push({ id: 'garbage', icon: 'house', text: `${collection.label} out tonight`, sub: '', urgency: tc.part === 'evening' || tc.part === 'night' ? 78 : 60 })
+  // Collection day (Wednesday) is informational: below everything with something to do
+  if (collection) attention.push({ id: 'garbage', icon: 'house', text: collection.text, sub: '', urgency: collection.phase === 'today' ? 25 : tc.part === 'evening' || tc.part === 'night' ? 78 : 60 })
   else if (garbage) attention.push({ id: 'garbage', icon: 'house', text: garbage.date === todayStr ? 'Bins to the curb today' : 'Bins to the curb tonight', sub: '', urgency: tc.part === 'evening' ? 78 : 60, event: garbage })
   const bseen = new Set()
   for (const e of events.filter(e => e.kind === 'birthday' && e.date > todayStr && daysBetween(todayStr, e.date) <= 10)) {
@@ -509,9 +510,10 @@ export function saverMessages(ctx, bandEvents = []) {
   const fixed = [], rotating = []
   const inBand = new Set(bandEvents.map(e => `${e.title}|${e.date}`.toLowerCase()))
   if (occasion) fixed.push({ id: 'occasion', text: occasion.short, tone: 'occasion' })
-  // Tuesday evening: the bins (stands in for the Needs Attention item)
-  const bins = ctx.collection && tc.hour >= 17
-  if (bins) fixed.push({ id: 'collection', text: `${ctx.collection.label} out tonight`, tone: 'attention' })
+  // The bins, Tuesday evening and all of collection day (stands in for
+  // the Needs Attention item)
+  const bins = ctx.collection && (ctx.collection.phase === 'today' || tc.hour >= 17)
+  if (bins) fixed.push({ id: 'collection', text: ctx.collection.text, tone: 'attention' })
   const doneToday = ctx.tournaments.find(x => x.today && x.state === 'after')
   if (doneToday && !tourney?.today) fixed.push({ id: 'tourney-done', tone: 'major', text: 'Tournament day complete' })
   if (tourney) {
