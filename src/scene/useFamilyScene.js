@@ -136,10 +136,13 @@ export function familyMoments(data, t = ctxNow()) {
   const titles = day => events(day).map(evSummary)
 
   // Garbage day: the Tuesday schedule (out from Tuesday evening until
-  // Thursday morning, family/collection.js), on the calendar today (or
-  // tomorrow, from 3 PM), or an unfinished chore due today about the bins
+  // Thursday morning, family/collection.js: which bins), or else on the
+  // calendar today (or tomorrow, from 3 PM), or an unfinished chore due
+  // today about the bins
   const choreBins = (data?.chores || []).some(c => !c.done && RE.garbage.test(c.name) && String(c.dueDate || '').slice(0, 10) === today)
-  if (titles(0).some(s => RE.garbage.test(s)) || (hour >= 15 && titles(1).some(s => RE.garbage.test(s))) || choreBins || binsOutAt(t)) m.garbage = true
+  if (titles(0).some(s => RE.garbage.test(s)) || (hour >= 15 && titles(1).some(s => RE.garbage.test(s))) || choreBins) m.garbage = true
+  const binNight = binsOutAt(t)
+  if (binNight) m.binNight = { garbage: binNight.garbage, recycling: binNight.recycling }
 
   // Tournament today → the truck is loaded; tomorrow, from 5 PM → bags by the door
   const tournaments = collectTournaments(data?.calDays)

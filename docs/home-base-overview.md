@@ -90,7 +90,7 @@ The top bar has no title, clock or text. It is a wide, animated, hand-painted pi
 - **Ambient motion.** Chimney smoke, twinkling holiday lights, swaying trees, drifting leaves and blossoms.
 
 **"Calendar moments" drawn into the picture**
-- Bins at the curb from Tuesday 5 PM until 5 AM Thursday (the garbage schedule below), or on a calendar garbage day.
+- Bins at the curb from Tuesday 5 PM until 5 AM Thursday (the garbage schedule below): the green garbage bin every week, with the blue recycling bin beside it on recycling weeks. Otherwise, both bins on a calendar garbage day.
 - The truck loaded on tournament morning, and duffel bags by the door the night before.
 - Balloons on the mailbox for a birthday.
 - December: lights, wreath, and a twinkling Christmas tree in the window.
@@ -127,10 +127,10 @@ The whole page's accent colors also shift slightly with the season and the time 
 **Layout**
 - **Top right:** a very large clock (about a fifth of the screen height) and the date. It's sized to read from about 15 ft on a 15" screen.
 - **Everything else** sits in one band across the bottom, over the street:
-  - **Left:** "TODAY", plus up to two "big picture" lines under it. Examples: "Tournament Saturday", "Happy Birthday!", a tournament's leave-by time, and on Tuesday evenings (from 5 PM) "Garbage out tonight" or "Garbage and recycling out tonight".
+  - **Left:** "TODAY", plus up to two "big picture" lines under it. Examples: "Tournament Saturday", "Happy Birthday!", a tournament's leave-by time, on Tuesday evenings (from 5 PM) "Garbage out tonight" or "Garbage and recycling out tonight", and all Wednesday "Garbage collection today" or "Garbage and recycling collection today".
   - **Middle:** what's left of today's events, up to 3, each with its time and person tag, then "+N more". An event drops off once it ends, or an hour after it starts if it has no end time. Once today is done, the band shows tomorrow's events, labeled "Nothing else today · Tomorrow".
   - **Right:** tonight's dinner, the short forecast with high and low, and the next sunrise or sunset.
-- **Kept off on purpose:** chores, overdue tasks, reminders (except the Tuesday-evening bins line), and the family's "lately" description. Guests walking in can see this screen.
+- **Kept off on purpose:** chores, overdue tasks, reminders (except the bins line on Tuesday evenings and Wednesdays), and the family's "lately" description. Guests walking in can see this screen.
 
 **Behavior**
 - One tap anywhere closes it, and that tap is used up, so it never presses whatever was underneath.
@@ -300,6 +300,7 @@ Candidates, with their urgency score (0–100):
 | Tournament packing incomplete, within 2 days ("Wenatchee tournament: packed 9 of 14") | 92 today, 80 tomorrow, 58 two days out |
 | Dinner prep reminders | 85 when urgent, 55 otherwise |
 | Bins out tonight, every Tuesday: "Garbage out tonight", or "Garbage and recycling out tonight" on recycling weeks (see below). On other days, a garbage event on the calendar: "Bins to the curb" (that day, or the evening before). Never both for the same night. | 78 in the evening, 60 otherwise |
+| Collection day, every Wednesday: "Garbage collection today", or "Garbage and recycling collection today". Informational; replaces a calendar garbage reminder that day. | 25 |
 | No leave time set for a tournament this week | 75 within a day, 48 otherwise |
 | Same person double-booked | 72 today, 52 later |
 | Overdue tasks | 70 |
@@ -309,7 +310,7 @@ Candidates, with their urgency score (0–100):
 | Trip within 5 days: "time to start getting ready" | 40 |
 | Birthday within 10 days, with how many ideas are on that person's wishlist | 30–66, rising as it gets closer |
 
-**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar: garbage every Tuesday night; recycling every other Tuesday night, in step with Dec 22, 2026 (so Dec 22, Jan 5, Jan 19…). Uses the device's local date, so clock changes don't shift it. The scene's bins follow the same nights: out from Tuesday 5 PM, all of Wednesday, gone at 5 AM Thursday. The reminder shows in three places, all from the same rule: Needs Attention all day Tuesday, the screensaver on Tuesday evenings, and the Sunday digest ("The week ahead" in Planning) as "Garbage and recycling: Tuesday night". To change the night or the recycling week, edit `COLLECTION` in that file.
+**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar: garbage every Tuesday night; recycling every other Tuesday night, in step with Dec 22, 2026 (so Dec 22, Jan 5, Jan 19…). Uses the device's local date, so clock changes don't shift it. The scene's bins follow the same nights: out from Tuesday 5 PM, all of Wednesday, gone at 5 AM Thursday. The reminder shows in three places, all from the same rule: Needs Attention all day Tuesday and Wednesday, the screensaver from 5 PM Tuesday through Wednesday, and the Sunday digest ("The week ahead" in Planning) as "Garbage and recycling: Tuesday night". To change the night or the recycling week, edit `COLLECTION` in that file.
 | Thursday–Saturday: "Sunday has no plan yet". Soft. | 22 |
 
 ### Tile: Coming Up

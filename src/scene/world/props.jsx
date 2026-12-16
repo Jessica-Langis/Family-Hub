@@ -72,6 +72,9 @@ const Ladder = () => (<g>{sh}<path d="M-12 0 L-6 -52 M12 0 L6 -52" stroke="#d9a4
 const PaintCans = () => (<g>{sh}<rect x="-16" y="-14" width="15" height="14" rx="2" fill="#aeb7c2" /><rect x="-16" y="-14" width="15" height="5" fill="#4a90c2" /><rect x="3" y="-11" width="13" height="11" rx="2" fill="#aeb7c2" /><rect x="3" y="-11" width="13" height="4" fill="#e0a43a" /></g>)
 const WateringCan = () => (<g>{sh}<path d="M-12 -2 L-10 -18 H8 L10 -2Z" fill="#4f8f6a" /><path d="M10 -14 L26 -26 L28 -22 L12 -8" fill="#4f8f6a" /><path d="M-10 -16 q-8 -10 2 -12 q8 0 8 12" stroke="#4f8f6a" strokeWidth="3" fill="none" /></g>)
 const Groceries = () => (<g>{sh}<path d="M-18 0 L-15 -26 H1 L4 0Z" fill="#c9a574" /><path d="M2 0 L5 -22 H19 L22 0Z" fill="#b69060" /><circle cx="-8" cy="-28" r="4" fill="#d9483b" /><path d="M12 -22 l3 -10 l3 10" fill="#5b9a3a" /></g>)
+// Blue recycling bin (left) and green garbage bin (right); GarbageBin is
+// the same green bin on its own
+const GarbageBin = () => (<g>{sh}<rect x="-9" y="-34" width="18" height="34" rx="3" fill="#3f8a4a" /><rect x="-11" y="-38" width="22" height="6" rx="2" fill="#337a3e" /></g>)
 const Bins = () => (<g>{sh}<rect x="-22" y="-34" width="18" height="34" rx="3" fill="#2f6f8a" /><rect x="-24" y="-38" width="22" height="6" rx="2" fill="#285c73" /><rect x="4" y="-34" width="18" height="34" rx="3" fill="#3f8a4a" /><rect x="2" y="-38" width="22" height="6" rx="2" fill="#337a3e" /></g>)
 const Lantern = () => (<g>{sh}<rect x="-6" y="-20" width="12" height="18" rx="3" fill="#3a4a5c" /><rect x="-4" y="-18" width="8" height="12" fill="var(--w-lamp)" opacity=".9" /><path d="M-4 -20 q4 -8 8 0" stroke="#3a4a5c" strokeWidth="2" fill="none" /></g>)
 const Chair = () => (
@@ -88,7 +91,7 @@ export const PROPS = {
   duffel: Duffel, shoes: Shoes, headgear: Headgear, bench: Bench, luggage: Luggage, camping: Camping, toolbox: Toolbox,
   books: Books, blanket: Blanket, mug: Mug, popcorn: Popcorn, cake: Cake, presents: Presents, balloons: Balloons,
   pumpkin: Pumpkin, tree: Tree, bunting: Bunting, ladder: Ladder, paintCans: PaintCans, wateringCan: WateringCan,
-  groceries: Groceries, bins: Bins, lantern: Lantern, chair: Chair, plant: Plant, bike: Bike,
+  groceries: Groceries, bins: Bins, garbageBin: GarbageBin, lantern: Lantern, chair: Chair, plant: Plant, bike: Bike,
 }
 
 // Plain-words names, for the screen-reader description of the world
@@ -96,6 +99,6 @@ export const PROP_NAMES = {
   duffel: 'wrestling bag', shoes: 'wrestling shoes', headgear: 'headgear', bench: 'porch bench', luggage: 'luggage', camping: 'camping gear',
   toolbox: 'tools', books: 'books', blanket: 'blanket', mug: 'coffee', popcorn: 'popcorn', cake: 'birthday cake',
   presents: 'presents', balloons: 'balloons', pumpkin: 'pumpkins', tree: 'holiday tree', bunting: 'bunting',
-  ladder: 'ladder', paintCans: 'paint cans', wateringCan: 'watering can', groceries: 'groceries', bins: 'bins',
+  ladder: 'ladder', paintCans: 'paint cans', wateringCan: 'watering can', groceries: 'groceries', bins: 'garbage and recycling bins', garbageBin: 'garbage bin',
   lantern: 'lantern', chair: 'chair', plant: 'plant', bike: 'bike',
 }
