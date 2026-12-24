@@ -5,13 +5,16 @@ import { countdownWhen } from '../../utils/calendar'
 import { Card, tapProps, follow, Who } from './glanceShared'
 
 // ── Needs Attention ───────────────────────────────────────────────────
-// Up to three things worth doing something about — worked out from the
+// The things worth doing something about, three shown and the rest one tap
+// further — worked out from the
 // data (see context.js), most urgent first: packing for tomorrow's
 // tournament, a slow cooker to start, an overdue task, the bins, a
 // birthday coming up. Each one opens where it's handled. Not the whole
 // to-do list, and nothing made to sound more urgent than it is.
 export function AttentionCard({ ctx, onOpen }) {
-  const items = ctx.attention.slice(0, 3)
+  const [all, setAll] = useState(false)
+  const items = all ? ctx.attention : ctx.attention.slice(0, 3)
+  const rest = ctx.attention.length - 3
   const urgent = items.some(i => i.urgency >= 60)
   // On a phone the list folds behind its heading (open by itself when
   // something's urgent); on a bigger screen it's always open
@@ -35,6 +38,11 @@ export function AttentionCard({ ctx, onOpen }) {
               <Icon name="chevron" size="1em" className="gl-chev" />
             </div>
           ))}
+          {rest > 0 && (
+            <button type="button" className="gl-attn-more" aria-expanded={all} onClick={() => setAll(a => !a)}>
+              {all ? 'Show fewer' : `Show ${rest} more`}
+            </button>
+          )}
         </div>
       )}
     </Card>

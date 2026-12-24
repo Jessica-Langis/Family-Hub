@@ -30,7 +30,7 @@ function activityCue({ id, dayIn, away }, brief) {
 // ── At a Glance: the living neighborhood, with the day written on it ──
 // The picture is the page. Over it: the clock and weather in the upper
 // corner, quiet shortcuts at the top left, and along the bottom, type on a
-// gradient: the briefing, dinner when there is one, a count when something
+// gradient: the briefing, dinner (or a way to pick it), a count when something
 // needs attention, a grocery add and the week's character. Everything else
 // (preparation, the day's timeline, the Bulletin) is in the Planning sheet
 // one tap away. The default screen never scrolls on a kiosk; on a phone it
@@ -99,14 +99,14 @@ export default function Glance() {
             </div>
             <div className="gl-ribbon-side">
               <div className="gl-meals-alerts">
-                <DinnerLine ctx={ctx} />
-                <AttentionChip ctx={ctx} onOpen={() => setPlanning(true)} />
+                <DinnerLine ctx={ctx} known={Array.isArray(data.dinners)} />
+                <AttentionChip ctx={ctx} onOpen={() => setPlanning('attention')} />
               </div>
               <QuickGrocery />
               <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}><Icon name="list" size="1.1em" /> <span>Plan</span></button>
             </div>
           </div>
-          <Outlook days={days} onDay={setSelectedDate} />
+          <Outlook days={days} onDay={setSelectedDate} now={ctx.t} />
         </section>
 
         {planning && <Planning first={planning} ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}

@@ -87,8 +87,9 @@
 
    Pop-up forms render inside some tiles, so they reset to full size. */
 :root, .fit-scope, .overlay, .fun-overlay, .rc-overlay {
-  --fs-xs:  calc(var(--fs-xs-base)  * var(--fit, 1));
-  --fs-sm:  calc(var(--fs-sm-base)  * var(--fit, 1));
+  /* Nothing shrinks below 12.5px: a full tile grows or scrolls instead */
+  --fs-xs:  max(12.5px, calc(var(--fs-xs-base) * var(--fit, 1)));
+  --fs-sm:  max(12.5px, calc(var(--fs-sm-base) * var(--fit, 1)));
   --fs-md:  calc(var(--fs-md-base)  * var(--fit, 1));
   --fs-lg:  calc(var(--fs-lg-base)  * var(--fit, 1));
   --fs-xl:  calc(var(--fs-xl-base)  * var(--fit, 1));

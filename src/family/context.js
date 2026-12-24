@@ -8,6 +8,7 @@ import { recipeIngredients } from '../pages/Recipes/ingredientIndex'
 import { appNow } from '../scene/sky'
 import { isOpenDay } from './freeTime'
 import { collectionNow } from './collection'
+import { isDoneNow } from '../pages/Unwind/householdRules'
 
 // ── What's going on: the family's data, read for meaning ──────────────
 // Plain rules, no AI: these functions read the calendar, the plan, the
@@ -373,9 +374,11 @@ export function deriveContext(data, weather = [], t = now()) {
   const attention = []
   const chores = (data.chores || []).filter(c => !c.done && c.name)
   const due = c => String(c.dueDate || '').slice(0, 10)
-  const overdue = chores.filter(c => due(c) && due(c) < todayStr)
-  const dueToday = chores.filter(c => due(c) === todayStr)
-  if (overdue.length) attention.push({ id: 'overdue', icon: 'alert', text: overdue.length === 1 ? `${overdue[0].name} is overdue` : `${cap(numWord(overdue.length))} overdue tasks`, sub: overdue.length > 1 ? overdue.slice(0, 3).map(c => c.name).join(', ') : '', urgency: 70, link: { tab: 'unwind' } })
+  // Repeating and seasonal jobs keep their old date, so only a one-off task
+  // with a date of its own can be overdue
+  const overdue = chores.filter(c => !c.frequency && !c.season && due(c) && due(c) < todayStr)
+  const dueToday = chores.filter(c => due(c) === todayStr && !isDoneNow(c, t))
+  if (overdue.length) attention.push({ id: 'overdue', icon: 'alert', text: overdue.length === 1 ? `${overdue[0].name} is overdue` : `${cap(numWord(overdue.length))} overdue tasks`, sub: overdue.length > 1 ? overdue.slice(0, 3).map(c => c.name).join(', ') : '', urgency: 48, link: { tab: 'unwind' } })
   if (dueToday.length) {
     const busyDay = remainingTimed.length >= 2
     attention.push({ id: 'due-today', icon: 'check', text: dueToday.length === 1 ? `${dueToday[0].name} — due today` : `${cap(numWord(dueToday.length))} tasks due today`, sub: busyDay ? 'A busy day — fit it in early' : '', urgency: tc.part === 'evening' ? 62 : 50, link: { tab: 'unwind' } })

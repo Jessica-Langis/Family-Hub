@@ -62,7 +62,7 @@ export default function Planning({ first, ctx, data, status, loaded, onOpen, onD
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className={`gl-sheet${first === 'bulletin' ? ' is-bulletin-first' : ''}`} role="dialog" aria-label="Planning" aria-modal="false">
+    <div className={`gl-sheet${first === 'bulletin' || first === 'attention' ? ` is-${first}-first` : ''}`} role="dialog" aria-label="Planning" aria-modal="false">
       <div className="gl-sheet-bar">
         <h2>Planning</h2>
         <button type="button" className="gl-sheet-close" onClick={onClose} aria-label="Close planning"><Icon name="x" /> <span>Close</span></button>

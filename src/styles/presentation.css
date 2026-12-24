@@ -136,3 +136,14 @@ button:enabled:active { filter: brightness(.92); }
 :is(.rc-item,.out-bucket-body,.gl-od,.gl-chip,.gl-view,.nav-tab):active {
   background-color: color-mix(in srgb,var(--accent) 20%,var(--surface));
 }
+
+/* ── Finger-sized targets ──
+   Anything tappable is at least --tap tall. Round controls keep their size
+   and take taps from a wider area around them. */
+:root :is(.topbar-brand, .rc-chip, .rc-more, .as-chip, .as-select, .as-section-toggle, input.as-input, .out-cat, .out-chooser-name, .out-chooser-pass, .hub-chip, .add-btn, .wp-clear, .wr-directions, .gl-brief.is-tap) { min-height: var(--tap); }
+:root :is(.rc-chip, .as-chip, .add-btn, .wp-clear) { min-width: var(--tap); justify-content: center; }
+:root .wr-directions { display: inline-flex; align-items: center; }
+:root .gl-brief.is-tap { justify-content: center; }
+:root .out-dot { width: var(--tap); height: var(--tap); }
+:root :is(.hh-check, .out-card-skip)::after { content: ''; position: absolute; inset: calc(50% - 20px); }
+:root .hh-check { position: relative; }

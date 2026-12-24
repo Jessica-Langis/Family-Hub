@@ -38,6 +38,6 @@
 }
 @media (max-width: 640px) {
   .bottom-nav { padding: 4px 1px calc(4px + env(safe-area-inset-bottom, 0px)); gap: 0; }
-  .nav-tab { font-size: clamp(10px, 2.88vw, 13px); border-radius: 10px; }
+  .nav-tab { font-size: clamp(12.5px, 3.2vw, 13px); border-radius: 10px; }
   .nav-label { text-wrap: balance; letter-spacing: -.025em; }
 }

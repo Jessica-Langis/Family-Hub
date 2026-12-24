@@ -689,14 +689,6 @@ test('the grocery add on At a Glance puts an item on the shopping list', async (
   await expect.poll(() => page.locator('.as-shopping .sh-name').allInnerTexts().then(l => l.map(s => s.trim()))).toContain('Oranges')
 })
 
-test('dinner is hidden when nothing is planned', async ({ page }) => {
-  await page.goto('./?now=2027-03-10T10:00')
-  await page.waitForTimeout(600)
-  const planned = await page.locator('.gl-dinner-chip').count()
-  // The test calendar plans tonight's dinner; clearing the plan removes the chip (the rule lives in Ribbon.jsx)
-  expect(planned).toBeLessThanOrEqual(1)
-})
-
 test('on a phone the scene is a small banner over a scrolling column', async ({ page }, info) => {
   test.skip(info.project.name !== 'phone', 'the phone layout')
   await page.goto('./')
@@ -922,4 +914,25 @@ test('Tonight’s Pick is shown in full, not squashed to its heading', async ({ 
   await expect(card.getByRole('button', { name: 'Something Else' })).toBeVisible()
   const hidden = await card.evaluate(el => el.scrollHeight - el.clientHeight)
   expect(hidden).toBeLessThanOrEqual(2)
+})
+
+test("today's events are named on At a Glance, and an unplanned dinner asks to be picked", async ({ page }) => {
+  await page.goto('?now=2026-12-24T07:00:00')
+  await expect(page.locator('.gl-od.is-today')).toContainText('Dentist Appointment')
+  // Only today counts what it could not list
+  await expect(page.locator('.gl-od:not(.is-today) .gl-od-more')).toHaveCount(0)
+  // The test data plans nothing this far out
+  await page.goto('?now=2027-02-10T07:00:00')
+  await page.getByRole('button', { name: /Pick dinner/ }).click()
+  await expect(nav(page, 'Recipes')).toHaveClass(/active/)
+})
+
+test('every item behind the attention count can be reached', async ({ page }) => {
+  await page.goto('?now=2026-12-24T07:00:00')
+  const chip = page.locator('.gl-attn-chip')
+  await expect(chip).toContainText('need attention')
+  const n = Number((await chip.locator('small').innerText()).match(/\d+/)[0])
+  await chip.click()
+  if (n > 3) await page.getByRole('button', { name: `Show ${n - 3} more` }).click()
+  await expect(page.locator('.gl-attention .gl-attn')).toHaveCount(n)
 })
