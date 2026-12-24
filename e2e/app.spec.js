@@ -881,3 +881,25 @@ test('every tab fits sizes from a small phone to a wall screen', async ({ page }
     }
   }
 })
+
+test('on collection day the bins are drawn in front of the house and its plantings', async ({ page }) => {
+  for (const view of ['neighborhood', 'property', 'porch']) {
+    await page.goto(`?now=2026-12-23T08:00:00&perspective=${view}&weather=clear`)
+    const layer = page.locator(`.gl-world svg[data-view="${view}"]`)
+    await expect(layer.locator('[data-prop="bins"]')).toBeAttached()
+    // Painter's order: no house or planting that overlaps the bins may be
+    // drawn after them (the yards across the street never overlap them)
+    const covering = await layer.evaluate(svg => {
+      const all = [...svg.querySelectorAll('[data-entity]')]
+      const at = all.findIndex(n => n.dataset.entity.startsWith('pbins'))
+      const box = all[at].getBoundingClientRect()
+      return all.slice(at + 1).filter(n => {
+        if (!/^(house|s\d+|b\d+)$/.test(n.dataset.entity)) return false
+        const r = n.getBoundingClientRect()
+        return Math.min(r.right, box.right) - Math.max(r.left, box.left) > 4
+          && Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top) > 4
+      }).map(n => n.dataset.entity)
+    })
+    expect(covering, view).toEqual([])
+  }
+})

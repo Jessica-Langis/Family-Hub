@@ -128,7 +128,10 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
     const s = P.slots[p.slot]
     if (!s) return
     const byTruck = p.slot.startsWith('vehicle') || p.slot === 'garage'
-    add(`p${p.id}${i}`, byTruck ? garageDepth + .2 : s.x + s.y + .4, drawProp(p, i))
+    // The curb is in front of everything planted on the lot, so the bins are
+    // drawn after the gardens (and still behind the cars driving past)
+    const depth = p.slot === 'curb' ? 31 : byTruck ? garageDepth + .2 : s.x + s.y + .4
+    add(`p${p.id}${i}`, depth, drawProp(p, i))
   })
   if (decor.bunting) {
     const [bx, by] = cam.p(P.door.x, P.porch.depth + P.house.y + P.house.d + 0.3, 70)
@@ -149,7 +152,7 @@ function Scene({ uid, env, dir, sky, view, season, epoch, emphasis = 1 }) {
         <Backdrop uid={uid} sun={{ ...sky.sun, e: env.e }} moon={sky.moon} epoch={epoch} weather={env.weather} />
         <Ground season={season} prop={P} weather={env.weather} mowed={decor.mowed} uid={uid} />
         <Lamplight property={P} />
-        {shown.map(e => <g key={e.key}>{e.node}</g>)}
+        {shown.map(e => <g key={e.key} data-entity={e.key}>{e.node}</g>)}
         <Daylight sun={sky.sun} strength={strength} />
         {env.weather === 'fog' && <rect x="-700" y={cam.horizon - 40} width="3200" height="700" fill="url(#w-fogfade)" style={{ opacity: 0.8 }} />}
         <defs><linearGradient id="w-fogfade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e4e7ea" stopOpacity="0" /><stop offset=".5" stopColor="#e4e7ea" stopOpacity=".72" /><stop offset="1" stopColor="#e4e7ea" stopOpacity=".3" /></linearGradient></defs>
