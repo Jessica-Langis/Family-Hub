@@ -502,6 +502,7 @@ test('the shortcuts go where the old picture’s windows and mailbox did', async
     await page.locator(`.topbar-link[data-shortcut="${id}"]`).click()
     await expect(nav(page, SHORTCUT_TABS[id])).toHaveClass(/active/)
   }
+  await page.getByRole('button', { name: 'Close planning' }).click()  // the mailbox opened it
   // The truck: the tournament board when one's close, otherwise Outings
   await home(page).click()
   const truck = page.locator('.topbar-link[data-shortcut="prep"], .topbar-link[data-shortcut="truck"]')
@@ -902,4 +903,23 @@ test('on collection day the bins are drawn in front of the house and its plantin
     })
     expect(covering, view).toEqual([])
   }
+})
+
+test('the Bulletin shortcut opens the board, from At a Glance and from another tab', async ({ page }) => {
+  for (const start of ['', '#recipes']) {
+    await page.goto(start || './')
+    await page.locator('[data-shortcut="mailbox"]:visible').first().click()
+    await expect(page.getByRole('dialog', { name: 'Planning' })).toBeVisible()
+    await expect(page.locator('.gl-sheet .gl-bulletin')).toBeInViewport()
+    await page.getByRole('button', { name: 'Close planning' }).click()
+  }
+})
+
+test('Tonight’s Pick is shown in full, not squashed to its heading', async ({ page }) => {
+  await page.goto('?hour=17#unwind')
+  await page.getByRole('button', { name: /^Unwind/ }).click()
+  const card = page.locator('.un-pick-card').first()
+  await expect(card.getByRole('button', { name: 'Something Else' })).toBeVisible()
+  const hidden = await card.evaluate(el => el.scrollHeight - el.clientHeight)
+  expect(hidden).toBeLessThanOrEqual(2)
 })

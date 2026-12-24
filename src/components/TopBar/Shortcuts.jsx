@@ -23,7 +23,7 @@ export function ShortcutLinks() {
     prepTime && (moments.bags || !away)
       ? { id: 'prep', icon: 'backpack', label: 'Tournament', run: () => goTo('wrestling', 'prep') }
       : !away && { id: 'truck', icon: 'car', label: 'Outings', run: () => goTo('outings') },
-    { id: 'mailbox', icon: 'pin', label: 'Bulletin', run: () => goTo('glance') },
+    { id: 'mailbox', icon: 'pin', label: 'Bulletin', run: () => goTo('glance', 'bulletin') },
   ].filter(Boolean)
   return (
     <nav className="topbar-links" aria-label="Shortcuts">

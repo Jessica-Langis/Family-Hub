@@ -6,7 +6,7 @@ import { ShortcutLinks, AppearanceButton } from '../../components/TopBar/Shortcu
 import LivingWorld, { VIEWS } from '../../scene/world/LivingWorld'
 import useWorld, { VIEW_IDS } from '../../scene/world/useWorld'
 import { weekOutlook, briefing } from '../../family/intelligence'
-import { goTo } from '../../utils/intents'
+import { goTo, useIntent } from '../../utils/intents'
 import { Briefing, DinnerLine, AttentionChip, QuickGrocery, Outlook } from './Ribbon'
 import Planning from './Planning'
 import { EventDetailModal, DayModal, CalendarStatus } from './glanceShared'
@@ -42,6 +42,13 @@ export default function Glance() {
   const [event, setEvent] = useState(null)
   const [selectedDate, setSelectedDate] = useState(null)
   const [planning, setPlanning] = useState(false)
+  // The Bulletin lives in the Planning sheet: its shortcut opens the sheet
+  // with the board first where the columns stack
+  useIntent('glance', intent => {
+    if (intent !== 'bulletin') return false
+    setPlanning('bulletin')
+    return true
+  })
   const days = useMemo(() => weekOutlook({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
   const brief = useMemo(() => briefing(ctx, world.dir), [ctx, world.dir])
   const cue = activityCue(world.dir.dominant, brief)
@@ -102,7 +109,7 @@ export default function Glance() {
           <Outlook days={days} onDay={setSelectedDate} />
         </section>
 
-        {planning && <Planning ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}
+        {planning && <Planning first={planning} ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}
       </div>
       {event && <EventDetailModal ev={event} onClose={() => setEvent(null)} />}
       {dayOpen && <DayModal day={dayOpen} onOpenEvent={ev => { setSelectedDate(null); setEvent(ev) }} onClose={() => setSelectedDate(null)} />}

@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react'
 //   unwind     add-task · add-grocery · watch
 //   outings    plan-sunday
 //   wrestling  prep · prep:<event key>
-//   glance     post-note · start-vote
+//   glance     bulletin · post-note · start-vote
 //   wishlists  (just the tab)
 
 let pending = null

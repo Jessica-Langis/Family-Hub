@@ -276,6 +276,7 @@ a.as-chip { text-decoration: none; }
 .ib-item.is-done { border-inline-start-color: var(--accent6); }
 .as-scroll .ib-sug { padding-block: .75em; }
 .as-scroll .un-pick-card {
+  flex-shrink: 0; /* or the scrolling column squashes it to its heading */
   position: relative; isolation: isolate; overflow: hidden; padding: clamp(16px,2vw,30px);
   background: var(--surface2); border-radius: 18px;
 }

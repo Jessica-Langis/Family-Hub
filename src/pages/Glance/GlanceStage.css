@@ -326,3 +326,9 @@
   /* Leave the front of the drive clear of the schedule. */
   .gl-world .w-layer[data-view='property'] { height: 89%; }
 }
+
+/* Opened from the Bulletin shortcut: stacked columns put the board first */
+@media (max-width: 959px) {
+  .gl-sheet.is-bulletin-first .gl-sheet-col:last-child,
+  .gl-sheet.is-bulletin-first .gl-bulletin { order: -1; }
+}
