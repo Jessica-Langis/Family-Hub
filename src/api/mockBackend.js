@@ -8,10 +8,15 @@
 // calendar, or network. Wired in from apiFetch() in scripts.js, which is
 // the only caller; nothing else should import this directly.
 
+import { applyHousehold } from '../family/household'
+import { SAMPLE_HOUSEHOLD } from '../test/sampleHousehold'
 import { dateParts } from '../utils/calendar'
 import { PACKING_STARTER, KIDS } from '../utils/wrestling'
 import { tripSet } from '../utils/packing'
 import { ADVENTURE_STARTERS } from '../utils/adventures'
+
+// The invented household, before anything below reads it
+applyHousehold(SAMPLE_HOUSEHOLD)
 
 function daysFromToday(offset) {
   const d = new Date()
@@ -42,14 +47,14 @@ let choresStore = [
   { id: 1, name: 'Take out recycling',       who: '',     frequency: 'Weekly',   dueDate: daysFromToday(0),  done: false, notes: '', completedAt: '' },
   { id: 2, name: 'Vacuum living room',       who: '',     frequency: '',         dueDate: daysFromToday(2),  done: false, notes: '', completedAt: '' },
   { id: 3, name: 'Clean fish tank',          who: 'dad',  frequency: 'Monthly',  dueDate: daysFromToday(5),  done: false, notes: 'Filter needs replacing too', completedAt: '' },
-  { id: 4, name: 'Feed the cat',             who: 'tori', frequency: 'Daily',    dueDate: daysFromToday(0),  done: true,  notes: '', completedAt: hoursAgo(2) },
-  { id: 5, name: 'Clean room',               who: 'tori', frequency: '',         dueDate: daysFromToday(-1), done: false, notes: '', completedAt: '' },
-  { id: 6, name: 'Homework check-in',        who: 'tori', frequency: 'Weekdays', dueDate: daysFromToday(1),  done: false, notes: '', completedAt: '' },
-  { id: 7, name: 'Unload dishwasher',        who: 'nova', frequency: 'Daily',    dueDate: daysFromToday(0),  done: true,  notes: '', completedAt: hoursAgo(5) },
-  { id: 8, name: 'Practice piano',           who: 'nova', frequency: '',         dueDate: daysFromToday(3),  done: false, notes: '30 minutes', completedAt: '' },
-  { id: 9, name: 'Pack backpack for school', who: 'nova', frequency: 'Weekdays', dueDate: daysFromToday(0),  done: false, notes: '', completedAt: '' },
-  // Shared chore — "Tori & Nova" in Who shows on both kids' To Do lists
-  { id: 10, name: 'Tidy the playroom',       who: 'Tori & Nova', frequency: '', dueDate: daysFromToday(2),  done: false, notes: '', completedAt: '' },
+  { id: 4, name: 'Feed the cat',             who: 'ava', frequency: 'Daily',    dueDate: daysFromToday(0),  done: true,  notes: '', completedAt: hoursAgo(2) },
+  { id: 5, name: 'Clean room',               who: 'ava', frequency: '',         dueDate: daysFromToday(-1), done: false, notes: '', completedAt: '' },
+  { id: 6, name: 'Homework check-in',        who: 'ava', frequency: 'Weekdays', dueDate: daysFromToday(1),  done: false, notes: '', completedAt: '' },
+  { id: 7, name: 'Unload dishwasher',        who: 'mia', frequency: 'Daily',    dueDate: daysFromToday(0),  done: true,  notes: '', completedAt: hoursAgo(5) },
+  { id: 8, name: 'Practice piano',           who: 'mia', frequency: '',         dueDate: daysFromToday(3),  done: false, notes: '30 minutes', completedAt: '' },
+  { id: 9, name: 'Pack backpack for school', who: 'mia', frequency: 'Weekdays', dueDate: daysFromToday(0),  done: false, notes: '', completedAt: '' },
+  // Shared chore — "Ava & Mia" in Who shows on both kids' To Do lists
+  { id: 10, name: 'Tidy the playroom',       who: 'Ava & Mia', frequency: '', dueDate: daysFromToday(2),  done: false, notes: '', completedAt: '' },
   // Someday projects, a seasonal job, and finished ones the scene can show
   { id: 11, name: 'Remove the old stumps',   who: 'dad', frequency: '', dueDate: '', done: false, notes: 'Rent a grinder', completedAt: '', category: 'Yardwork' },
   { id: 12, name: 'Paint the hall cabinets', who: '',    frequency: '', dueDate: '', done: false, notes: '', completedAt: '', category: 'Home improvement', subtasks: '[x] Buy paint|[ ] Sand doors|[ ] Two coats' },
@@ -63,7 +68,7 @@ let bulletinStore = [
   { row: 4, text: 'Car pool swap — I have pickup Thursday',                who: 'Dad', date: shortDate(0), kind: 'Note' },
   { row: 3, text: 'Grandma is visiting this weekend 🎉',                    who: 'Mom', date: shortDate(-3), kind: 'Announcement', pinned: 'Yes' },
   { row: 2, text: "Don't forget the permission slip for the field trip",   who: 'Dad', date: shortDate(-1), kind: 'Note', expires: daysFromToday(3) },
-  { row: 1, text: 'Nova aced her spelling test!',                           who: 'Mom', date: shortDate(2), kind: 'Something Good' },
+  { row: 1, text: 'Mia aced her spelling test!',                           who: 'Mom', date: shortDate(2), kind: 'Something Good' },
 ]
 
 let moviesStore = [
@@ -79,11 +84,11 @@ let booksStore = [
 
 // One list per person, keyed by the same type the app sends
 const wishlistStores = {
-  tori_wishlist: [
+  ava_wishlist: [
     { id: 1, text: 'Nintendo Switch game — Mario Kart' },
     { id: 2, text: 'New soccer cleats' },
   ],
-  nova_wishlist: [
+  mia_wishlist: [
     { id: 1, text: 'Lego space set' },
     { id: 2, text: 'Art supplies' },
   ],
@@ -240,28 +245,28 @@ const SAT = (6 - new Date().getDay() + 7) % 7
 // window always looks freshly populated no matter when this runs.
 const CAL_TEMPLATES = [
   { offset: 0,  summary: 'Garbage to street',                isAllDay: true  },
-  { offset: 0,  summary: 'Tori - Dentist Appointment',        isAllDay: false, startTime: '3:30 PM',  endTime: '4:15 PM',  location: 'Family Dental' },
-  { offset: 1,  summary: 'Nova - Soccer Practice',            isAllDay: false, startTime: '5:00 PM',  endTime: '6:00 PM',  location: 'Lincoln Park' },
+  { offset: 0,  summary: 'Ava - Dentist Appointment',        isAllDay: false, startTime: '3:30 PM',  endTime: '4:15 PM',  location: 'Family Dental' },
+  { offset: 1,  summary: 'Mia - Soccer Practice',            isAllDay: false, startTime: '5:00 PM',  endTime: '6:00 PM',  location: 'Lincoln Park' },
   { offset: 2,  summary: 'Family Movie Night',                isAllDay: true  },
-  // Name mid-title (no "Tori - " prefix) — still tagged Tori; an errand, so no sports medal
-  { offset: 3,  summary: 'Pick up Tori from practice',         isAllDay: false, startTime: '5:00 PM',  endTime: '5:30 PM',  location: 'Central High School' },
-  { offset: 4,  summary: 'Tori - Wrestling Meet',             isAllDay: false, startTime: '6:00 PM',  endTime: '8:30 PM',  location: 'Central High School' },
-  { offset: 7,  summary: 'Nova - Piano Recital',               isAllDay: false, startTime: '4:00 PM',  endTime: '5:00 PM',  location: 'Community Center' },
-  { offset: 9,  summary: 'Tori - Regional Qualifier',          isAllDay: false, startTime: '9:00 AM',  endTime: '2:00 PM',  location: 'Central High School' },
+  // Name mid-title (no "Ava - " prefix) — still tagged Ava; an errand, so no sports medal
+  { offset: 3,  summary: 'Pick up Ava from practice',         isAllDay: false, startTime: '5:00 PM',  endTime: '5:30 PM',  location: 'Central High School' },
+  { offset: 4,  summary: 'Ava - Wrestling Meet',             isAllDay: false, startTime: '6:00 PM',  endTime: '8:30 PM',  location: 'Central High School' },
+  { offset: 7,  summary: 'Mia - Piano Recital',               isAllDay: false, startTime: '4:00 PM',  endTime: '5:00 PM',  location: 'Community Center' },
+  { offset: 9,  summary: 'Ava - Regional Qualifier',          isAllDay: false, startTime: '9:00 AM',  endTime: '2:00 PM',  location: 'Central High School' },
   { offset: 10, summary: "Dinner at Grandma's",                isAllDay: true  },
   { offset: 14, summary: 'Parent-Teacher Conferences',         isAllDay: true  },
-  { offset: 21, summary: 'Nova - Basketball Tournament',       isAllDay: false, startTime: '10:00 AM', endTime: '4:00 PM',  location: 'Rec Center' },
+  { offset: 21, summary: 'Mia - Basketball Tournament',       isAllDay: false, startTime: '10:00 AM', endTime: '4:00 PM',  location: 'Rec Center' },
   { offset: 35, summary: 'Family Trip to the Lake',            isAllDay: true  },
-  { offset: 50, summary: 'Tori - Districts',                   isAllDay: false, startTime: '5:30 PM',  endTime: '8:00 PM',  location: 'Central High School' },
+  { offset: 50, summary: 'Ava - Districts',                   isAllDay: false, startTime: '5:30 PM',  endTime: '8:00 PM',  location: 'Central High School' },
   // Wrestling season — Saturday tournaments (one spills into Sunday), a
   // weeknight dual, and a practice that shouldn't count as a tournament
-  { offset: SAT,      summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '4:00 PM',  location: 'Wenatchee High School' },
-  { offset: SAT + 3,  summary: 'Tori - Wrestling Dual',         isAllDay: false, startTime: '6:00 PM',  endTime: '8:00 PM',  location: 'Cashmere High School' },
+  { offset: SAT,      summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '4:00 PM',  location: 'Riverside High School' },
+  { offset: SAT + 3,  summary: 'Ava - Wrestling Dual',         isAllDay: false, startTime: '6:00 PM',  endTime: '8:00 PM',  location: 'Hillview High School' },
   { offset: SAT + 5,  summary: 'Wrestling Practice',            isAllDay: false, startTime: '3:30 PM',  endTime: '5:30 PM',  location: 'Central High School' },
-  { offset: SAT + 7,  summary: 'Nova - Wrestling Tournament',   isAllDay: false, startTime: '8:30 AM',  endTime: '3:00 PM',  location: 'Cascade High School, Leavenworth' },
-  { offset: SAT + 8,  summary: 'Tori - Wrestling Invitational', isAllDay: true,  location: 'Moses Lake High School' },
-  { offset: SAT + 14, summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '5:00 PM',  location: 'Chelan High School' },
-  { offset: SAT + 28, summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '5:00 PM',  location: 'Ephrata High School' },
+  { offset: SAT + 7,  summary: 'Mia - Wrestling Tournament',   isAllDay: false, startTime: '8:30 AM',  endTime: '3:00 PM',  location: 'Cedar High School, Alpine Village' },
+  { offset: SAT + 8,  summary: 'Ava - Wrestling Invitational', isAllDay: true,  location: 'Lakeside High School' },
+  { offset: SAT + 14, summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '5:00 PM',  location: 'Meadowbrook High School' },
+  { offset: SAT + 28, summary: 'Wrestling Tournament',          isAllDay: false, startTime: '9:00 AM',  endTime: '5:00 PM',  location: 'Eastfield High School' },
 ]
 
 const calId = t => `ev-${t.offset}-${t.summary.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
@@ -273,9 +278,9 @@ const hubStores = {
   wrestling: [
     { id: 2, key: calId(satTournament), date: daysFromToday(SAT), title: satTournament.summary,
       kids: KIDS.join(','), weighIn: '07:30', depart: '', drive: '35', driver: 'Dad', snacks: 'Mom',
-      notes: 'Stadium seats are in the garage', packedTori: 'Singlet|Headgear', packedNova: '' },
+      notes: 'Stadium seats are in the garage', packedAva: 'Singlet|Headgear', packedMia: '' },
     { id: 3, key: 'ev-past-wrestling-tournament', date: daysFromToday(-14), title: 'Wrestling Tournament',
-      kids: 'Tori', packedTori: '', packedNova: '', packedFamily: '' },
+      kids: 'Ava', packedAva: '', packedMia: '', packedFamily: '' },
   ],
   // The kids' gear lists, plus a past trip's family list for "Copy last trip"
   wrestling_packing: [
@@ -286,11 +291,11 @@ const hubStores = {
   // The first four are older rows: a Type but no Category or Description,
   // to show they still file under the right category
   adventures: ADVENTURE_STARTERS.map((a, i) => ({
-    id: i + 2, been: i === 1 ? 'Yes' : '', notes: i === 0 ? 'Discover Pass for parking' : '', addedBy: i === 3 ? 'Nova' : i === 13 ? 'Mom' : '',
+    id: i + 2, been: i === 1 ? 'Yes' : '', notes: i === 0 ? 'Parking pass needed' : '', addedBy: i === 3 ? 'Mia' : i === 13 ? 'Mom' : '',
     drive: ['30', '20', '45', '', '50', '25', '15', '40', '35', '', '20', '10', '12', '25', '', '15'][i] ?? '', ...a,
     ...(i < 4 ? { kind: ['Hike', 'Hike', 'Snow', 'Paddle'][i], category: '', about: '' } : {}),
-    // Who wants to go; the last three are ideas added lately (Anjou saved)
-    interested: { 1: 'Nova;Dad', 4: 'Tori;Nova', 9: 'Mom;Dad;Tori;Nova', 13: 'Mom;Dad', 7: 'Tori' }[i] || '',
+    // Who wants to go; the last three are ideas added lately (Orchard saved)
+    interested: { 1: 'Mia;Dad', 4: 'Ava;Mia', 9: 'Mom;Dad;Ava;Mia', 13: 'Mom;Dad', 7: 'Ava' }[i] || '',
     ...(i >= 13 ? { added: daysFromToday(-3), saved: i === 13 ? 'Yes' : '' } : {}),
     // A few with the optional details filled in (cost, effort, dogs, hours)
     ...({
@@ -305,8 +310,8 @@ const hubStores = {
     }[i] || {}),
   })),
   sunday_plans: [
-    { id: 2, date: daysFromToday(-6), plan: 'Ohme Gardens', note: 'Bring the camera' },
-    { id: 3, date: daysFromToday(12), plan: 'Leavenworth', adventure: 'Leavenworth', time: '10:00 AM' },
+    { id: 2, date: daysFromToday(-6), plan: 'Hilltop Gardens', note: 'Bring the camera' },
+    { id: 3, date: daysFromToday(12), plan: 'Alpine Village', adventure: 'Alpine Village', time: '10:00 AM' },
   ],
   // Family votes: options and votes are |- and ;-separated text
   // Shopping details for items on the grocery list (by item name)
@@ -328,7 +333,7 @@ const hubStores = {
   ],
   inbox: [
     { id: 2, title: 'Valley Classic schedule', kind: 'Text', received: hoursAgo(5), status: 'New',
-      source: 'Valley Classic Wrestling Tournament\n' + new Date(Date.now() + satTournament.offset * 864e5).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '\nWeigh-ins 7:30 AM - 8:30 AM\nWrestling begins 10:00 AM\nLocation: Wenatchee High School Gym\nEntry fee $25\nBring: singlet, headgear, wrestling shoes, water bottle' },
+      source: 'Valley Classic Wrestling Tournament\n' + new Date(Date.now() + satTournament.offset * 864e5).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '\nWeigh-ins 7:30 AM - 8:30 AM\nWrestling begins 10:00 AM\nLocation: Riverside High School Gym\nEntry fee $25\nBring: singlet, headgear, wrestling shoes, water bottle' },
   ],
   reference: [
     { id: 2, title: 'Dishwasher', category: 'Appliance', room: 'Kitchen', model: 'DW80R5060US', part: 'Water filter WD-1', details: 'Bosch, installed 2022. Run the cleaner cycle every 3 months.', maintenance: 'Every 3 months', warranty: '2027-06-01', updated: daysFromToday(-20) },
@@ -336,7 +341,7 @@ const hubStores = {
   ],
   polls: [
     { id: 2, question: 'Movie for Friday night?', kind: 'Movie', options: 'Paddington|The Goonies|Moana 2',
-      votes: 'Tori=2;Nova=2', status: 'Open', createdBy: 'Mom', created: daysFromToday(-1), closes: daysFromToday(2) },
+      votes: 'Ava=2;Mia=2', status: 'Open', createdBy: 'Mom', created: daysFromToday(-1), closes: daysFromToday(2) },
   ],
 }
 // The old grocery list's items, now Shopping rows marked On List
@@ -440,6 +445,7 @@ function handleGet(base, params) {
   ensureIds()
 
   if (base === 'mock://chores') {
+    if (type === 'household')     return SAMPLE_HOUSEHOLD
     if (type === 'chores')        return [...choresStore]
     if (type === 'bulletin')      return bulletinStore.map(b => ({ ...b }))
     if (type === 'movies')        return [...moviesStore]
@@ -680,20 +686,27 @@ export async function mockFetch(url, options = {}) {
     })
   }
 
+  // window.__mockData = 'empty': a household with nothing on any list
+  const empty = typeof window !== 'undefined' && window.__mockData === 'empty'
+  const read = (b, q) => {
+    const answer = handleGet(b, q)
+    return empty && Array.isArray(answer) ? [] : answer
+  }
+
   let payload
   if (isBundle) {
     let list = []
     try { list = JSON.parse(fields.reads || '[]') } catch { /* answered below */ }
     payload = Array.isArray(list)
-      ? { results: list.map(spec => withErrorCode(handleGet(base, new URLSearchParams(spec || {})))), stamps: {} }
+      ? { results: list.map(spec => withErrorCode(read(base, new URLSearchParams(spec || {})))), stamps: {} }
       : { error: 'bundle needs reads (a list)' }
   } else if (isRead) {
     const { action: _a, session: _s, ...rest } = fields
-    payload = handleGet(base, new URLSearchParams(rest))
+    payload = read(base, new URLSearchParams(rest))
   } else if (isPost) {
     payload = handlePost(base, fields)
   } else {
-    payload = handleGet(base, params)
+    payload = read(base, params)
   }
 
   return new Response(JSON.stringify(withErrorCode(payload)), {

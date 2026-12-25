@@ -1,0 +1,10 @@
+/* Just above the bottom bar, clear of the controls at the top of each
+   screen; under dialogs and the screensaver */
+.hh-gap {
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + 8px); z-index: 60; transform: translateX(-50%);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px;
+  width: max-content; max-width: calc(100vw - 16px); padding: 8px 14px;
+  border: 1px solid var(--accent5); border-radius: 14px;
+  background: var(--surface); color: var(--text); font-size: var(--fs-sm);
+}
+.hh-gap button { min-height: var(--tap); padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); color: inherit; font: inherit; cursor: pointer; }

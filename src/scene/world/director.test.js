@@ -42,7 +42,7 @@ describe('which activity leads', () => {
   })
   it('puts the day before a tournament ahead of a birthday three days out, by significance', () => {
     const ctx = ctxAt('2027-01-15T10:00', tourney, { wrestling })
-    const d = direct({ ctx, moments: { birthday: ['Nova'] } })
+    const d = direct({ ctx, moments: { birthday: ['Mia'] } })
     expect(d.dominant.id).toBe('wrestling')
     expect(d.secondary).toContain('birthday')
     // the secondary one is drawn smaller
@@ -53,13 +53,13 @@ describe('which activity leads', () => {
     expect(ids(direct({ ctx: ctxAt('2027-01-13T10:00'), moments: { trip: { state: 'upcoming', camping: true } } }))).toContain('camping')
   })
   it('dresses for a birthday, the holidays and movie night', () => {
-    expect(ids(direct({ ctx: ctxAt('2027-01-13T10:00'), moments: { birthday: ['Tori'], bunting: true } }))).toEqual(expect.arrayContaining(['presents', 'balloons', 'cake']))
+    expect(ids(direct({ ctx: ctxAt('2027-01-13T10:00'), moments: { birthday: ['Ava'], bunting: true } }))).toEqual(expect.arrayContaining(['presents', 'balloons', 'cake']))
     const xmas = direct({ ctx: ctxAt('2027-12-10T10:00'), moments: { december: true } })
     expect(ids(xmas)).toContain('tree'); expect(xmas.decor.lights).toBe(true); expect(xmas.decor.wreath).toBe(true)
     expect(ids(direct({ ctx: ctxAt('2027-01-13T19:00'), moments: { movie: true } }))).toEqual(expect.arrayContaining(['popcorn', 'blanket']))
   })
   it('never puts two things in one place', () => {
-    const d = direct({ ctx: ctxAt('2027-01-15T10:00', tourney, { wrestling }), moments: { birthday: ['Nova'], bunting: true, december: true, movie: true, ladder: true, paintCans: true } })
+    const d = direct({ ctx: ctxAt('2027-01-15T10:00', tourney, { wrestling }), moments: { birthday: ['Mia'], bunting: true, december: true, movie: true, ladder: true, paintCans: true } })
     const slots = d.props.map(p => p.slot)
     expect(new Set(slots).size).toBe(slots.length)
   })

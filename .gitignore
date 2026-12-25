@@ -1,11 +1,17 @@
 node_modules/
 dist/
+dist-failures/
 .DS_Store
 *.local
 .env
 .env.local
 # Claude Code's per-machine permissions — local paths, not project config
 .claude/settings.local.json
+# Household material kept on this computer only
+.private-terms
+docs/private/
+docs/ux-audit/
+
 # Test output
 test-results/
 playwright-report/

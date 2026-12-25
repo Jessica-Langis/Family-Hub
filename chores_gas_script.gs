@@ -39,12 +39,12 @@
 //                     I=Note ID (N…, filled in by the script)
 //    FamilyReminders  A=Name  B=Date  (home tab reminders)
 //    WhereAmI         A=Name  B=Location  C=Date(start)  D=Time(note)  E=EndDate  F=Phone
-//    ToriWishlist     A=Item  B=Wish ID (W…, filled in by the script)
-//    NovaWishlist     A=Item  B=Wish ID
+//    AvaWishlist     A=Item  B=Wish ID (W…, filled in by the script)
+//    MiaWishlist     A=Item  B=Wish ID
 //    MomWishlist      A=Item  B=Wish ID  (created automatically on first add)
 //    DadWishlist      A=Item  B=Wish ID  (created automatically on first add)
-//    tori_this_week   A=GoalText  B=DateSaved  (row1=current, rows2-4=past)
-//    nova_this_week   A=GoalText  B=DateSaved  (row1=current, rows2-4=past)
+//    ava_this_week   A=GoalText  B=DateSaved  (row1=current, rows2-4=past)
+//    mia_this_week   A=GoalText  B=DateSaved  (row1=current, rows2-4=past)
 //    Sessions         A=Token  B=Email  C=IssuedAt  D=ExpiresAt  (create this
 //                      tab manually — auth sessions live here, see below)
 //
@@ -53,7 +53,7 @@
 //  has a Row ID column (H…), added and filled in by the script:
 //    Wrestling        hub details per calendar tournament: Event Key, Date,
 //                     Title, Kids, Weigh-in, Leave By, Drive (min), Driver,
-//                     Snacks, Notes, Packed Tori, Packed Nova, Packed Family
+//                     Snacks, Notes, Packed Ava, Packed Mia, Packed Family
 //    WrestlingPacking Kid, Item, Section, Event Key  (each kid's packing
 //                     list; Kid "Family" rows are one tournament's family
 //                     checklist, keyed by Event Key)
@@ -169,6 +169,55 @@ function setupProperties() {
 }
 
 // ─────────────────────────────────────────────
+//  The household
+// ─────────────────────────────────────────────
+// This file is public, so it names nobody. Who's in the family, the bin
+// night, the packing list and the outing ideas come from the spreadsheet:
+// the Household tab (A = setting, B = JSON). Without that tab, people are
+// read from the wishlist tabs that already exist.
+var _household = null;
+function householdSettings_() {
+  if (_household) return _household;
+  var out = {};
+  var sheet = getSheet('Household');
+  if (sheet) {
+    sheet.getDataRange().getValues().forEach(function (r) {
+      try { out[String(r[0]).trim()] = JSON.parse(r[1]); } catch (err) { /* a blank or hand-edited row */ }
+    });
+  }
+  out.peopleFrom = 'sheet'
+  if (!Array.isArray(out.people) || !out.people.length) {
+    out.peopleFrom = 'tabs'
+    var kids = SpreadsheetApp.openById(SS_ID).getSheets()
+      .map(function (s) { var m = /^(.+)Wishlist$/.exec(s.getName()); return m ? m[1] : ''; })
+      .filter(function (n) { return n && n !== 'Mom' && n !== 'Dad'; });
+    out.people = ['Mom', 'Dad'].map(function (n) { return { name: n, role: 'parent' }; })
+      .concat(kids.map(function (n) { return { name: n, role: 'kid' }; }));
+  }
+  return (_household = out);
+}
+function householdPeople_() { return householdSettings_().people; }
+function householdNames_() { return householdPeople_().map(function (p) { return p.name; }); }
+function householdKids_() {
+  return householdPeople_().filter(function (p) { return p.role !== 'parent'; }).map(function (p) { return p.name; });
+}
+// What the signed-in app is told. Home is rounded to about 1 km.
+function householdProfile_() {
+  var h = householdSettings_();
+  var round = function (v) { return Math.round(Number(v) * 100) / 100; };
+  var at = h.location || { lat: _props.getProperty('WEATHER_LAT'), lon: _props.getProperty('WEATHER_LON') };
+  return {
+    people: h.people,
+    peopleFrom: h.peopleFrom,
+    collection: h.collection || null,
+    packing: h.packing || null,
+    kidSuggestions: h.kidSuggestions || null,
+    outingStarters: h.outingStarters || null,
+    location: at && at.lat && at.lon ? { lat: round(at.lat), lon: round(at.lon) } : null
+  };
+}
+
+// ─────────────────────────────────────────────
 //  Utility helpers
 // ─────────────────────────────────────────────
 function getSheet(name) {
@@ -241,7 +290,7 @@ var ID_TABS = {
 };
 function idTabFor(type) {
   if (ID_TABS[type]) return ID_TABS[type];
-  if (WISHLIST_SHEETS.hasOwnProperty(type)) return { sheet: WISHLIST_SHEETS[type], col: 2, prefix: 'W', has: function (r) { return !!String(r[0] || '').trim(); } };
+  if (wishlistSheets_().hasOwnProperty(type)) return { sheet: wishlistSheets_()[type], col: 2, prefix: 'W', has: function (r) { return !!String(r[0] || '').trim(); } };
   return null;
 }
 
@@ -650,18 +699,19 @@ function clearDinnerPlan(dateStr) {
 }
 
 // ── Wishlists — one sheet tab per person, A=Item, no header row ──
-var WISHLIST_SHEETS = {
-  tori_wishlist: 'ToriWishlist',
-  nova_wishlist: 'NovaWishlist',
-  mom_wishlist:  'MomWishlist',
-  dad_wishlist:  'DadWishlist'
-};
+var _wishlists = null;
+function wishlistSheets_() {
+  if (_wishlists) return _wishlists;
+  var map = {};
+  householdNames_().forEach(function (n) { map[n.toLowerCase() + '_wishlist'] = n + 'Wishlist'; });
+  return (_wishlists = map);
+}
 // Creates the tab on first add, so Mom/Dad lists need no manual sheet
 // setup. Reads never create it (a missing tab is just an empty list). If
 // two devices add at the same moment, the second insertSheet throws
 // because the tab now exists — fall back to the one that was created.
 function getOrCreateWishlistSheet(type) {
-  var name = WISHLIST_SHEETS[type];
+  var name = wishlistSheets_()[type];
   var sheet = getSheet(name);
   if (sheet) return sheet;
   try {
@@ -716,7 +766,7 @@ var HUB_TABLES = {
     key: 'Event Key', date: 'Date', title: 'Title', kids: 'Kids',
     weighIn: 'Weigh-in', depart: 'Leave By', drive: 'Drive (min)',
     driver: 'Driver', snacks: 'Snacks', notes: 'Notes',
-    packedTori: 'Packed Tori', packedNova: 'Packed Nova', packedFamily: 'Packed Family'
+    packedFamily: 'Packed Family'
   } },
   wrestling_packing: { sheet: 'WrestlingPacking', fields: {
     kid: 'Kid', item: 'Item', section: 'Section', event: 'Event Key'
@@ -774,6 +824,12 @@ var HUB_TABLES = {
 Object.keys(HUB_TABLES).forEach(function (t) { HUB_TABLES[t].fields.rowId = 'Row ID'; });
 var HUB_ID_PREFIX = 'H';
 
+// A table's settings; Wrestling also has one "Packed <name>" column per child
+function hubCfg_(type) {
+  var cfg = HUB_TABLES[type];
+  if (type === 'wrestling') householdKids_().forEach(function (k) { cfg.fields['packed' + k] = 'Packed ' + k; });
+  return cfg;
+}
 function hubSheet(cfg, create) {
   var ss = SpreadsheetApp.openById(SS_ID);
   var sheet = ss.getSheetByName(cfg.sheet);
@@ -840,7 +896,7 @@ function hubRows(sheet, cfg, cols) {
 }
 
 function hubRead(type) {
-  var cfg = HUB_TABLES[type];
+  var cfg = hubCfg_(type);
   var sheet = hubSheet(cfg, false);
   if (!sheet) return [];
   var rows = hubRows(sheet, cfg, hubColumns(sheet, cfg, false));
@@ -918,7 +974,7 @@ function hubFindRow(sheet, cfg, cols, rowId) {
   return byId.length === 1 ? byId[0].id : 0;
 }
 
-// Votes are stored as "Tori=2;Nova=0" (name = option number)
+// Votes are stored as "Ava=2;Mia=0" (name = option number)
 function parseVotes(s) {
   var out = {};
   String(s || '').split(';').forEach(function (x) {
@@ -932,7 +988,7 @@ function encodeVotes(v) {
 }
 
 function hubWrite(type, action, p) {
-  var cfg = HUB_TABLES[type];
+  var cfg = hubCfg_(type);
   return withLock(function () {
     var sheet = hubSheet(cfg, action === 'add' || action === 'add_many' || action === 'upsert');
     if (!sheet) return { error: cfg.sheet + ' tab not found' };
@@ -984,7 +1040,7 @@ function hubWrite(type, action, p) {
       vcell.setNumberFormat('@').setValue(plainText(encodeVotes(votes)));
       return { status: 'ok', value: encodeVotes(votes) };
     }
-    // One name in or out of a list cell ("Tori;Nova"), done here inside
+    // One name in or out of a list cell ("Ava;Mia"), done here inside
     // the lock so two devices tapping at once both count. `on` says which
     // way, so a double tap can't flip it back.
     if (action === 'toggle_member') {
@@ -1089,12 +1145,12 @@ function assignRecordIds() { recordIds_(false); }
 
 function recordIdTabs_() {
   var out = [];
-  ['chores', 'bulletin'].concat(Object.keys(WISHLIST_SHEETS)).forEach(function (t) {
+  ['chores', 'bulletin'].concat(Object.keys(wishlistSheets_())).forEach(function (t) {
     var spec = idTabFor(t), sheet = getSheet(spec.sheet);
     if (sheet) out.push({ name: spec.sheet, sheet: sheet, spec: spec });
   });
   Object.keys(HUB_TABLES).forEach(function (t) {
-    var cfg = HUB_TABLES[t], sheet = hubSheet(cfg, false);
+    var cfg = hubCfg_(t), sheet = hubSheet(cfg, false);
     if (sheet) out.push({ name: cfg.sheet + ' (' + t + ')', sheet: sheet, hub: cfg });
   });
   return out;
@@ -1230,6 +1286,10 @@ function getWeekendDates() {
 // ─────────────────────────────────────────────
 //  HELPER: read this-week sheet
 // ─────────────────────────────────────────────
+function isThisWeek_(type) {
+  var m = /^(.+)_this_week$/.exec(type);
+  return !!m && householdKids_().some(function (k) { return k.toLowerCase() === m[1]; });
+}
 function readThisWeek(tabName) {
   var sheet = getSheet(tabName);
   if (!sheet) return { current: '', history: [] };
@@ -1442,13 +1502,15 @@ function readType_(e) {
     return json(result);
   }
 
-  // ── THIS WEEK (TORI / NOVA) ──
-  if (type === 'tori_this_week') return json(readThisWeek('tori_this_week'));
-  if (type === 'nova_this_week') return json(readThisWeek('nova_this_week'));
+  // ── HOUSEHOLD (who and where; see "The household" above) ──
+  if (type === 'household') return json(householdProfile_());
 
-  // ── WISHLISTS (TORI / NOVA / MOM / DAD) ──
-  if (WISHLIST_SHEETS.hasOwnProperty(type)) {
-    var sheet = getSheet(WISHLIST_SHEETS[type]);
+  // ── THIS WEEK (one per child) ──
+  if (isThisWeek_(type)) return json(readThisWeek(type));
+
+  // ── WISHLISTS (one per person) ──
+  if (wishlistSheets_().hasOwnProperty(type)) {
+    var sheet = getSheet(wishlistSheets_()[type]);
     if (!sheet) return json([]);
     var rows = readWithIds(sheet, idTabFor(type));
     var result = [];
@@ -1899,36 +1961,23 @@ function postWrite(p, type, action) {
     }
   }
 
-  // ── THIS WEEK (TORI) ──
-  if (type === 'tori_this_week') {
+  // ── THIS WEEK (one per child) ──
+  if (isThisWeek_(type)) {
     if (action === 'set') {
-      setThisWeek('tori_this_week', p.value || '', p.previous || '');
+      setThisWeek(type, p.value || '', p.previous || '');
       return json({ status: 'ok' });
     }
     if (action === 'delete_history') {
       var row = parseInt(p.row);
-      if (row > 1) getSheet('tori_this_week').deleteRow(row);
+      if (row > 1) getSheet(type).deleteRow(row);
       return json({ status: 'ok' });
     }
   }
 
-  // ── THIS WEEK (NOVA) ──
-  if (type === 'nova_this_week') {
-    if (action === 'set') {
-      setThisWeek('nova_this_week', p.value || '', p.previous || '');
-      return json({ status: 'ok' });
-    }
-    if (action === 'delete_history') {
-      var row = parseInt(p.row);
-      if (row > 1) getSheet('nova_this_week').deleteRow(row);
-      return json({ status: 'ok' });
-    }
-  }
-
-  // ── WISHLISTS (TORI / NOVA / MOM / DAD) ──
-  if (WISHLIST_SHEETS.hasOwnProperty(type)) {
-    var sheet = action === 'add' ? getOrCreateWishlistSheet(type) : getSheet(WISHLIST_SHEETS[type]);
-    if (!sheet) return json({ error: WISHLIST_SHEETS[type] + ' tab not found' });
+  // ── WISHLISTS (one per person) ──
+  if (wishlistSheets_().hasOwnProperty(type)) {
+    var sheet = action === 'add' ? getOrCreateWishlistSheet(type) : getSheet(wishlistSheets_()[type]);
+    if (!sheet) return json({ error: wishlistSheets_()[type] + ' tab not found' });
     var wSpec = idTabFor(type);
     var wRows = readWithIds(sheet, wSpec);
     if (action === 'add') {
@@ -2125,12 +2174,11 @@ function listMyCalendars() {
 // ═══════════════════════════════════════════════════════════════
 
 // Mirrors src/utils/calendar.js on the frontend (EVENT_PEOPLE,
-// SPORTS_KEYWORDS, ERRAND_RE, parsePersonEvent, classifyEvent) so a "Tori - Dentist
+// SPORTS_KEYWORDS, ERRAND_RE, parsePersonEvent, classifyEvent) so a "Ava - Dentist
 // Appointment" event reads the same way in the email as it does on the
 // At A Glance page — kid name pulled out as a badge, sport keyword
 // flagged. Kept in sync by hand; there's no code sharing between an
 // Apps Script project and the Vite frontend.
-var DIGEST_PEOPLE = ['Tori', 'Nova', 'Mom', 'Dad'];
 var DIGEST_SPORTS_KEYWORDS = [
   'tournament', 'meet', 'match', 'practice', 'wrestling', 'game',
   'scrimmage', 'tryout', 'competition', 'qualifier', 'regional',
@@ -2140,7 +2188,7 @@ var DIGEST_SPORTS_RE = new RegExp(
   '\\b(?:' + DIGEST_SPORTS_KEYWORDS.join('|') + ')(?:e?s)?\\b', 'i'
 );
 
-// Errands for a sports event ("Pick up Tori from practice") aren't the
+// Errands for a sports event ("Pick up Ava from practice") aren't the
 // event itself — see calendar.js's ERRAND_RE.
 var DIGEST_ERRAND_RE = /^\s*(?:pick[\s-]*up|drop[\s-]*off|drive|take|bring|get)\b/i;
 
@@ -2155,8 +2203,8 @@ function digestParsePersonEvent(summary, name) {
   return m ? m[1].trim() : null;
 }
 
-// Kid's name anywhere in the title, as a whole word ("Pick up Tori",
-// "Meet - Tori") — see calendar.js's mentionsPerson.
+// Kid's name anywhere in the title, as a whole word ("Pick up Ava",
+// "Meet - Ava") — see calendar.js's mentionsPerson.
 function digestMentionsPerson(summary, name) {
   return new RegExp('\\b' + name + '\\b', 'i').test(String(summary || ''));
 }
@@ -2166,12 +2214,12 @@ function digestMentionsPerson(summary, name) {
 // joint event) → no badge, full title.
 function digestClassifyEvent(summary) {
   var raw = String(summary || '').trim();
-  var mentioned = DIGEST_PEOPLE.filter(function (k) { return digestMentionsPerson(raw, k); });
+  var mentioned = householdNames_().filter(function (k) { return digestMentionsPerson(raw, k); });
   if (mentioned.length !== 1) {
     return { isSports: digestHasSportsKeyword(raw), person: null, title: raw };
   }
   var person = mentioned[0];
-  // "Tori - Dentist" drops the prefix; "Pick up Tori" stays as written;
+  // "Ava - Dentist" drops the prefix; "Pick up Ava" stays as written;
   // "Mom's birthday" → "Birthday"
   var stripped = digestParsePersonEvent(raw, person);
   var title = stripped ? stripped.charAt(0).toUpperCase() + stripped.slice(1) : raw;
@@ -2181,7 +2229,13 @@ function digestClassifyEvent(summary) {
 
 // Same hex values as src/styles/tokens.css (--person-*), so the email's
 // name badges match the app's colors instead of picking their own palette.
-var DIGEST_PERSON_COLOR = { Tori: '#f5b8ce', Nova: '#87ceeb', Mom: '#c3a6f0', Dad: '#f0a868' };
+var DIGEST_KID_COLORS = ['#f5b8ce', '#87ceeb'];
+function digestPersonColor_(name) {
+  if (name === 'Mom') return '#c3a6f0';
+  if (name === 'Dad') return '#f0a868';
+  var i = householdKids_().indexOf(name);
+  return i < 0 ? undefined : DIGEST_KID_COLORS[i % DIGEST_KID_COLORS.length];
+}
 
 // App's actual dark palette (src/styles/tokens.css) — kept in sync by
 // hand since this GAS project can't import the frontend's CSS. This is
@@ -2298,7 +2352,7 @@ function getDigestDinner(dateStr) {
 function digestPersonBadgeHtml(person, size) {
   if (!person) return '';
   return '<span style="display:inline-block;font-size:' + (size || 11) + 'px;font-weight:700;' +
-    'text-transform:uppercase;letter-spacing:0.04em;color:' + (DIGEST_PERSON_COLOR[person] || DIGEST_COLORS.muted) +
+    'text-transform:uppercase;letter-spacing:0.04em;color:' + (digestPersonColor_(person) || DIGEST_COLORS.muted) +
     ';margin-right:6px;">' + digestEscapeHtml(person) + '</span>';
 }
 
@@ -2375,7 +2429,7 @@ function digestDaySectionHtml(label, day, reminders) {
 }
 
 // The "This Week" look-ahead: one compact row per day that has anything on it —
-// events as "NOVA Piano recital · 4:00 PM", reminders pinned. Smaller and
+// events as "MIA Piano recital · 4:00 PM", reminders pinned. Smaller and
 // dimmer than the main tile on purpose; it's a heads-up, not the focus.
 function digestWeekAheadHtml(days, remindersByDate) {
   var c = DIGEST_COLORS;

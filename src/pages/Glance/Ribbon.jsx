@@ -6,8 +6,7 @@ import { isOver } from '../../family/context'
 // ── The information along the bottom of the scene ─────────────────────
 // Not cards: type on a gradient that fades into the picture. Reads from
 // across the room: the briefing (the one thing to know now), tonight's
-// dinner (or a way to pick it), a count when something needs attention,
-// and the week outlook underneath.
+// dinner (or a way to pick it), and the week outlook underneath.
 
 export function Briefing({ b, onOpen, onDay }) {
   const go = () => {
@@ -46,18 +45,6 @@ export function DinnerLine({ ctx, known }) {
     <button type="button" className="gl-chip gl-dinner-chip" onClick={() => goTo('recipes', d.mealId ? `open:${d.mealId}` : 'week')}>
       <Icon name="utensils" size="1.1em" />
       <span><small>{label}</small><b>{d.eatingOut ? `Eating out · ${d.name}` : d.name}</b></span>
-    </button>
-  )
-}
-
-export function AttentionChip({ ctx, onOpen }) {
-  const n = ctx.attention.length
-  if (!n) return null
-  const top = ctx.attention[0]
-  return (
-    <button type="button" className={`gl-chip gl-attn-chip${top.urgency >= 75 ? ' is-urgent' : ''}`} onClick={onOpen} aria-label={`${n} need attention. ${top.text}. Open planning.`}>
-      <Icon name={top.icon || 'alert'} size="1.1em" />
-      <span><small>{n === 1 ? 'Needs attention' : `${n} need attention`}</small><b>{top.text}</b></span>
     </button>
   )
 }

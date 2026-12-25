@@ -1,3 +1,5 @@
+import { getMe } from '../../family/device'
+import { PEOPLE } from '../../family/household'
 import { useState, useCallback, useMemo, useEffect } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import AsOf from '../../components/AsOf/AsOf'
@@ -23,8 +25,6 @@ import { Section } from './unwindShared'
 // rest (who, a date, a repeat, a season, a category, steps, what it shows
 // in the neighborhood). Tasks sort themselves into Due Soon, Upcoming,
 // Someday, Recurring and Completed (see householdRules.js).
-const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
-const FILTERS = ['Everyone', ...PEOPLE, 'Anyone']
 
 // Throws (a SaveError) if the sheet refused it or it couldn't be sent
 const postChore = fields => postForm({ type: 'chores', ...fields })
@@ -35,7 +35,7 @@ const full = t => ({ name: t.name, who: t.who || '', frequency: t.frequency || '
 export default function Household() {
   const fetchTasks = useCallback(() => getList(`${SCRIPTS.CHORES}?type=chores`), [])
   const { data: tasks, setData: setTasks, status, loadedAt, reload: load } = useLoader(fetchTasks, [])
-  const [who, setWho] = useState('Everyone')
+  const [who, setWho] = useState(() => getMe() || 'Everyone') // whoever this screen belongs to
   const [lens, setLens] = useState('')
   const [room, setRoom] = useState('')
   const [quick, setQuick] = useState('')
@@ -104,7 +104,7 @@ export default function Household() {
     <Panel className="as-panel as-household">
       <PanelHeader title="To-dos" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
       <div className="as-filters" role="group" aria-label="Whose tasks">
-        {FILTERS.map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
+        {['Everyone', ...PEOPLE, 'Anyone'].map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
       </div>
       <div className="as-filters" role="group" aria-label="Kind of work">
         <button className={`as-chip${!lens ? ' is-on' : ''}`} onClick={() => setLens('')}>All</button>

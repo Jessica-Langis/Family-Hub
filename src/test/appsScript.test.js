@@ -44,10 +44,10 @@ describe('record IDs on the no-header tabs', () => {
   it('numbers notes (column I) and wishes (column B)', () => {
     const gas = fakeAppsScript({ sheets: {
       Bulletin: [['Hello', 'Mom', '', 'amber', 'Note', '', '', '']],
-      ToriWishlist: [['Lego'], ['Skates']],
+      AvaWishlist: [['Lego'], ['Skates']],
     } })
     expect(gas.get({ type: 'bulletin' })[0].uid).toMatch(/^N/)
-    expect(gas.get({ type: 'tori_wishlist' }).map(w => w.uid)).toEqual([expect.stringMatching(/^W/), expect.stringMatching(/^W/)])
+    expect(gas.get({ type: 'ava_wishlist' }).map(w => w.uid)).toEqual([expect.stringMatching(/^W/), expect.stringMatching(/^W/)])
   })
 })
 
@@ -107,11 +107,11 @@ describe('writes land on the right record, or are refused', () => {
   })
 
   it('edits and removes wishes by ID', () => {
-    const gas = fakeAppsScript({ sheets: { NovaWishlist: [['Lego'], ['Paints']] } })
-    const [lego, paints] = gas.get({ type: 'nova_wishlist' })
-    gas.post({ type: 'nova_wishlist', action: 'delete', uid: lego.uid })
-    gas.post({ type: 'nova_wishlist', action: 'update', uid: paints.uid, text: 'Watercolors' })
-    expect(gas.sheet('NovaWishlist').rows().map(r => r[0])).toEqual(['Watercolors'])
+    const gas = fakeAppsScript({ sheets: { MiaWishlist: [['Lego'], ['Paints']] } })
+    const [lego, paints] = gas.get({ type: 'mia_wishlist' })
+    gas.post({ type: 'mia_wishlist', action: 'delete', uid: lego.uid })
+    gas.post({ type: 'mia_wishlist', action: 'update', uid: paints.uid, text: 'Watercolors' })
+    expect(gas.sheet('MiaWishlist').rows().map(r => r[0])).toEqual(['Watercolors'])
   })
 })
 
@@ -154,12 +154,12 @@ describe('hub tables', () => {
     const gas = fakeAppsScript({ sheets: { Polls: [['Question', 'Options', 'Votes'], ['Movie?', 'A|B', '']] } })
     const [poll] = gas.get({ type: 'polls' })
     // Two phones, both showing no votes yet
-    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Tori', choice: '1' })
-    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Nova', choice: '0' })
-    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Tori', choice: '0' })
-    expect(gas.get({ type: 'polls' })[0].votes).toBe('Tori=0;Nova=0')
-    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Nova', choice: '' })
-    expect(gas.get({ type: 'polls' })[0].votes).toBe('Tori=0')
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Ava', choice: '1' })
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Mia', choice: '0' })
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Ava', choice: '0' })
+    expect(gas.get({ type: 'polls' })[0].votes).toBe('Ava=0;Mia=0')
+    gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'Mia', choice: '' })
+    expect(gas.get({ type: 'polls' })[0].votes).toBe('Ava=0')
     expect(gas.post({ type: 'polls', action: 'vote', rowId: poll.rowId, voter: 'A=B', choice: '1' }).error).toBeTruthy()
   })
 })
@@ -233,10 +233,10 @@ describe('the one-time ID migration', () => {
     const gas = fakeAppsScript({ sheets: {
       Chores: [chore('Dishes'), chore('Mow')],
       Bulletin: [['Hi', 'Mom', '1/1/2027', 'amber', 'Note']],
-      ToriWishlist: [['Lego']],
+      AvaWishlist: [['Lego']],
       Shopping: [['Item', 'On List'], ['Milk', 'Yes'], ['Milk', '']],
     } })
-    const snapshot = () => ['Chores', 'Bulletin', 'ToriWishlist', 'Shopping'].map(n => JSON.stringify(gas.sheet(n).rows()))
+    const snapshot = () => ['Chores', 'Bulletin', 'AvaWishlist', 'Shopping'].map(n => JSON.stringify(gas.sheet(n).rows()))
     const start = snapshot()
     gas.run('previewRecordIds()')
     expect(snapshot()).toEqual(start)
@@ -289,10 +289,10 @@ describe('an app from before record IDs', () => {
   })
 
   it('wishes: can add; edits and deletes are refused', () => {
-    const gas = fakeAppsScript({ sheets: { NovaWishlist: [['Lego'], ['Paints']] } })
-    expect(gas.post({ type: 'nova_wishlist', action: 'add', text: 'Kite' }).status).toBe('ok')
-    unchanged(gas, 'NovaWishlist', () => gas.post({ type: 'nova_wishlist', action: 'update', idx: '2', text: 'Watercolors' }))
-    unchanged(gas, 'NovaWishlist', () => gas.post({ type: 'nova_wishlist', action: 'delete', idx: '1' }))
+    const gas = fakeAppsScript({ sheets: { MiaWishlist: [['Lego'], ['Paints']] } })
+    expect(gas.post({ type: 'mia_wishlist', action: 'add', text: 'Kite' }).status).toBe('ok')
+    unchanged(gas, 'MiaWishlist', () => gas.post({ type: 'mia_wishlist', action: 'update', idx: '2', text: 'Watercolors' }))
+    unchanged(gas, 'MiaWishlist', () => gas.post({ type: 'mia_wishlist', action: 'delete', idx: '1' }))
   })
 
   it('hub tables: edits and deletes by row number plus expect are refused', () => {
@@ -344,12 +344,12 @@ describe('comparing with a backup made before the new script ran', () => {
     eval('(' + src + ')')();
   })()`)
   const header = ['Item', 'Category', 'Qty', 'Note', 'Store', 'Purchased', 'Purchased At', 'Added At', 'On List']
-  const before = { Chores: [chore('Dishes'), chore('Laundry')], NovaWishlist: [['Lego']], Shopping: [header, ['Milk']] }
+  const before = { Chores: [chore('Dishes'), chore('Laundry')], MiaWishlist: [['Lego']], Shopping: [header, ['Milk']] }
   const copy = o => JSON.parse(JSON.stringify(o))
 
   it('finds no difference once only IDs were added', () => {
     const gas = fakeAppsScript({ sheets: copy(before), backup: copy(before) })
-    gas.get({ type: 'chores' }); gas.get({ type: 'nova_wishlist' }); gas.get({ type: 'shopping' })
+    gas.get({ type: 'chores' }); gas.get({ type: 'mia_wishlist' }); gas.get({ type: 'shopping' })
     expect(gas.sheet('Chores').get(1, 13)).toMatch(/^T/)
     runCompare(gas)
     expect(gas.logs.filter(l => /IDENTICAL/.test(l))).toHaveLength(3)
@@ -395,7 +395,7 @@ describe('recipes by Meal ID only', () => {
 describe('reads by POST and the bundled read', () => {
   const setup = () => fakeAppsScript({ sheets: {
     Chores: [chore('Dishes'), chore('Mow')],
-    ToriWishlist: [['Lego']],
+    AvaWishlist: [['Lego']],
     MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222']],
   } })
   const bundle = (gas, reads, extra = {}) => gas.post({ type: 'bundle', action: 'read', reads: JSON.stringify(reads), ...extra })
@@ -414,27 +414,27 @@ describe('reads by POST and the bundled read', () => {
   })
 
   it('takes no lock for a read, and writes nothing', () => {
-    const gas = fakeAppsScript({ sheets: { ToriWishlist: [['Lego', 'W22222']], MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222']] } })
-    const before = JSON.stringify([gas.sheet('ToriWishlist').rows(), gas.sheet('MealIdeas').rows()])
-    gas.post({ type: 'bundle', action: 'read', reads: JSON.stringify([{ type: 'tori_wishlist' }, { type: 'mealideas' }]) })
+    const gas = fakeAppsScript({ sheets: { AvaWishlist: [['Lego', 'W22222']], MealIdeas: [['Name', 'Meal ID'], ['Tacos', 'M22222']] } })
+    const before = JSON.stringify([gas.sheet('AvaWishlist').rows(), gas.sheet('MealIdeas').rows()])
+    gas.post({ type: 'bundle', action: 'read', reads: JSON.stringify([{ type: 'ava_wishlist' }, { type: 'mealideas' }]) })
     expect(gas.stats.locks).toBe(0)
-    expect(JSON.stringify([gas.sheet('ToriWishlist').rows(), gas.sheet('MealIdeas').rows()])).toBe(before)
+    expect(JSON.stringify([gas.sheet('AvaWishlist').rows(), gas.sheet('MealIdeas').rows()])).toBe(before)
     expect(gas.props.has('chg')).toBe(false)
   })
 
   it('returns every read in one answer, in order, each as it would be alone', () => {
     const gas = setup()
-    const out = bundle(gas, [{ type: 'chores' }, { type: 'tori_wishlist' }, { type: 'mealideas' }, { type: 'upcoming', days: 2 }].slice(0, 3))
+    const out = bundle(gas, [{ type: 'chores' }, { type: 'ava_wishlist' }, { type: 'mealideas' }, { type: 'upcoming', days: 2 }].slice(0, 3))
     expect(out.results).toHaveLength(3)
     expect(out.results[0]).toEqual(gas.get({ type: 'chores' }))
-    expect(out.results[1]).toEqual(gas.get({ type: 'tori_wishlist' }))
+    expect(out.results[1]).toEqual(gas.get({ type: 'ava_wishlist' }))
     expect(out.results[2]).toEqual(gas.get({ type: 'mealideas' }))
     expect(out.stamps).toEqual({})
   })
 
   it("one read failing doesn't fail the others, and says what kind of failure it was", () => {
     const gas = setup()
-    const out = bundle(gas, [{ type: 'chores' }, { type: 'nonsense' }, { type: 'bundle' }, { type: 'tori_wishlist' }])
+    const out = bundle(gas, [{ type: 'chores' }, { type: 'nonsense' }, { type: 'bundle' }, { type: 'ava_wishlist' }])
     expect(out.results[0]).toHaveLength(2)
     expect(out.results[1]).toMatchObject({ error: expect.stringMatching(/unknown type/), code: 'invalid' })
     expect(out.results[2]).toMatchObject({ code: 'invalid' })
@@ -460,11 +460,11 @@ describe('"last changed" stamps', () => {
   const stamps = gas => JSON.parse(gas.props.get('chg') || '{}')
 
   it('stamps the table a saved write changed, and only that one', () => {
-    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')], ToriWishlist: [] } })
+    const gas = fakeAppsScript({ sheets: { Chores: [chore('Dishes')], AvaWishlist: [] } })
     expect(gas.post({ type: 'chores', action: 'add', name: 'Mow' }).status).toBe('ok')
     expect(Object.keys(stamps(gas))).toEqual(['chores'])
-    gas.post({ type: 'tori_wishlist', action: 'add', text: 'Skates' })
-    expect(Object.keys(stamps(gas)).sort()).toEqual(['chores', 'tori_wishlist'])
+    gas.post({ type: 'ava_wishlist', action: 'add', text: 'Skates' })
+    expect(Object.keys(stamps(gas)).sort()).toEqual(['ava_wishlist', 'chores'])
     expect(stamps(gas).chores).toBeGreaterThan(0)
   })
 
@@ -496,5 +496,63 @@ describe('"last changed" stamps', () => {
     gas.post({ type: 'chores', action: 'add', name: 'A', rid: 'r1' })
     expect(gas.props.get('CLIENT_ID')).toBe('test-client')
     expect([...gas.props.keys()].sort()).toEqual(['CLIENT_ID', 'chg', 'rid:r1'])
+  })
+})
+
+// The public script names nobody: the household comes from the spreadsheet
+describe('household profile', () => {
+  it('reads people from the wishlist tabs when there is no Household tab', () => {
+    const gas = fakeAppsScript({ sheets: { MomWishlist: [], AvaWishlist: [], MiaWishlist: [] } })
+    const h = gas.get({ type: 'household' })
+    expect(h.people).toEqual([
+      { name: 'Mom', role: 'parent' }, { name: 'Dad', role: 'parent' },
+      { name: 'Ava', role: 'kid' }, { name: 'Mia', role: 'kid' },
+    ])
+    expect(h).toMatchObject({ collection: null, packing: null, outingStarters: null, location: null })
+  })
+
+  it('takes the Household tab, rounds home, and keeps the wrestling columns', () => {
+    const people = [{ name: 'Mom', role: 'parent' }, { name: 'Ava', role: 'kid' }]
+    const gas = fakeAppsScript({ sheets: { Household: [
+      ['people', JSON.stringify(people)],
+      ['location', JSON.stringify({ lat: 12.3456, lon: -65.4321 })], // privacy-check: allow
+      ['packing', 'not json'],
+    ] } })
+    const h = gas.get({ type: 'household' })
+    expect(h.people).toEqual(people)
+    expect(h.location).toEqual({ lat: 12.35, lon: -65.43 })
+    expect(h.packing).toBeNull()
+    expect(gas.run("hubCfg_('wrestling').fields.packedAva")).toBe('Packed Ava')
+  })
+
+  it('is refused without a session', () => {
+    const gas = fakeAppsScript({ sheets: {} })
+    expect(gas.get({ type: 'household', session: 'nope' })).toMatchObject({ authRequired: true })
+  })
+})
+
+describe('household profile: access and incomplete setup', () => {
+  const household = { Household: [['people', JSON.stringify([{ name: 'Ava', role: 'kid' }])]] }
+
+  it('gives nothing to a visitor without a current session, however it is asked', () => {
+    const gas = fakeAppsScript({ sheets: household })
+    gas.sheet('Sessions').appendRow(['old', 'someone@example.com', '', '2020-01-01T00:00:00Z']) // privacy-check: allow
+    const asks = [
+      { type: 'household', session: '' },
+      { type: 'household', session: 'old' },
+      { action: 'read', type: 'household', session: 'guess' },
+      { action: 'read', type: 'bundle', reads: JSON.stringify([{ type: 'household' }]), session: '' },
+    ]
+    for (const ask of asks) {
+      for (const answer of [gas.get(ask), gas.post(ask)]) {
+        expect(answer).toMatchObject({ authRequired: true })
+        expect(JSON.stringify(answer)).not.toContain('Ava')
+      }
+    }
+  })
+
+  it('says when names were guessed from the tabs and leaves unset settings empty', () => {
+    const gas = fakeAppsScript({ sheets: { AvaWishlist: [] } })
+    expect(gas.get({ type: 'household' })).toMatchObject({ peopleFrom: 'tabs', outingStarters: null, packing: null })
   })
 })

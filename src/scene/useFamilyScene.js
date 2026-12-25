@@ -116,7 +116,7 @@ export function familyMoments(data, t = ctxNow()) {
   const force = preview('moment')
   if (force) {
     for (const k of force.split(',').map(s => s.trim())) {
-      if (k === 'birthday') m.birthday = ['Tori']
+      if (k === 'birthday') m.birthday = ['Someone']
       else if (k === 'trip') m.trip = { state: 'upcoming' }
       else if (k === 'away') m.trip = { state: 'active' }
       else if (k === 'camping') m.trip = { state: 'upcoming', camping: true }
@@ -135,8 +135,8 @@ export function familyMoments(data, t = ctxNow()) {
   const events = day => (data?.calDays || []).find(d => dayDiff(d.date) === day)?.events || []
   const titles = day => events(day).map(evSummary)
 
-  // Garbage day: the Tuesday schedule (out from Tuesday evening until
-  // Thursday morning, family/collection.js: which bins), or else on the
+  // Garbage day: the weekly schedule (out from that evening until
+  // two mornings later, family/collection.js: which bins), or else on the
   // calendar today (or tomorrow, from 3 PM), or an unfinished chore due
   // today about the bins
   const choreBins = (data?.chores || []).some(c => !c.done && RE.garbage.test(c.name) && String(c.dueDate || '').slice(0, 10) === today)

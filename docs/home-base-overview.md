@@ -6,15 +6,14 @@
 
 ## 1. What it is and who uses it
 
-**Home Base** (the repo is still called "Family-Hub") is a family dashboard web app for one household in Chelan County, Washington.
+**Home Base** (the repo is still called "Family-Hub") is a family dashboard web app for one household.
 
-**The household**
-- **Mom** and **Dad**.
-- **Tori (17)** and **Nova (11)**. Both girls wrestle, and tournament season drives a lot of the family's schedule.
-- Two dogs and a cat. They appear in the illustrated scene but have no features of their own.
+**The household** (described generically; the real one is kept out of this public repository)
+- Parents and children, set in the household profile. Examples in this document use invented names.
+- At least one child plays a sport with a tournament season, which drives much of the schedule.
 
 **Where it runs**
-- **The main device is a 15" touchscreen kiosk** mounted by the front door and always on. People glance at it while coming and going, often from across the room (about 15 ft away), and tap it occasionally. Nobody uses a keyboard or mouse on it.
+- **The main device is a wall-mounted touchscreen kiosk**, always on. People glance at it in passing, often from across the room, and tap it occasionally. Nobody uses a keyboard or mouse on it.
 - **Phones and laptops** open the same site. On a phone the layouts collapse to one column, or one section at a time.
 
 **Design principles that run through the whole app**
@@ -85,10 +84,10 @@ The top bar has no title, clock or text. It is a wide, animated, hand-painted pi
 **What it shows**
 - The house in the current season, with today's real sky: sun and moon positions, the real moon phase, sunrise and sunset colors, and stars at night.
 - Today's weather: clouds, rain, snow, fog, wind and lightning, driven by the forecast.
-- The Chelan-area mountains behind, neighbors' houses on both sides, and an elementary school down the street on wide screens.
+- Mountains behind, neighbors' houses on both sides, and an elementary school down the street on wide screens.
 
 **Characters and animation.** Nothing pauses; animation only rests when nobody can see it (browser tab hidden, or the screensaver covering the bar).
-- **Family.** Mom, Dad, Tori and Nova each wear their own color. They stand outside by day and show in lit windows after dark.
+- **Family.** Each person wears their own color. They stand outside by day and show in lit windows after dark.
 - **Dogs.** Two dogs play in the front yard on a 4-minute irregular loop: sprinting, stopping, squaring off, and swapping who chases whom.
 - **Cat.** The cat naps in a seasonal spot (the attic window in winter and at night). About every 75 seconds it gets up, stretches, walks a small circle and lies back down.
 - **Other wildlife.** About once a minute by day a squirrel runs the fence and climbs the yard tree. A V of geese crosses about every 1.5 minutes by day. A shooting star streaks across clear nights about every 40 seconds.
@@ -96,7 +95,7 @@ The top bar has no title, clock or text. It is a wide, animated, hand-painted pi
 - **Ambient motion.** Chimney smoke, twinkling holiday lights, swaying trees, drifting leaves and blossoms.
 
 **"Calendar moments" drawn into the picture**
-- Bins at the curb from Tuesday 5 PM until 5 AM Thursday (the garbage schedule below): the green garbage bin every week, with the blue recycling bin beside it on recycling weeks. Otherwise, both bins on a calendar garbage day.
+- Bins at the curb from the evening of collection night until early the second morning after (the schedule below). Otherwise, on a calendar garbage day.
 - The truck loaded on tournament morning, and duffel bags by the door the night before.
 - Balloons on the mailbox for a birthday.
 - December: lights, wreath, and a twinkling Christmas tree in the window.
@@ -133,10 +132,10 @@ The whole page's accent colors also shift slightly with the season and the time 
 **Layout**
 - **Top right:** a very large clock (about a fifth of the screen height) and the date. It's sized to read from about 15 ft on a 15" screen.
 - **Everything else** sits in one band across the bottom, over the street:
-  - **Left:** "TODAY", plus up to two "big picture" lines under it. Examples: "Tournament Saturday", "Happy Birthday!", a tournament's leave-by time, on Tuesday evenings (from 5 PM) "Garbage out tonight" or "Garbage and recycling out tonight", and all Wednesday "Garbage collection today" or "Garbage and recycling collection today".
+  - **Left:** "TODAY", plus up to two "big picture" lines under it. Examples: "Tournament Saturday", "Happy Birthday!", a tournament's leave-by time, on collection night "Garbage out tonight" or "Garbage and recycling out tonight", and the next day "Garbage collection today" or "Garbage and recycling collection today".
   - **Middle:** what's left of today's events, up to 3, each with its time and person tag, then "+N more". An event drops off once it ends, or an hour after it starts if it has no end time. Once today is done, the band shows tomorrow's events, labeled "Nothing else today · Tomorrow".
   - **Right:** tonight's dinner, the short forecast with high and low, and the next sunrise or sunset.
-- **Kept off on purpose:** chores, overdue tasks, reminders (except the bins line on Tuesday evenings and Wednesdays), and the family's "lately" description. Guests walking in can see this screen.
+- **Kept off on purpose:** chores, overdue tasks, reminders (except the bins line around collection), and the family's "lately" description. Guests walking in can see this screen.
 
 **Behavior**
 - One tap anywhere closes it, and that tap is used up, so it never presses whatever was underneath.
@@ -167,7 +166,7 @@ A broken tile shows "Something went wrong" with a Retry button, never a blank ki
 ### Shared logic: how events are understood
 Every calendar event (60 days ahead) is classified once, and every tile, the screensaver and the scene use the same answers, so they never disagree.
 
-- **Person tag.** If the title names Tori, Nova, Mom or Dad ("Tori - Dentist"), the name is pulled out into a colored name tag and the rest becomes the title ("Dentist").
+- **Person tag.** If the title names Ava, Mia, Mom or Dad ("Ava - Dentist"), the name is pulled out into a colored name tag and the rest becomes the title ("Dentist").
 - **Kind,** detected from title keywords:
   - tournament
   - birthday
@@ -178,7 +177,7 @@ Every calendar event (60 days ahead) is classified once, and every tile, the scr
   - appointment (dentist, doctor, ortho, vet, haircut…)
   - outing (hike, lake, ski, museum…)
   - other
-- **Tournament detection.** Anything with "wrestl" in the title except practice, plus words like "Districts", "Invitational" or "Regional Qualifier" when no other sport is named. Errands like "Pick up Tori from wrestling" never count.
+- **Tournament detection.** Anything with "wrestl" in the title except practice, plus words like "Districts", "Invitational" or "Regional Qualifier" when no other sport is named. Errands like "Pick up Ava from wrestling" never count.
 - **Routine.** Anything that repeats in the window, or practice, garbage, lessons, classes, clubs, meetings, pickups or carpools. Routine items are listed quietly and never headlined. Tournaments, birthdays and trips are never routine.
 - **Major.** Tournaments, birthdays, trips, performances and celebrations. These get emphasis.
 - **Sports.** Sports keywords get a green accent, except errands ("Drive / Take / Pick up…").
@@ -189,7 +188,7 @@ Every calendar event (60 days ahead) is classified once, and every tile, the scr
 Shows the date and today's weather. Then, from top to bottom:
 
 **1. Occasion banner, only on special days:**
-- "Happy Birthday, Nova!"
+- "Happy Birthday, Mia!"
 - Christmas, Christmas Eve, New Year's, Halloween and other US holidays.
 - First day of each season.
 
@@ -223,7 +222,7 @@ Shows the date and today's weather. Then, from top to bottom:
   - Today's planned adventure, if there is one.
 - **One gentle "opportunity",** marked "Maybe ·", when there's room and it isn't tournament day. See the list below.
 
-**6. Countdowns:** the next two major events within 21 days ("Nova's birthday in five days").
+**6. Countdowns:** the next two major events within 21 days ("Mia's birthday in five days").
 
 **Opportunities** are nice-to-haves, never obligations:
 - **Open Sunday:** "Sunday looks open — and sunny" when the forecast is good enough for outdoors.
@@ -303,10 +302,10 @@ Candidates, with their urgency score (0–100):
 
 | Item | Score |
 |---|---|
-| Tournament packing incomplete, within 2 days ("Wenatchee tournament: packed 9 of 14") | 92 today, 80 tomorrow, 58 two days out |
+| Tournament packing incomplete, within 2 days ("Riverside tournament: packed 9 of 14") | 92 today, 80 tomorrow, 58 two days out |
 | Dinner prep reminders | 85 when urgent, 55 otherwise |
-| Bins out tonight, every Tuesday: "Garbage out tonight", or "Garbage and recycling out tonight" on recycling weeks (see below). On other days, a garbage event on the calendar: "Bins to the curb" (that day, or the evening before). Never both for the same night. | 78 in the evening, 60 otherwise |
-| Collection day, every Wednesday: "Garbage collection today", or "Garbage and recycling collection today". Informational; replaces a calendar garbage reminder that day. | 25 |
+| Bins out tonight, on collection night: "Garbage out tonight", or "Garbage and recycling out tonight" on recycling weeks (see below). On other days, a garbage event on the calendar: "Bins to the curb" (that day, or the evening before). Never both for the same night. | 78 in the evening, 60 otherwise |
+| Collection day: "Garbage collection today", or "Garbage and recycling collection today". Informational; replaces a calendar garbage reminder that day. | 25 |
 | No leave time set for a tournament this week | 75 within a day, 48 otherwise |
 | Same person double-booked | 72 today, 52 later |
 | Overdue tasks | 70 |
@@ -316,7 +315,7 @@ Candidates, with their urgency score (0–100):
 | Trip within 5 days: "time to start getting ready" | 40 |
 | Birthday within 10 days, with how many ideas are on that person's wishlist | 30–66, rising as it gets closer |
 
-**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar: garbage every Tuesday night; recycling every other Tuesday night, in step with Dec 22, 2026 (so Dec 22, Jan 5, Jan 19…). Uses the device's local date, so clock changes don't shift it. The scene's bins follow the same nights: out from Tuesday 5 PM, all of Wednesday, gone at 5 AM Thursday. The reminder shows in three places, all from the same rule: Needs Attention all day Tuesday and Wednesday, the screensaver from 5 PM Tuesday through Wednesday, and the Sunday digest ("The week ahead" in Planning) as "Garbage and recycling: Tuesday night". To change the night or the recycling week, edit `COLLECTION` in that file.
+**Garbage and recycling schedule** (`src/family/collection.js`). Worked out from the date, not the calendar. Which night, and which weeks take recycling, come from the household profile; with none set there is no reminder. The calendar is only used when the schedule has nothing to say.
 | Thursday–Saturday: "Sunday has no plan yet". Soft. | 22 |
 
 ### Tile: Coming Up
@@ -494,12 +493,12 @@ The idea is to protect Sundays for family time.
 
 **Adding places**
 - Anyone can add one.
-- An "Add starter ideas" button loads well-known Chelan County spots, with drive times left blank for the family to fill in.
+- An "Add starter ideas" button loads the household's own list of nearby spots, with drive times left blank for the family to fill in.
 
 ---
 
 ## 8. Wishlists
-- **A 2×2 grid:** Tori, Nova, Mom and Dad, each tile in that person's color.
+- **A 2×2 grid:** Ava, Mia, Mom and Dad, each tile in that person's color.
 - **Lists:** simple open-ended lists with add, edit and delete.
 - **Birthday link:** At a Glance's birthday reminder says how many ideas are on the birthday person's list.
 - **Background:** this tab replaced the kids' old individual tabs, which they rarely opened.
@@ -537,7 +536,7 @@ The idea is to protect Sundays for family time.
 
 ## 10. Cross-app behaviors worth knowing
 - **"Go to and open."** Quick actions, Needs Attention items and scene hotspots switch tabs *and* open the specific dialog, such as add a task, pick dinner for a date, open a recipe, or tournament prep.
-- **Person colors.** Tori, Nova, Mom and Dad each have a color. It's used for name tags, wishlists and the clothes in the scene.
+- **Person colors.** Ava, Mia, Mom and Dad each have a color. It's used for name tags, wishlists and the clothes in the scene.
 - **One shared reading of the data.** At a Glance, the screensaver, the header scene and the email follow the same rules, so they always agree.
 - **Preview switches** let the developer view any time, season or weather: `?now=`, `?weather=`, `?saver=1` and so on.
 
@@ -558,8 +557,8 @@ The idea is to protect Sundays for family time.
 3. **Rule transparency.** Will the family trust and understand why something appears in Needs Attention, Quick Actions or a focus line? Should items say why they're there?
 4. **Hidden shortcuts.** The scene's unlabeled tap targets are discoverable only by accident. Is that charming, or confusing?
 5. **Phone vs. kiosk.** Are the add and edit flows (tasks, shopping, recipes, packing) comfortable on a touchscreen and on a phone?
-6. **Teen and preteen use.** What would make Tori (17) and Nova (11) actually use it? Wishlists, packing lists, votes, the watch list?
-7. **Privacy at the front door.** Anything visible on the kiosk that a guest shouldn't see?
+6. **Teen and preteen use.** What would make the children actually use it? Wishlists, packing lists, votes, the watch list?
+7. **Privacy on a shared screen.** Anything visible on the kiosk that a guest shouldn't see?
 
 
 ---

@@ -1,3 +1,4 @@
+import { KIDS, PARENTS } from '../../family/household'
 import CollectionArt from '../../components/CollectionArt/CollectionArt'
 import { useMemo, useState } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
@@ -362,7 +363,7 @@ function ActivityForm({ onClose, onSave }) {
       </div>
       <Field label="Where" group><Chips options={['Indoors', 'Outdoors']} value={f.setting} onChange={v => set('setting', v || 'Indoors')} label="Where" /></Field>
       <Field label="Seasons (none = any time)" group><Chips options={['Spring', 'Summer', 'Fall', 'Winter']} multi value={f.season} onChange={v => set('season', v)} label="Seasons" /></Field>
-      <Field label="Best for" group><Chips options={['Tori', 'Nova', 'Mom', 'Dad']} people multi value={f.who} onChange={v => set('who', v)} label="Best for" /></Field>
+      <Field label="Best for" group><Chips options={[...KIDS, ...PARENTS]} people multi value={f.who} onChange={v => set('who', v)} label="Best for" /></Field>
     </Modal>
   )
 }

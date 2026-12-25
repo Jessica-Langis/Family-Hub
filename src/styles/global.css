@@ -196,8 +196,6 @@ button {
    color from tokens.css. [data-person] sets --person for any element,
    so calendar tags and bulletin names pick up the same colors. ── */
 [data-person]          { --person: var(--person-other); }
-[data-person="tori"]   { --person: var(--person-tori); }
-[data-person="nova"]   { --person: var(--person-nova); }
 [data-person="mom"]    { --person: var(--person-mom); }
 [data-person="dad"]    { --person: var(--person-dad); }
 

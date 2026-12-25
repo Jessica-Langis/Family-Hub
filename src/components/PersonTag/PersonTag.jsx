@@ -1,14 +1,14 @@
 // ── Color-coded name tag ───────────────────────────────────────────────
 // Shows who a task belongs to in that person's color (--person-* in
-// tokens.css), capitalized — "tori" in the sheet shows as "Tori". Names
+// tokens.css), capitalized — "ava" in the sheet shows as "Ava". Names
 // it doesn't recognize still get a tag, in the shared "other" color.
 import { EVENT_PEOPLE } from '../../utils/calendar'
 
-const KNOWN = EVENT_PEOPLE.map(p => p.toLowerCase())
+const known = key => EVENT_PEOPLE.some(p => p.toLowerCase() === key)
 
 export function personKey(name) {
   const k = String(name || '').trim().toLowerCase()
-  return KNOWN.includes(k) ? k : 'other'
+  return known(k) ? k : 'other'
 }
 
 function displayName(name) {

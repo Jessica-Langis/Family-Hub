@@ -1,3 +1,4 @@
+import { PEOPLE, OUTING_STARTERS } from '../family/household'
 // ── Adventures: what a place is, when it's good, how long it takes ─────
 // Pure rules shared by the Outings tab (and anything else that suggests
 // an outing). No React here. Category icons are Microsoft's Fluent Emoji
@@ -84,7 +85,7 @@ export const isBeen = a => /^(yes|true|y|1)$/i.test(String(a.been || ''))
 // time with toggleMember). Saved: on the family bucket list. Not For Us:
 // "Yes" keeps it out of suggestions (it stays in the full list, and can
 // come back). Three separate things; planned is a fourth (SundayPlans).
-export const FAMILY = ['Mom', 'Dad', 'Tori', 'Nova']
+export const FAMILY = PEOPLE
 const YES = /^(yes|true|y|1)$/i
 export const interestOf = a => FAMILY.filter(n => String(a.interested || '').split(';').map(s => s.trim()).includes(n))
 export const isSkipped = a => YES.test(String(a.skip || ''))
@@ -231,23 +232,6 @@ export function fitsWindow(a, windowMin) {
   return c.driveKnown ? 'yes' : 'unknown'
 }
 
-// "Add starter ideas": well-known spots around Chelan County. Drive times
-// are left blank: they depend on where home is, so the family fills them in.
-export const ADVENTURE_STARTERS = [
-  { name: 'Saddle Rock',               category: 'Get Outside',           seasons: 'Spring,Fall',        place: 'Saddle Rock Trailhead, Wenatchee, WA',                       about: 'A short, steep climb to the rocks with big views over Wenatchee.' },
-  { name: 'Apple Capital Loop Trail',  category: 'Get Outside',           seasons: 'Spring,Summer,Fall', place: 'Walla Walla Point Park, Wenatchee, WA',                      about: 'A flat paved loop along both banks of the Columbia. Bikes welcome.' },
-  { name: 'Mission Ridge',             category: 'Winter Adventures',     seasons: 'Winter',             place: 'Mission Ridge Ski Area, Wenatchee, WA',                      about: 'The valley’s ski hill, up in the hills above Wenatchee.' },
-  { name: 'Lake Chelan State Park',    category: 'Get on the Water',      seasons: 'Summer',             place: 'Lake Chelan State Park, Chelan, WA',                         about: 'A swim beach and calm water for paddling on the lake’s south shore.' },
-  { name: 'Pybus Public Market',       category: 'Explore Somewhere',     seasons: '',                   place: 'Pybus Public Market, Wenatchee, WA',                         about: 'An indoor market on the riverfront: food stalls, coffee and shops.' },
-  { name: 'Leavenworth',               category: 'Explore Somewhere',     seasons: 'Winter,Fall',        place: 'Front Street Park, Leavenworth, WA',                         about: 'The Bavarian-style village: shops, treats, and lights in winter.' },
-  { name: 'Riverwalk Park',            category: 'Get Outside',           seasons: 'Spring,Summer,Fall', place: 'Riverwalk Park, Chelan, WA',                                 about: 'A lakeside park in downtown Chelan with lawns and a walking path.' },
-  { name: 'Echo Valley',               category: 'Winter Adventures',     seasons: 'Winter',             place: 'Echo Valley Ski Area, Chelan, WA',                           about: 'A small family ski hill just outside Chelan.' },
-  { name: 'Icicle Gorge Loop',         category: 'Get Outside',           seasons: 'Summer,Fall',        place: 'Icicle Gorge Trailhead, Leavenworth, WA',                    about: 'An easy forest loop crossing the creek, up Icicle Road from Leavenworth.' },
-  { name: 'Lake Wenatchee State Park', category: 'Get on the Water',      seasons: 'Summer,Winter',      place: 'Lake Wenatchee State Park, WA',                              about: 'A lake beach in summer; snowshoe and ski trails in winter.' },
-  { name: 'Ohme Gardens',              category: 'Get Outside',           seasons: 'Spring,Summer',      place: 'Ohme Gardens, Wenatchee, WA',                                about: 'Hillside alpine gardens with pools and views over the valley.' },
-  { name: 'Wenatchee Valley Museum',   category: 'Explore Somewhere',     seasons: '',                   place: 'Wenatchee Valley Museum & Cultural Center, Wenatchee, WA',   about: 'Local history and hands-on exhibits downtown.' },
-  { name: 'Horan Natural Area',        category: 'Get Outside',           seasons: 'Spring,Fall,Winter', place: 'Horan Natural Area, Wenatchee, WA',                          about: 'Flat wetland trails by the river. Good for birds and an easy walk.' },
-  { name: 'Anjou Bakery',              category: 'Worth the Drive',       seasons: '',                   place: 'Anjou Bakery, Cashmere, WA',                                 about: 'An orchard-side bakery near Cashmere known for its pastries and bread.' },
-  { name: 'Chelan Butte Lookout',      category: 'Take the Scenic Route', seasons: 'Spring,Summer,Fall', place: 'Chelan Butte Lookout, Chelan, WA',                           about: 'Drive up for a view over Lake Chelan and the valley.' },
-  { name: 'Rocky Reach Dam',           category: 'Something Different',   seasons: 'Spring,Summer,Fall', place: 'Rocky Reach Dam Discovery Center, Wenatchee, WA',            about: 'A visitor center with fish-ladder viewing and gardens on the Columbia.' },
-]
+// "Add starter ideas": the household's own list of nearby places
+// (family/household.js). Drive times are left blank for the family to fill in.
+export const ADVENTURE_STARTERS = OUTING_STARTERS

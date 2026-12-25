@@ -1,3 +1,4 @@
+import { PEOPLE } from '../../family/household'
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon/Icon'
 import FitList from '../../components/FitList/FitList'
@@ -35,13 +36,12 @@ export const NOTE_KINDS = [
   { value: 'Something Good', icon: 'heart' },
 ]
 const kindIcon = k => (NOTE_KINDS.find(n => n.value === k) || NOTE_KINDS[0]).icon
-const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
 const yes = v => /^(yes|true|1)$/i.test(String(v || ''))
 const VOTER_KEY = 'fh_voter'
 const lastVoter = () => { try { return localStorage.getItem(VOTER_KEY) || '' } catch { return '' } }
 const rememberVoter = v => { try { localStorage.setItem(VOTER_KEY, v) } catch { /* private mode */ } }
 
-// Votes are stored as "Tori=2;Nova=0" (name = option number)
+// Votes are stored as "Ava=2;Mia=0" (name = option number)
 export const parseVotes = s => Object.fromEntries(String(s || '').split(';').map(x => x.split('=')).filter(([n, v]) => n && v !== undefined && v !== '').map(([n, v]) => [n.trim(), Number(v)]))
 export const pollOptions = p => String(p.options || '').split('|').map(s => s.trim()).filter(Boolean)
 export function pollLeader(p) {
@@ -56,7 +56,11 @@ export function pollLeader(p) {
 const whichNote = n => ({ uid: n.uid || '' })
 
 // Throws (a SaveError) if the sheet refused it or it couldn't be sent
-const postBulletin = fields => postForm({ type: 'bulletin', ...fields })
+const postBulletin = async fields => {
+  const out = await postForm({ type: 'bulletin', ...fields })
+  announceChange('bulletin')
+  return out
+}
 const fetchNotes = () => getList(`${SCRIPTS.CHORES}?type=bulletin`)
 
 export default function Bulletin() {

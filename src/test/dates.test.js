@@ -86,7 +86,7 @@ describe('the 2027 clock changes', () => {
 describe('midnight', () => {
   const feed = calDays({
     '2027-01-13': [timed('Late movie', '11:00 PM', '1:00 AM')],
-    '2027-01-14': [timed('Tori - Dentist appointment', '9:00 AM', '10:00 AM')],
+    '2027-01-14': [timed('Ava - Dentist appointment', '9:00 AM', '10:00 AM')],
   })
 
   it('moves "today" over at midnight', () => {

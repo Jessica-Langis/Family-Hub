@@ -136,7 +136,7 @@ export default function DiscoveryBoard({
         <div className="out-board-empty">
           <EmptyState icon="mountain">No places yet. Add the hikes, cafés, drives and things you’ve been wanting to try.</EmptyState>
           <div className="out-board-empty-actions">
-            {starterCount > 0 && <button className="wr-pack-starter" onClick={onAddStarters}><Icon name="plus" size="1em" /> Add {starterCount} Chelan County ideas</button>}
+            {starterCount > 0 && <button className="wr-pack-starter" onClick={onAddStarters}><Icon name="plus" size="1em" /> Add {starterCount} nearby ideas</button>}
             <button className="wr-pack-starter" onClick={onAdd}><Icon name="plus" size="1em" /> Add an idea</button>
           </div>
         </div>

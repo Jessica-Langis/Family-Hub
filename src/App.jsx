@@ -1,3 +1,4 @@
+import { applyScreen } from './family/device'
 import { useState, useEffect } from 'react'
 import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
@@ -55,6 +56,12 @@ export default function App() {
 
   // CSS needs to know the screen (Today is edge to edge, with no top bar)
   useEffect(() => { document.documentElement.dataset.tab = route }, [route])
+  // Wall display or personal screen (Settings); re-guessed if the window changes
+  useEffect(() => {
+    applyScreen()
+    window.addEventListener('resize', applyScreen)
+    return () => window.removeEventListener('resize', applyScreen)
+  }, [])
 
   // Keep the address in step. replaceState, not a new history entry, so
   // the back button doesn't walk through every screen tapped. Anything

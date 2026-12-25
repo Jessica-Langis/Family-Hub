@@ -7,9 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "npm run test:unit && npm run test:e2e",
+    "test": "npm run test:unit && npm run test:e2e && npm run test:failures",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
+    "test:failures": "playwright test -c playwright.failures.config.js",
     "check:private": "node scripts/check-private.mjs",
     "zip": "git archive --format=zip --output=../Home-Base-source.zip HEAD"
   },

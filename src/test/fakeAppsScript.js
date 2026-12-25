@@ -81,6 +81,7 @@ export function fakeAppsScript({ sheets = {}, backup = {}, now = new Date('2027-
         getSheetByName: n => backupBook.get(n) || null,
       } : {
         getSheetByName: n => book.get(n) || null,
+        getSheets: () => [...book.values()],
         insertSheet: n => { const s = new FakeSheet(n); book.set(n, s); return s },
       }),
     },

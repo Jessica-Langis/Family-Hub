@@ -107,7 +107,7 @@ export function uiVars(p, mode) {
     '--accent5': p.accent5, '--accent6': p.accent6,
     '--danger': p.danger, '--danger-fill': p.dangerFill, '--on-accent': p.onAccent,
     '--text': p.text, '--muted': p.muted,
-    '--person-tori': p.accent4, '--person-nova': p.accent3, '--person-mom': '#cfb5fa',
+    '--person-kid1': p.accent4, '--person-kid2': p.accent3, '--person-mom': '#cfb5fa',
     '--person-dad': '#efb47e', '--person-other': p.accent6,
     '--page-bg': night
       ? `linear-gradient(180deg, ${p.bg}, ${p.surface2})`

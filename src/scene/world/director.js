@@ -41,7 +41,7 @@ export function wrestlingStage(ctx) {
 const FORCED = {
   wrestling: { w: { stage: 'porch', dayIn: 1 } },
   'wrestling-vehicle': { w: { stage: 'vehicle', dayIn: 0 } },
-  birthday: { m: { birthday: ['Tori'], bunting: true } },
+  birthday: { m: { birthday: ['Someone'], bunting: true } },
   travel: { m: { trip: { state: 'upcoming' } } },
   camping: { m: { trip: { state: 'upcoming', camping: true } } },
   holiday: { m: { december: true } },

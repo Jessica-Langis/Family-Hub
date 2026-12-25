@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { reloadDecision, IDLE_MS } from './safeReload'
+import { describe, it, expect, vi } from 'vitest'
+import { reloadDecision, reloadIfSafe, actions, IDLE_MS } from './safeReload'
 
 // When the screen may reload itself to a new version (Phase 0.6): only
 // when nothing is being used, and only once per published version.
@@ -48,5 +48,24 @@ describe('reloadDecision', () => {
     // A different (newer) version goes through; so does the same one much later
     expect(reloadDecision({ ...calm, now, lastReload: { version: 'older', at: now - 60_000 } }).go).toBe(true)
     expect(reloadDecision({ ...calm, now, lastReload: { version: 'abc123', at: now - 7 * 3600_000 } }).go).toBe(true)
+  })
+})
+
+describe('an update while the network is down', () => {
+  it('does not reload until the site can be reached', async () => {
+    const real = { ...actions }
+    let online = false, reloads = 0
+    actions.reachable = async () => online
+    actions.reload = () => { reloads++ }
+    const page = { documentElement: { dataset: { updateReady: 'next' } }, body: null, activeElement: null, querySelector: () => null }
+    vi.stubGlobal('document', page)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + IDLE_MS + 1000)
+    expect(await reloadIfSafe()).toMatchObject({ go: false, why: 'the site can’t be reached' })
+    online = true
+    expect(await reloadIfSafe()).toMatchObject({ go: true })
+    expect(reloads).toBe(1)
+    clock.mockRestore()
+    vi.unstubAllGlobals()
+    Object.assign(actions, real)
   })
 })

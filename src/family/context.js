@@ -412,12 +412,12 @@ export function deriveContext(data, weather = [], t = now()) {
     const check = names.filter(n => !onList.includes(n)).slice(0, 4)
     if (check.length) attention.push({ id: 'check-ingredients', icon: 'basket', text: `For ${tc.hour < 14 ? "tonight's" : "tomorrow's"} ${shopFor.name}: check for ${check.map(n => n.toLowerCase()).join(', ')}`, sub: onList.length ? `Already on the grocery list: ${onList.slice(0, 3).map(n => n.toLowerCase()).join(', ')}` : 'Add anything you need to the grocery list', urgency: tc.hour < 14 ? 44 : 40, link: { tab: 'unwind', intent: 'add-grocery' }, soft: true })
   }
-  // Bins: the fixed Tuesday schedule (family/collection.js) first; a
+  // Bins: the fixed weekly schedule (family/collection.js) first; a
   // garbage event on the calendar only when the schedule has nothing to
   // say today, so the same night is never reminded twice
   const collection = collectionNow(t)
   const garbage = !collection && events.find(e => RE.garbage.test(e.summary) && (e.date === todayStr ? tc.hour < 20 : e.date === tomorrowStr && tc.hour >= 15))
-  // Collection day (Wednesday) is informational: below everything with something to do
+  // Collection day is informational: below everything with something to do
   if (collection) attention.push({ id: 'garbage', icon: 'house', text: collection.text, sub: '', urgency: collection.phase === 'today' ? 25 : tc.part === 'evening' || tc.part === 'night' ? 78 : 60 })
   else if (garbage) attention.push({ id: 'garbage', icon: 'house', text: garbage.date === todayStr ? 'Bins to the curb today' : 'Bins to the curb tonight', sub: '', urgency: tc.part === 'evening' ? 78 : 60, event: garbage })
   const bseen = new Set()
@@ -513,7 +513,7 @@ export function saverMessages(ctx, bandEvents = []) {
   const fixed = [], rotating = []
   const inBand = new Set(bandEvents.map(e => `${e.title}|${e.date}`.toLowerCase()))
   if (occasion) fixed.push({ id: 'occasion', text: occasion.short, tone: 'occasion' })
-  // The bins, Tuesday evening and all of collection day (stands in for
+  // The bins, on collection night and all of collection day (stands in for
   // the Needs Attention item)
   const bins = ctx.collection && (ctx.collection.phase === 'today' || tc.hour >= 17)
   if (bins) fixed.push({ id: 'collection', text: ctx.collection.text, tone: 'attention' })

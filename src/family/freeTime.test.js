@@ -44,7 +44,7 @@ describe('freeDay', () => {
 
   it('keeps a buffer for travel around every timed event', () => {
     const t = setNow('2027-01-10T10:00')
-    const evs = events({ '2027-01-13': [timed('Tori - Wrestling practice', '4:00 PM', '5:00 PM')] }, t)
+    const evs = events({ '2027-01-13': [timed('Ava - Wrestling practice', '4:00 PM', '5:00 PM')] }, t)
     const d = freeDay(evs, '2027-01-13')
     // busy 3:30–5:30 with the buffer, so 5:30–8 PM is what's left
     expect(d.windows).toEqual([{ start: 17 * 60 + FREE_TIME.buffer, end: 20 * 60, minutes: 150 }])
@@ -68,7 +68,7 @@ describe('freeDay', () => {
 
   it("doesn't let a birthday block the day", () => {
     const t = setNow('2027-01-10T10:00')
-    const evs = events({ '2027-01-16': [allDay("Nova's Birthday")] }, t)
+    const evs = events({ '2027-01-16': [allDay("Mia's Birthday")] }, t)
     expect(freeDay(evs, '2027-01-16').blockedBy).toBe(null)
   })
 
