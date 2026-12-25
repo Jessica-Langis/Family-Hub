@@ -64,14 +64,20 @@
 ## 3. Navigation and the always-visible chrome
 
 ### Bottom navigation
-Six tabs, each with a 3D emoji-style icon and a label, in this order:
+Four places and one **＋ Add** button, the same words on every screen:
 
-1. **At A Glance**: home. The page the kiosk normally shows.
-2. **Recipes**
-3. **And Stuff**: household to-dos, shopping, and evening entertainment.
-4. **Outings**
-5. **Wishlists**
-6. **Wrestling**
+| Place | Screens inside it | Holds |
+|---|---|---|
+| **Today** | one | Home. The page the kiosk normally shows. |
+| **Week** | This week · Recipes · Tournaments | Seven days, each with its events and its dinner |
+| **Lists** | To-dos · Shopping | What needs doing or buying |
+| **Family** | Notes & votes · Outings · Watch · Wishlists | Things between people; no settings or records |
+
+- **＋ Add** takes a grocery, to-do, dinner or note from any screen, preselecting the one that fits. A family vote, a wishlist idea and pasting into the Inbox are under "Something else".
+- **⚙ Settings** (not a place): this device's appearance and neighborhood view; the household's Inbox and House file.
+- Old `#` addresses still open the right screen.
+
+The tile descriptions further down were written before this reorganization. Where they name "At A Glance", "And Stuff", Unwind, shortcut buttons or a separate tab, the table above says where it lives now.
 
 ### Top bar: the family scene (on every tab)
 The top bar has no title, clock or text. It is a wide, animated, hand-painted picture of the family's house and street.

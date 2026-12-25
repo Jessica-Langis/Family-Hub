@@ -2,6 +2,23 @@
 
 The full plan, findings and acceptance criteria live in the "Home Base Phase 0: technical stabilization review" doc. This file is the short handoff.
 
+## Usability redesign (December 2026)
+
+| Phase | State |
+| --- | --- |
+| 0 Repository reconciliation | Complete |
+| 1 Dashboard clarity | Deployed (`3dd06f3`, 24 Dec 2026) |
+| 2 Navigation: Today, Week, Lists, Family, one Add button, Settings | Deployed (`6f4c5ab`, 24 Dec 2026); not yet checked on the real kiosk, a physical phone, with real sign-in or with a screen reader |
+| 3 Device-specific refinement | Not started |
+| 4 Personalization and defaults | Not started |
+| 5 Workflow simplification | Not started |
+| 6 Final usability and accessibility review | Not started |
+| Separate: public-repository privacy audit | Not started |
+
+Phase 2 decisions: Family is limited to four screens, all between people. Settings opens from the gear and is not a place. Add reuses each screen's existing save. No backend or stored-data change. Today was not redesigned.
+
+Known gaps: Add does not create calendar events or preselect a person or a viewed date; kiosk type has not been sized for reading across the room; opening wishlists, the recipe library, adding a wishlist item and planning an outing each take one tap more than before.
+
 ## Phase 0 — technical stabilization
 
 | Phase | State |
