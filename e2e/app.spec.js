@@ -6,11 +6,17 @@ import { test as base, expect } from '@playwright/test'
 const TABS = [['Today', ''], ['Week', '#week'], ['Lists', '#lists'], ['Family', '#family']]
 const SCREENS = ['', '#week', '#recipes', '#wrestling', '#lists', '#family', '#outings', '#watch', '#wishlists', '#settings', '#inbox', '#reference']
 
+// The test backend builds its calendar and tasks around "today", and many
+// tests expect what that looks like on one Thursday. Every page starts
+// there, so results don't change with the date the tests are run.
+const TEST_DAY = new Date('2026-12-24T09:00:00-08:00')
+
 const test = base.extend({
   page: async ({ page }, use) => {
     const logged = []
     page.on('pageerror', e => logged.push(e.message))
     page.on('console', m => { if (m.type() === 'error') logged.push(m.text()) })
+    await page.clock.setSystemTime(TEST_DAY)
     await use(page)
     expect(logged, 'errors logged by the page').toEqual([])
   },
@@ -562,6 +568,7 @@ test('the living world is there, with its scene drawn and a briefing under it', 
 })
 
 test('the world shows the family’s activity: belongings appear for each one', async ({ page }) => {
+  test.slow() // ten page loads, one after another
   const expected = { wrestling: 'duffel', 'wrestling-vehicle': 'duffel', birthday: 'presents', travel: 'luggage', camping: 'camping', holiday: 'tree', halloween: 'pumpkin', movie: 'popcorn', project: 'ladder', relax: 'mug' }
   for (const a of ACTIVITIES) {
     await page.goto(`./?activity=${a}&perspective=porch&hour=12&season=summer&weather=clear`)
