@@ -1,5 +1,6 @@
 import { SCRIPTS, getList } from '../../api/scripts'
-import { postForm } from '../../api/saving'
+import { postForm, reportSaveFailure } from '../../api/saving'
+import { removeLater, cancelRemoval } from '../../api/undo'
 import { dateParts } from '../../utils/calendar'
 import { str } from './recipeFields'
 
@@ -41,6 +42,7 @@ function announce() {
 // Plan `recipe` for `day` (replacing whatever was there). Both throw (a
 // SaveError) if it didn't save.
 export async function planDinner(day, recipe) {
+  cancelRemoval(`dinner:${day}`) // planning over a removed one replaces it
   await postForm({
     type: 'dinner', action: 'set', date: day, name: str(recipe.name), mealId: str(recipe.mealId),
     recipeId: String(recipe.id ?? ''), // stored with the plan for older readers; not used to find anything
@@ -63,4 +65,10 @@ export function recipeForPlan(plan, recipes) {
   const name = str(plan.name).toLowerCase()
   const hits = recipes.filter(x => str(x.name).toLowerCase() === name)
   return hits.length === 1 ? hits[0] : null
+}
+
+// Take a day's dinner off, with time to undo (api/undo)
+export function removeDinner(day, name) {
+  const send = () => clearDinner(day)
+  removeLater({ keys: [`dinner:${day}`], label: `Removed ${name || 'dinner'}`, commit: () => send().catch(err => reportSaveFailure(err, send)) })
 }

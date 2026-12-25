@@ -3,6 +3,7 @@ import Panel, { PanelHeader } from '../Panel/Panel'
 import AsOf from '../AsOf/AsOf'
 import { SCRIPTS, getList, requestId } from '../../api/scripts'
 import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
+import { removeLater, useHidden } from '../../api/undo'
 import useLoader from '../../api/useLoader'
 import './WishlistPanel.css'
 import Icon from '../Icon/Icon'
@@ -73,10 +74,13 @@ export default function WishlistPanel({ type, person, autoAdd = false, onAutoAdd
     finally { setSaving(false) }
   }
 
-  async function deleteItem(item) {
-    setItems(items => items.filter(i => i.id !== item.id))
+  const hidden = useHidden()
+  const keyOf = item => `wishlist:${person}:${item.uid || item.id}`
+  const shown = items.filter(i => !hidden.has(keyOf(i)))
+
+  function deleteItem(item) {
     const send = () => post({ action: 'delete', ...which(item) }).finally(load)
-    send().catch(e => reportSaveFailure(e, send))
+    removeLater({ keys: [keyOf(item)], label: `Removed ${item.text}`, commit: () => send().catch(e => reportSaveFailure(e, send)) })
   }
 
   return (
@@ -84,7 +88,7 @@ export default function WishlistPanel({ type, person, autoAdd = false, onAutoAdd
       <Panel className="wishlist-panel" data-person={person?.toLowerCase()}>
         <PanelHeader
           title={<><span className="wl-initial" aria-hidden="true">{person?.[0]}</span>{title}</>}
-          badge={status === 'ok' && items.length > 0 ? String(items.length) : null}
+          badge={status === 'ok' && shown.length > 0 ? String(shown.length) : null}
           note={<AsOf source="wishlists" at={loadedAt} />}
           actions={<button className="add-btn" onClick={() => setShowAdd(true)}><Icon name="plus" size="1em" /> Add</button>}
         />
@@ -93,10 +97,10 @@ export default function WishlistPanel({ type, person, autoAdd = false, onAutoAdd
           ? <div className="reminder-empty">Loading…</div>
           : status === 'error'
             ? <div className="reminder-empty" role="alert">Couldn't load the list — <button className="gl-link-btn" onClick={load}>try again</button></div>
-          : items.length === 0
+          : shown.length === 0
             ? <EmptyState icon="gift">Nothing on the list yet — tap Add</EmptyState>
             : <FitList className="reminder-list" title={title}>
-                {items.map(item => (
+                {shown.map(item => (
                   <div key={item.id} className="reminder-item">
                     <span className="reminder-dot" />
                     <span className="reminder-text">{item.text}</span>

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
+import { useHidden } from '../api/undo'
 import { SCRIPTS, readData } from '../api/scripts'
 import { cacheGet, cacheSet } from '../utils/cache'
 import { dateParts } from '../utils/calendar'
@@ -165,7 +166,19 @@ export default function useFamilyData() {
     else setState({ data: store, status })
     return () => { subs.delete(setState) }
   }, [])
-  return state
+  const hidden = useHidden()
+  return useMemo(() => (hidden.size ? { ...state, data: withoutRemoved(state.data, hidden) } : state), [state, hidden])
+}
+
+// Leave out what has just been removed and can still be undone
+export function withoutRemoved(data, hidden) {
+  const out = { ...data }
+  const drop = (part, key) => { if (Array.isArray(out[part])) out[part] = out[part].filter(x => !hidden.has(key(x))) }
+  drop('chores', c => `chores:${c.uid}`)
+  drop('polls', p => `polls:${p.rowId}`)
+  drop('bulletin', n => `bulletin:${n.uid}`)
+  if (Array.isArray(out.dinners)) out.dinners = out.dinners.map(d => (hidden.has(`dinner:${d.date}`) ? { date: d.date } : d))
+  return out
 }
 
 // A re-render every `ms` (the clock, countdowns and "event's over" don't

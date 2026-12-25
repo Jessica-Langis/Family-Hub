@@ -1,0 +1,8 @@
+.hs { display: flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%; flex-shrink: 0; }
+.hs > .hs-row { display: flex; flex-wrap: nowrap; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+.hs > .hs-row::-webkit-scrollbar { display: none; }
+.hs > .hs-row > * { flex: 0 0 auto; scroll-snap-align: start; }
+.hs.has-right > .hs-row { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+.hs.has-left > .hs-row { mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent); }
+.hs.has-left.has-right > .hs-row { mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+.hs-arrow { flex: none; width: var(--tap); height: var(--tap); border-radius: 50%; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: inherit; font-size: var(--fs-lg); cursor: pointer; }

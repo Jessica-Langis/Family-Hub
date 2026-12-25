@@ -10,6 +10,7 @@ const yes = v => /^(yes|true|1)$/i.test(String(v || ''))
 const day = v => String(v || '').slice(0, 10)
 const names = v => String(v || '').split(/\s*(?:,|&|;|\band\b)\s*/).filter(Boolean)
 const MAX_TASKS = 2
+export const NOW_ROWS = 3 // how many Today shows on the screen itself
 
 // Names are typed by hand in the sheet, so capitals don't count
 const same = (a, b) => a.trim().toLowerCase() === b.toLowerCase()

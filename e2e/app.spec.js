@@ -23,7 +23,7 @@ const test = base.extend({
 })
 
 // Today's details sheet
-const openDetails = page => page.getByRole('button', { name: /Details/ }).first().click()
+const openDetails = page => page.locator('.gl-plan-btn').click()
 // One of the household's panels, by its address
 const stuff = (page, name) => (name === 'Shopping'
   ? page.goto('./#lists').then(() => page.getByRole('button', { name: 'Shopping', exact: true }).click())
@@ -765,11 +765,11 @@ test('the week shows each day’s events with its dinner, and tells planned from
   await page.locator('.wk-event').first().click()
   await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.locator('.wk-open').nth(1).click()
+  await page.locator('.wp-day button.wp-when').nth(1).click()
   await expect(page.getByRole('dialog', { name: 'Day details' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.goto('./?now=2027-02-10T07:00:00#week')
-  await expect(page.locator('.wp-day .wp-empty').first()).toHaveText('Not planned yet')
+  await expect(page.getByRole('button', { name: /^Plan .* dinner$/ }).first()).toBeVisible()
 })
 
 test('an event that has finished is marked done on the week', async ({ page }) => {
@@ -1019,11 +1019,13 @@ test("today's events are named on At a Glance, and an unplanned dinner asks to b
 test('every item behind the attention count can be reached', async ({ page }) => {
   await page.goto('?now=2026-12-24T07:00:00')
   const chip = page.locator('.gl-plan-btn')
-  await expect(chip).toContainText('Details ·')
+  // "N more" counts what Today itself isn't already showing
+  await expect(chip).toHaveText(/^\s*\d+ more\s*$/)
   const n = Number((await chip.innerText()).match(/\d+/)[0])
   await chip.click()
-  if (n > 3) await page.getByRole('button', { name: `Show ${n - 3} more` }).click()
-  await expect(page.locator('.gl-attention .gl-attn')).toHaveCount(n)
+  const rest = page.locator('.gl-attention').getByRole('button', { name: /^Show \d+ more$/ })
+  if (await rest.count()) await rest.click()
+  await expect.poll(() => page.locator('.gl-attention .gl-attn').count()).toBeGreaterThanOrEqual(n)
 })
 
 test('a wall display reads from across the room without scrolling', async ({ page }, info) => {
@@ -1168,4 +1170,85 @@ test('the Add sheet fits a small phone', async ({ page }) => {
   await addSheet(page).getByLabel('Starts').fill('10:00')
   const over = await page.evaluate(() => [...document.querySelectorAll('.add-sheet, .add-kind, .add-when .overlay-input')].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className))
   expect(over).toEqual([])
+})
+
+// ── Phase 5: Undo, and less on each screen ────────────────────────────
+const undoBar = page => page.locator('.save-failed.is-undo')
+
+test('a removed wishlist item comes back in its place with Undo, and nothing is sent', async ({ page }) => {
+  await page.goto('./#wishlists')
+  const panel = page.locator('.wishlist-panel').nth(2)
+  const texts = () => panel.locator('.reminder-text').allInnerTexts()
+  await expect.poll(async () => (await texts()).length).toBeGreaterThan(1)
+  const before = await texts()
+  await panel.getByRole('button', { name: 'Remove' }).first().click()
+  await expect.poll(texts).toEqual(before.slice(1))
+  await undoBar(page).getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(texts).toEqual(before)
+  await expect(undoBar(page)).toHaveCount(0)
+  expect(await page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && r.action === 'delete').length)).toBe(0)
+})
+
+test('a removal that is not undone is sent once the time is up', async ({ page }) => {
+  await page.goto('./#wishlists')
+  const panel = page.locator('.wishlist-panel').nth(2)
+  const items = panel.locator('.reminder-item')
+  await expect.poll(() => items.count()).toBeGreaterThan(1)
+  const n = await items.count()
+  await panel.getByRole('button', { name: 'Remove' }).first().click()
+  await expect(undoBar(page)).toBeHidden({ timeout: 15000 })
+  await expect(items).toHaveCount(n - 1)
+  const deletes = await page.evaluate(() => window.__mockRequests.filter(r => r.method === 'POST' && r.action === 'delete').length)
+  expect(deletes).toBe(1)
+})
+
+test('a note and a future dinner can be taken off and brought back', async ({ page }) => {
+  await page.goto('./#family')
+  const notes = page.locator('.gl-note:not(.is-poll) .gl-note-text')
+  await expect.poll(() => notes.count()).toBeGreaterThan(0)
+  const before = await notes.allInnerTexts()
+  await notes.first().click()
+  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect.poll(() => notes.allInnerTexts()).toEqual(before.slice(1))
+  await undoBar(page).getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(() => notes.allInnerTexts()).toEqual(before)
+
+  await page.goto('./#week')
+  const day = page.locator('.wp-day').nth(2)
+  await day.getByRole('button', { name: /^(Plan|Change) .* dinner$/ }).click()
+  const pick = page.getByRole('dialog', { name: /dinner$/ })
+  if (await pick.getByRole('button', { name: 'Remove dinner' }).count() === 0) {
+    await pick.locator('.rc-item').first().click()
+    await day.getByRole('button', { name: /^Change .* dinner$/ }).click()
+  }
+  await pick.getByRole('button', { name: 'Remove dinner' }).click()
+  await expect(day.locator('.wp-meal-name')).toHaveCount(0)
+  await undoBar(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(day.locator('.wp-meal-name')).toHaveCount(1)
+})
+
+test('outing kinds are chosen under Filters, and what is on can be seen and cleared', async ({ page }) => {
+  await page.goto('./#outings')
+  const board = page.locator('.out-board')
+  await expect(board.locator('.out-card').first()).toBeVisible({ timeout: 15000 })
+  await expect(board.locator('.out-cats')).toHaveCount(0)
+  await board.getByRole('button', { name: 'Filters' }).click()
+  const form = page.getByRole('dialog', { name: 'Filters' })
+  await form.getByRole('group', { name: 'Kind of outing' }).getByRole('button').first().click()
+  await form.getByRole('button', { name: 'Done' }).click()
+  await expect(board.getByRole('button', { name: 'Filters · 1' })).toBeVisible()
+  await board.locator('.out-cats button').first().click()
+  await expect(board.locator('.out-cats')).toHaveCount(0)
+})
+
+test('on a phone the screens of a place stay in reach, and only rows scroll sideways', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the phone layout')
+  await page.goto('./#recipes')
+  await expect(page.locator('.rc-chip').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show more options' }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Show more options' }).first().click()
+  await expect(page.getByRole('button', { name: 'Scroll back' }).first()).toBeVisible()
+  expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await page.evaluate(() => window.scrollTo(0, 600))
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.section-bar').getBoundingClientRect().top))).toBe(0)
 })

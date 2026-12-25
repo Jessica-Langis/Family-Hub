@@ -67,7 +67,7 @@ function todayRows(events, t) {
   return events.filter(e => picked.has(e))
 }
 
-export function Outlook({ days, onDay, now }) {
+export function Outlook({ days, onDay, now, said = '' }) {
   return (
     <div className="gl-outlook" role="group" aria-label="The week ahead">
       {days.map(d => {
@@ -100,7 +100,7 @@ export function Outlook({ days, onDay, now }) {
               {d.isToday && d.events.length > rows.length && <span className="gl-od-more">+{d.events.length - rows.length} more</span>}
               {d.isToday && !d.events.length && <span className="gl-od-text">Nothing on the calendar</span>}
               {free && !d.tags.important && d.leadText && <span className="gl-od-free">Free time</span>}
-              {d.tags.prep && !d.tags.important && <span className="gl-od-prep">{d.prep[0] ? `Prep · ${d.prep[0]}` : 'Get ready'}</span>}
+              {d.tags.prep && !d.tags.important && <span className="gl-od-prep">{d.prep[0] && !said.includes(d.prep[0]) ? `Get ready · ${d.prep[0]}` : 'Get ready'}</span>}
             </span>
           </button>
         )

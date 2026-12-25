@@ -7,7 +7,8 @@ import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
 import PersonTag from '../../components/PersonTag/PersonTag'
 import { SCRIPTS, getList, requestId } from '../../api/scripts'
-import { postForm, saveMessage } from '../../api/saving'
+import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
+import { removeLater, useHidden } from '../../api/undo'
 import useLoader from '../../api/useLoader'
 import AsOf from '../../components/AsOf/AsOf'
 import { oldest } from '../../utils/freshness'
@@ -91,9 +92,10 @@ export default function Bulletin() {
   })
 
   const today = dateParts(new Date())
+  const hidden = useHidden()
   const board = useMemo(() => notes
-    .filter(n => !yes(n.dismissed) && !(n.expires && String(n.expires).slice(0, 10) < today))
-    .sort((a, b) => (yes(b.pinned) - yes(a.pinned)) || (b.row - a.row)), [notes, today])
+    .filter(n => !hidden.has(`bulletin:${n.uid}`) && !yes(n.dismissed) && !(n.expires && String(n.expires).slice(0, 10) < today))
+    .sort((a, b) => (yes(b.pinned) - yes(a.pinned)) || (b.row - a.row)), [notes, today, hidden])
   // Open votes, and closed ones for a day after (so the result's seen)
   const activePolls = polls.rows.filter(p => !/closed/i.test(p.status) || (p.closes && p.closes >= dateParts(new Date(Date.now() - 864e5))))
 
@@ -151,27 +153,25 @@ export default function Bulletin() {
 
 // ── One note: read it, then edit, pin, dismiss or delete ──
 function NoteModal({ note, onClose, onEdit, onChanged }) {
-  const [confirming, setConfirming] = useState(false)
   const [error, setError] = useState('')
+  // Delete and Dismiss both leave the board, and both can be undone
+  const leave = (action, label) => {
+    const send = () => postBulletin({ ...whichNote(note), action }).then(onChanged)
+    removeLater({ keys: [`bulletin:${note.uid}`], label, commit: () => send().catch(err => reportSaveFailure(err, send)) })
+    onClose()
+  }
   const act = async (fields) => {
     try { await postBulletin({ ...whichNote(note), ...fields }); onChanged() }
     catch (err) { setError(saveMessage(err)) }
   }
   return (
     <Modal title={<><Icon name={kindIcon(note.kind)} size="1em" /> {note.kind || 'Note'}</>} onClose={onClose}
-      actions={confirming ? (
-        <>
-          <button className="fun-overlay-btn cancel" onClick={() => setConfirming(false)}>Keep</button>
-          <button className="fun-overlay-btn submit" style={{ background: 'var(--danger-fill)', color: '#fff' }} onClick={() => act({ action: 'delete' })}>Delete for good</button>
-        </>
-      ) : (
-        <>
-          <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'update', pinned: yes(note.pinned) ? '' : 'Yes' })}>{yes(note.pinned) ? 'Unpin' : 'Pin'}</button>
-          <button className="fun-overlay-btn cancel" onClick={onEdit}>Edit</button>
-          <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'dismiss' })} title="Take it off the board (it stays in the sheet)">Dismiss</button>
-          <button className="fun-overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirming(true)}>Delete</button>
-        </>
-      )}>
+      actions={<>
+        <button className="fun-overlay-btn cancel" onClick={() => act({ action: 'update', pinned: yes(note.pinned) ? '' : 'Yes' })}>{yes(note.pinned) ? 'Unpin' : 'Pin'}</button>
+        <button className="fun-overlay-btn cancel" onClick={onEdit}>Edit</button>
+        <button className="fun-overlay-btn cancel" onClick={() => leave('dismiss', 'Note dismissed')} title="Take it off the board (it stays in the sheet)">Dismiss</button>
+        <button className="fun-overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => leave('delete', 'Note deleted')}>Delete</button>
+      </>}>
       <div className="gl-note-full">{note.text}</div>
       <div className="gl-note-meta"><PersonTag name={note.who || 'Someone'} /> {note.date}{note.expires ? ` · until ${note.expires}` : ''}</div>
       {error && <div className="gl-error" role="alert">{error}</div>}

@@ -501,3 +501,18 @@
   .out-page:not([data-view='go']) .out-main { grid-template-rows: minmax(0,1fr); }
 }
 .out-page .out-view.is-on b { color: var(--accent); }
+
+/* ── Phase 5: the ideas come first ── */
+.out-page .out-view small { display: none; }
+.out-page .out-view { min-height: var(--tap); text-align: center; }
+.out-page .out-views .out-view { text-align: center; }
+.out-strip > .hs { flex: 1; }
+@media (max-width: 640px) {
+  .out-page .out-views { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .out-page .out-views .out-view { padding: 4px 2px; min-width: 0; }
+  .out-page .out-views .out-view-all { grid-column: 1 / -1; margin: 0; }
+  .out-page .out-view b { font-size: var(--fs-sm); line-height: 1.2; }
+  .out-strip > .hs { flex: none; width: 100%; }
+  .hs > .hs-row.out-opps { flex-wrap: nowrap; overflow-x: auto; }
+  .hs > .hs-row.out-opps > .out-opp { flex: 0 0 auto; }
+}

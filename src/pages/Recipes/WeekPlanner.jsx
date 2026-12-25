@@ -1,19 +1,21 @@
 import CollectionArt, { dishArt } from '../../components/CollectionArt/CollectionArt'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { saveMessage, reportSaveFailure } from '../../api/saving'
+import { saveMessage } from '../../api/saving'
 import { PanelHeader } from '../../components/Panel/Panel'
 import Icon from '../../components/Icon/Icon'
 import { str, isFavorite, recipeKey } from './recipeFields'
 import {
   todayStr, addDays, dayName, dayShort, dayDate,
-  loadPlans, planDinner, clearDinner, recipeForPlan,
+  loadPlans, planDinner, removeDinner, recipeForPlan,
 } from './dinnerPlan'
 import { setViewedWeek } from '../../family/viewing'
+import { useHidden } from '../../api/undo'
 
 // ── This Week: a dinner for each day ──────────────────────────────────
 // Seven days from today (‹ › step a week at a time). Each day shows its
-// planned dinner — tap it to open the recipe — with Pick (choose from the
-// library), Spin (Recipe Roulette for that day) and clear. Plans live in
+// planned dinner — tap it to open the recipe. Today has Change, Spin and
+// clear on the row; other days have one button, and the picker it opens
+// offers Spin and Remove. Plans live in
 // the sheet's DinnerPlan tab, so the Bulletin and the morning email see
 // them too.
 //
@@ -21,16 +23,17 @@ import { setViewedWeek } from '../../family/viewing'
 //   recipes   the library (to open a planned recipe)
 //   iconFor   recipe → category icon
 //   onOpen    recipe → show it
-//   onPick    day → choose a recipe for it
+//   onPick    (day, plan) → choose a recipe for it
+//   onDay     date → open the day (makes the day's heading a button)
 //   onSpin    day → spin for it
 //   dayExtra  date → the calendar for that day, shown above its dinner
 //   below     cards under the seven days
-export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, dayExtra, below }) {
+export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, onDay, dayExtra, below }) {
   const today = todayStr()
   const [start, setStart] = useState(today)
   const [plans, setPlans] = useState([])
   const [status, setStatus] = useState('loading')
-  const [busy, setBusy] = useState('')
+  const hidden = useHidden()
 
   // Only the newest load's answer is used: stepping weeks quickly can't
   // leave an older week's dinners showing. A failed reload keeps them.
@@ -55,13 +58,6 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
     return () => window.removeEventListener('fh-dinner-changed', load)
   }, [load])
 
-  async function clear(day) {
-    setBusy(day)
-    const send = () => clearDinner(day)
-    try { await send() } catch (err) { reportSaveFailure(err, send) }
-    setBusy('')
-  }
-
   const end = addDays(start, 6)
   const range = `${dayDate(start)} – ${dayDate(end)}`
 
@@ -81,15 +77,23 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
       <div className="wp-days" data-fit-scroll>
         {status === 'loading' && <div className="rc-empty">Loading…</div>}
         {status === 'error' && <div className="rc-empty">Unavailable</div>}
-        {status === 'ok' && plans.map(p => {
+        {status === 'ok' && plans.map(plan => {
+          const p = hidden.has(`dinner:${plan.date}`) ? { date: plan.date } : plan
           const recipe = recipeForPlan(p, recipes)
           const past = p.date < today
           return (
             <div key={p.date} className={`wp-day${p.date === today ? ' is-today' : ''}${past ? ' is-past' : ''}`}>
-              <div className="wp-when">
-                <span className="wp-dayname">{p.date === today ? 'Today' : dayShort(p.date)}</span>
-                <span className="wp-date">{dayDate(p.date)}</span>
-              </div>
+              {onDay ? (
+                <button type="button" className="wp-when wp-open" onClick={() => onDay(p.date)} aria-label={`Open ${p.date}`}>
+                  <span className="wp-dayname">{p.date === today ? 'Today' : dayShort(p.date)} <span className="wp-more" aria-hidden="true">›</span></span>
+                  <span className="wp-date">{dayDate(p.date)}</span>
+                </button>
+              ) : (
+                <div className="wp-when">
+                  <span className="wp-dayname">{p.date === today ? 'Today' : dayShort(p.date)}</span>
+                  <span className="wp-date">{dayDate(p.date)}</span>
+                </div>
+              )}
               {dayExtra && <div className="wp-events">{dayExtra(p.date)}</div>}
               <div className="wp-meal">
                 <span className="wp-kind">Dinner</span>
@@ -99,19 +103,28 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
                         <CollectionArt scene={dishArt(recipe.name)}><span className="wp-icon">{iconFor(recipe)}</span></CollectionArt> {p.name}
                       </button>
                     : <span className="wp-meal-name is-plain">{p.name}</span>
-                ) : <span className="wp-empty">{past ? 'Nothing was planned' : 'Not planned yet'}</span>}
+                ) : past ? <span className="wp-empty">Nothing was planned</span>
+                  : p.date === today ? <span className="wp-empty">Not planned yet</span> : null}
                 {past && p.name && <span className="wk-done"> · Had</span>}
               </div>
-              {!past && (
+              {!past && p.date !== today && (
                 <div className="wp-actions">
-                  <button className="wp-btn" onClick={() => onPick(p.date)} title={`Pick ${dayName(p.date)}'s dinner`}>
+                  <button className={`wp-btn${p.name ? ' wp-change' : ''}`} onClick={() => onPick(p.date, p)}
+                    aria-label={p.name ? `Change ${dayName(p.date)}'s dinner` : `Plan ${dayName(p.date)}'s dinner`}>
+                    {p.name ? <Icon name="pencil" size="1em" /> : <><Icon name="plus" size="1em" /> <span className="wp-btn-label">Plan dinner</span></>}
+                  </button>
+                </div>
+              )}
+              {p.date === today && (
+                <div className="wp-actions is-full">
+                  <button className="wp-btn" onClick={() => onPick(p.date, p)} title={`Pick ${dayName(p.date)}'s dinner`}>
                     <Icon name="search" size="1em" /> <span className="wp-btn-label">{p.name ? 'Change' : 'Pick'}</span>
                   </button>
                   <button className="wp-btn" onClick={() => onSpin(p.date)} title={`Spin for ${dayName(p.date)}`}>
                     <Icon name="dice" size="1em" /> <span className="wp-btn-label">Spin</span>
                   </button>
                   {p.name && (
-                    <button className="wp-btn wp-clear" onClick={() => clear(p.date)} disabled={busy === p.date}
+                    <button className="wp-btn wp-clear" onClick={() => removeDinner(p.date, p.name)}
                       aria-label={`Clear ${dayName(p.date)}'s dinner`} title="Clear">
                       <Icon name="x" size="1em" />
                     </button>
@@ -130,7 +143,7 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
 // ── Pick a recipe for one day ─────────────────────────────────────────
 // Search the library; dinners (main dishes and soups) and family favorites
 // come first. Tapping one plans it and closes.
-export function PickRecipeModal({ day, recipes, dinnerTypes, categoryOf, iconFor, subFor, onClose }) {
+export function PickRecipeModal({ day, recipes, dinnerTypes, categoryOf, iconFor, subFor, onClose, onSpin, onRemove }) {
   const [query, setQuery] = useState('')
   const [saving, setSaving] = useState('')
   const [error, setError] = useState('')
@@ -172,6 +185,8 @@ export function PickRecipeModal({ day, recipes, dinnerTypes, categoryOf, iconFor
         </div>
         {error && <div className="rc-overlay-status">{error}</div>}
         <div className="rc-overlay-actions">
+          {onRemove && <button className="rc-btn cancel" onClick={onRemove}>Remove dinner</button>}
+          {onSpin && <button className="rc-btn cancel" onClick={onSpin}><Icon name="dice" size="1em" /> Spin instead</button>}
           <button className="rc-btn cancel" onClick={onClose}>Cancel</button>
         </div>
       </div>

@@ -9,8 +9,9 @@ import Modal, { Field } from '../../components/Modal/Modal'
 import Chips from '../../components/Chips/Chips'
 import { SCRIPTS, getList, requestId } from '../../api/scripts'
 import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
+import { removeLater, useHidden } from '../../api/undo'
 import useLoader from '../../api/useLoader'
-import { onSaved as onSavedElsewhere } from '../../api/saved'
+import { onSaved as onSavedElsewhere, announceSaved } from '../../api/saved'
 import { announceChange } from '../../family/useFamilyData'
 import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
@@ -34,13 +35,15 @@ const full = t => ({ name: t.name, who: t.who || '', frequency: t.frequency || '
 
 export default function Household() {
   const fetchTasks = useCallback(() => getList(`${SCRIPTS.CHORES}?type=chores`), [])
-  const { data: tasks, setData: setTasks, status, loadedAt, reload: load } = useLoader(fetchTasks, [])
+  const { data: allTasks, setData: setTasks, status, loadedAt, reload: load } = useLoader(fetchTasks, [])
   const [who, setWho] = useState(() => getMe() || 'Everyone') // whoever this screen belongs to
   const [lens, setLens] = useState('')
   const [room, setRoom] = useState('')
   const [quick, setQuick] = useState('')
   const [editing, setEditing] = useState(null) // a task, or {} for a new one
   const now = appNow()
+  const hidden = useHidden()
+  const tasks = useMemo(() => (hidden.size ? allTasks.filter(t => !hidden.has(`chores:${t.uid}`)) : allTasks), [allTasks, hidden])
 
   const changed = () => { load(); announceChange('chores') }
   useEffect(() => onSavedElsewhere('chores', load), [load])
@@ -166,14 +169,19 @@ function TaskForm({ task, onClose, onSaved }) {
     try { await run(); onSaved() }
     catch (err) { setError(saveMessage(err)); setBusy(false) }
   }
-  const remove = () => attempt(() => postChore({ action: 'delete', ...which(task) }))
+  const remove = () => {
+    const fields = { action: 'delete', ...which(task) }
+    const send = () => postChore(fields).then(() => { announceSaved('chores'); announceChange('chores') })
+    removeLater({ keys: [`chores:${task.uid}`], label: `Removed ${task.name}`, commit: () => send().catch(e => reportSaveFailure(e, send)) })
+    onClose()
+  }
   const reopen = () => attempt(() => postChore({ action: 'toggle', ...which(task), done: 'false' }))
 
   return (
     <Modal title={isNew ? 'New task' : 'Task'} onClose={onClose}
       actions={<>
         {!isNew && (confirm
-          ? <button className="overlay-btn danger" onClick={remove} disabled={busy}>Delete for good</button>
+          ? <button className="overlay-btn danger" onClick={remove} disabled={busy}>Yes, remove</button>
           : <button className="overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirm(true)}>Delete</button>)}
         {!isNew && task.doneNow && <button className="overlay-btn cancel" onClick={reopen} disabled={busy}>Reopen</button>}
         <button className="overlay-btn submit" onClick={save} disabled={busy || !f.name.trim()}>{isNew ? 'Add' : 'Save'}</button>

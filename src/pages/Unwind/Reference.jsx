@@ -109,7 +109,7 @@ function RefForm({ entry, table, onClose }) {
     <Modal title={isNew ? 'New reference' : 'Reference'} onClose={onClose}
       actions={<>
         {!isNew && (confirm
-          ? <button className="overlay-btn danger" onClick={remove} disabled={busy}>Delete for good</button>
+          ? <button className="overlay-btn danger" onClick={remove} disabled={busy}>Yes, remove</button>
           : <button className="overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirm(true)}>Delete</button>)}
         <button className="overlay-btn submit" onClick={save} disabled={busy || !f.title.trim()}>{isNew ? 'Add' : 'Save'}</button>
       </>}>
