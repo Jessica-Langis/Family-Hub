@@ -86,7 +86,8 @@ export default function DiscoveryBoard({
   board, opp, category, onCategory, present, only, onOnly, filters, onFilters, onClearFilter, onShuffle, onVote, onOpen, onPlan, onInterest, onSave, onNotToday,
   loading, failed, onRetry, isEmpty, starterCount, onAddStarters, onAdd, saveError,
 }) {
-  const cats = CATEGORIES.filter(c => present.has(c.id))
+  const picked = CATEGORIES.find(c => c.id === category && present.has(c.id))
+  const count = activeFilters(filters).length + (picked ? 1 : 0)
   return (
     <Panel className="out-board">
       <PanelHeader
@@ -95,8 +96,8 @@ export default function DiscoveryBoard({
           ? <span className="hub-save-error"><Icon name="alert" size="1em" /> Not saved</span>
           : opp ? `${opp.label} · ${opp.minutes ? `${hoursText(opp.minutes)} free` : 'busy'}` : null}
         actions={<>
-          <button className={`add-btn${activeFilters(filters).length ? ' active' : ''}`} onClick={onFilters} title="Cost, effort, dogs">
-            <Icon name="search" size="1em" /> Filters
+          <button className={`add-btn${count ? ' active' : ''}`} onClick={onFilters} title="Kind of outing, cost, effort, dogs">
+            <Icon name="search" size="1em" /> Filters{count > 0 && ` · ${count}`}
           </button>
           {board.cards.length >= 2 && (
             <button className="add-btn" onClick={onVote} title="Start a family vote on these"><Icon name="vote" size="1em" /> Vote</button>
@@ -106,8 +107,14 @@ export default function DiscoveryBoard({
           )}
         </>}
       />
-      {(cats.length > 1 || only || activeFilters(filters).length > 0) && (
-        <div className="out-cats" role="group" aria-label="Kind of outing">
+      {/* Only what is narrowing the list; choosing happens under Filters */}
+      {(count > 0 || only) && (
+        <div className="out-cats" role="group" aria-label="Showing only">
+          {picked && (
+            <button type="button" className="out-cat" aria-pressed style={{ '--tint': picked.tint }} onClick={() => onCategory('')} title="Show every kind">
+              <img src={picked.icon} alt="" /> {picked.short} <Icon name="x" size="0.9em" />
+            </button>
+          )}
           {activeFilters(filters).map(([k, v]) => (
             <button key={k} type="button" className="out-cat is-filter" aria-pressed onClick={() => onClearFilter(k)} title="Remove this filter">
               {FILTER_LABELS[k](v)} <Icon name="x" size="0.9em" />
@@ -118,13 +125,6 @@ export default function DiscoveryBoard({
               {only}’s picks <Icon name="x" size="0.9em" />
             </button>
           )}
-          <button type="button" className="out-cat" aria-pressed={!category} onClick={() => onCategory('')}>All</button>
-          {cats.map(c => (
-            <button key={c.id} type="button" className="out-cat" aria-pressed={category === c.id} style={{ '--tint': c.tint }}
-              onClick={() => onCategory(category === c.id ? '' : c.id)}>
-              <img src={c.icon} alt="" /> {c.short}
-            </button>
-          ))}
         </div>
       )}
       {loading ? (

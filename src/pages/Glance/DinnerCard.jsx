@@ -3,7 +3,7 @@ import Icon from '../../components/Icon/Icon'
 import { goTo } from '../../utils/intents'
 import { formatTime, str, isFavorite } from '../Recipes/recipeFields'
 import { categoryOf, typeIcon, DINNER_TYPES } from '../Recipes/recipeCategories'
-import { planDinner, clearDinner } from '../Recipes/dinnerPlan'
+import { planDinner, removeDinner } from '../Recipes/dinnerPlan'
 import { reportSaveFailure } from '../../api/saving'
 import { PickRecipeModal } from '../Recipes/WeekPlanner'
 import RecipeRoulette from '../Recipes/RecipeRoulette'
@@ -43,7 +43,7 @@ export default function DinnerCard({ ctx, recipes = [] }) {
       actions={plan && <>
         {plan.recipe && <button className="add-btn" onClick={openRecipe}>View Recipe</button>}
         <button className="add-btn" onClick={() => setPicking(true)}>Change</button>
-        {plan.eatingOut && <button className="add-btn" onClick={() => { const send = () => clearDinner(day); send().catch(err => reportSaveFailure(err, send)) }} disabled={busy}>Clear</button>}
+        {plan.eatingOut && <button className="add-btn" onClick={() => removeDinner(day, plan.name)} disabled={busy}>Clear</button>}
       </>}>
       {plan ? (
         <>

@@ -85,8 +85,8 @@ button:enabled:active { filter: brightness(.92); }
 .wishlist-panel .reminder-item { border-color: var(--hairline); }
 .wishlist-panel .reminder-dot { width: .55em; height: .55em; border-radius: 50%; }
 @media (max-width: 640px) {
-  .out-page .out-views { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .out-views .out-view { min-width: 0; padding: 5px 8px; white-space: normal; }
+  .out-page .out-views { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .out-views .out-view { min-width: 0; padding: 5px 3px; white-space: normal; align-items: center; justify-content: center; }
   .out-view small { overflow-wrap: anywhere; }
 }
 

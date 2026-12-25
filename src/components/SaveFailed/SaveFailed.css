@@ -36,3 +36,7 @@
 }
 .save-failed-btn.is-primary { background: var(--danger-fill); border-color: var(--danger-fill); color: #fff; font-weight: 600; }
 .save-failed-btn:disabled { opacity: 0.6; cursor: progress; }
+
+/* Undo: not an error, and a failure message stays on top of it */
+.save-failed.is-undo { z-index: 149; border-color: var(--accent); }
+.save-failed.is-undo .save-failed-btn.is-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }

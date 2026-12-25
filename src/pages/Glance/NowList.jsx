@@ -5,7 +5,7 @@ import { postForm, reportSaveFailure } from '../../api/saving'
 import { announceSaved } from '../../api/saved'
 import { announceChange } from '../../family/useFamilyData'
 import { dateParts } from '../../utils/calendar'
-import { todayItems } from '../../family/todayItems'
+import { todayItems, NOW_ROWS } from '../../family/todayItems'
 import { getMe } from '../../family/device'
 import { follow } from './glanceShared'
 import { PollModal } from './Bulletin'
@@ -13,7 +13,6 @@ import { PollModal } from './Bulletin'
 // ── Today's short list, over the scene ────────────────────────────────
 // Three at most, with the thing you'd do on the row itself: tick a to-do,
 // open a vote. The rest is one tap away in Details.
-const ROWS = 3
 
 export default function NowList({ ctx, data, onOpen }) {
   const [me, setMeState] = useState(getMe)
@@ -28,7 +27,7 @@ export default function NowList({ ctx, data, onOpen }) {
   // A ticked to-do is shown from what it was, so it doesn't vanish
   const chores = (data.chores || []).map(c => ticked[c.uid || c.id] || c)
   const items = todayItems(ctx, { ...data, chores }, me)
-  const rows = items.slice(0, ROWS)
+  const rows = items.slice(0, NOW_ROWS)
   if (!rows.length) return null
 
   function tick(chore) {

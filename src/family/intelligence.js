@@ -103,9 +103,10 @@ export function prepTimeline(ctx, { horizon = 7 } = {}) {
       step('driver', x.d?.driver ? `${x.d.driver.split(',').join(' & ')} driving` : 'Who is driving?', addDays(date, -2), !!x.d?.driver, link, !x.d?.driver),
       step('weighin', x.d?.weighIn ? 'Weigh-in time known' : 'Weigh-in time', addDays(date, -2), !!x.d?.weighIn, link, !x.d?.weighIn),
       step('pack', x.prep ? `Packed ${x.prep.done} of ${x.prep.total}` : 'Make a packing list', addDays(date, -1), !!x.prep && x.prep.done >= x.prep.total, link),
-      step('food', 'Groceries and snacks for the trip', addDays(date, -2), false, { tab: 'unwind', intent: 'add-grocery' }),
+      // A shortcut, not a task: nothing could ever mark it done
+      { ...step('food', 'Add trip groceries', addDays(date, -2), false, { tab: 'unwind', intent: 'add-grocery' }), shortcut: true },
     ]
-    out.push({ key: x.t.key, kind: 'tournament', title: x.name, date, dayIn: x.dayIn, steps, open: steps.filter(s => !s.done), event: x.t })
+    out.push({ key: x.t.key, kind: 'tournament', title: x.name, date, dayIn: x.dayIn, steps, open: steps.filter(s => !s.done && !s.shortcut), event: x.t })
     seen.add(x.t.key)
   }
   for (const e of events) {
@@ -116,10 +117,10 @@ export function prepTimeline(ctx, { horizon = 7 } = {}) {
     const steps = e.kind === 'trip'
       ? [{ id: 'pack', label: 'Pack bags', due: addDays(e.date, -1), done: false, link: { tab: 'wrestling', intent: 'prep' } },
          { id: 'plan', label: 'Confirm where and when', due: addDays(e.date, -3), done: !!(e.location), link: null, missing: !e.location },
-         { id: 'food', label: 'Groceries for the road', due: addDays(e.date, -1), done: false, link: { tab: 'unwind', intent: 'add-grocery' } }]
+         { id: 'food', shortcut: true, label: 'Add road groceries', due: addDays(e.date, -1), done: false, link: { tab: 'unwind', intent: 'add-grocery' } }]
       : [{ id: 'gift', label: e.person ? `A gift for ${e.person}` : 'A gift', due: addDays(e.date, -5), done: false, link: { tab: 'wishlists' } },
          { id: 'cake', label: 'Cake and plans', due: addDays(e.date, -2), done: false, link: null }]
-    out.push({ key: e.key, kind: e.kind, title: e.kind === 'birthday' && e.person ? `${e.person}'s birthday` : cap(e.title), date: e.date, dayIn, steps, open: steps.filter(s => !s.done), event: e })
+    out.push({ key: e.key, kind: e.kind, title: e.kind === 'birthday' && e.person ? `${e.person}'s birthday` : cap(e.title), date: e.date, dayIn, steps, open: steps.filter(s => !s.done && !s.shortcut), event: e })
   }
   out.sort((a, b) => a.date.localeCompare(b.date))
   return out

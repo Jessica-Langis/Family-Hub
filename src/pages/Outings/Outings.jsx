@@ -15,6 +15,7 @@ import { PollForm } from '../Glance/Bulletin'
 import { curateBoard } from './discover'
 import DiscoveryBoard from './OutingsBoard'
 import { UpcomingPanel, BucketPanel, CollectionModal } from './OutingsSide'
+import HScroll from '../../components/HScroll/HScroll'
 import { PlanForm, AdventureDetail, AdventureForm, PickDay, FiltersModal } from './OutingsForms'
 import { readSky, assess } from '../../utils/outingRanking'
 import { sunTimes } from '../../scene/sky'
@@ -228,7 +229,7 @@ export default function Outings() {
         {view === 'explore' && <button type="button" className="out-view out-view-all" onClick={() => setCollection(true)}><b>Browse all places</b><small>Every saved idea</small></button>}
       </nav>
       <div className="out-strip">
-        <div className="out-opps" role="group" aria-label="Free time">
+        <HScroll className="out-opps" role="group" aria-label="Free time">
           <button type="button" className="out-opp is-any" aria-pressed={!opp} onClick={() => selectOpp(null)}>
             <b>Anytime</b><small>Browse everything</small>
           </button>
@@ -242,7 +243,7 @@ export default function Outings() {
               <b><Icon name="calendar" size="1em" /> More dates</b><small>Pick any day</small>
             </button>
           )}
-        </div>
+        </HScroll>
         <div className="out-strip-actions">
           <button type="button" className="out-add is-surprise" onClick={() => setSurprise(true)} disabled={!adventures.rows.length}>
             <Icon name="dice" size="1em" /> Surprise us
@@ -350,7 +351,8 @@ export default function Outings() {
           }} />
       )}
       {note && <div className="out-toast" role="status">{note}</div>}
-      {editingFilters && <FiltersModal filters={filters} onChange={setFilters} onClose={() => setEditingFilters(false)} />}
+      {editingFilters && <FiltersModal filters={filters} onChange={setFilters} present={present} category={category}
+        onCategory={c => { setCategory(c); setShuffle(0) }} onClose={() => setEditingFilters(false)} />}
       {pickingDay && (
         <PickDay todayStr={todayStr} lastDay={addDays(todayStr, PLAN_DAYS - 1)} freeOn={freeOn} onPick={pickDay} onClose={() => setPickingDay(false)} />
       )}

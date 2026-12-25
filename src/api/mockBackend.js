@@ -680,7 +680,7 @@ export async function mockFetch(url, options = {}) {
   // A bundle is ONE request; `reads` says how many reads it carried.
   if (typeof window !== 'undefined') {
     const type = fields.type || params.get('type') || ''
-    const entry = { at: Date.now(), method: isPost ? 'POST' : 'GET', type, read: isRead || !isPost }
+    const entry = { at: Date.now(), method: isPost ? 'POST' : 'GET', type, action: fields.action || '', read: isRead || !isPost }
     if (isBundle) { try { entry.reads = JSON.parse(fields.reads || '[]').length } catch { entry.reads = 0 } }
     ;(window.__mockRequests ||= []).push(entry)
   }

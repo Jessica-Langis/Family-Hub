@@ -752,3 +752,7 @@ button.wp-meal-name:hover { color: var(--accent); }
 .recipes-content:not(.is-week):not(.is-open) .rc-detail { display: none; }
 .add-btn.rc-week-btn { display: none; }
 .recipes-content.is-open .rc-back { display: inline-block; }
+
+/* ── Phase 5: each filter line is one row that scrolls inside itself ── */
+.hs > .hs-row.rc-chips, .hs > .hs-row.rc-filter-row { flex-wrap: nowrap; }
+.hs > .rc-chips > .rc-chip, .hs > .rc-filter-row > * { min-height: var(--tap); white-space: nowrap; }

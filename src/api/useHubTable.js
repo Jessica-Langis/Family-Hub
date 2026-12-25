@@ -1,8 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
+import { removeLater, useHidden, cancelRemoval } from './undo'
 import { SCRIPTS, getList, requestId } from './scripts'
 import { postForm, saveMessage, reportSaveFailure, trackSave } from './saving'
 import useStaleRefresh from './useStaleRefresh'
-import { onSaved } from './saved'
+import { onSaved, announceSaved } from './saved'
+import { announceChange } from '../family/useFamilyData'
 
 // ── One hub table (see HUB_TABLES in the GAS script) ───────────────────
 // Loads the rows and changes them. Changes show on screen right away and
@@ -107,20 +109,32 @@ export default function useHubTable(type, { key, refreshMs } = {}) {
     return send('update', { ...target(row), ...fields })
   }, [send, target]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Hidden now, deleted when the Undo time is up (api/undo)
   const remove = useCallback(row => {
     if (row?.pending) return notYet(row)
-    setRows(rs => rs.filter(r => r.id !== row.id))
-    return send('delete', target(row))
-  }, [send, target]) // eslint-disable-line react-hooks/exhaustive-deps
+    const label = row.item || row.title || row.name || row.question || 'item'
+    removeLater({
+      keys: [`${type}:${row.rowId}`],
+      label: `Removed ${label}`,
+      commit: async () => {
+        setRows(rs => rs.filter(r => r.rowId !== row.rowId))
+        await send('delete', target(row))
+        announceSaved(type)
+        announceChange(type)
+      },
+    })
+    return Promise.resolve({})
+  }, [send, target, type]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Create or change the row whose `key` field matches fields[key] (safe
   // on a row still being added: it's found by its key)
   const upsert = useCallback(fields => {
+    cancelRemoval(`${type}:${fields[key]}`)
     setRows(rs => rs.some(r => r[key] === fields[key])
       ? rs.map(r => (r[key] === fields[key] ? { ...r, ...fields } : r))
       : [...rs, { id: -Date.now(), pending: true, ...fields }])
     return send('upsert', { ...fields, rid: requestId() })
-  }, [send, key])
+  }, [send, key, type])
 
   // Add or take away one name in a list field ("Ava;Mia"). The sheet
   // does it inside its lock, so two people tapping at once both count
@@ -149,5 +163,8 @@ export default function useHubTable(type, { key, refreshMs } = {}) {
     return send('vote', { ...target(row), voter, choice: choice == null ? '' : String(choice) })
   }, [send, target]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { rows, status, loadedAt, loadFailed, saveError, reload: load, add, addMany, update, remove, upsert, toggleMember, vote }
+  const hidden = useHidden()
+  const shown = useMemo(() => (hidden.size ? rows.filter(r => !hidden.has(`${type}:${r.rowId}`)) : rows), [rows, hidden, type])
+
+  return { rows: shown, status, loadedAt, loadFailed, saveError, reload: load, add, addMany, update, remove, upsert, toggleMember, vote }
 }

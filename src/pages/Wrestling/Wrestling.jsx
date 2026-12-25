@@ -239,10 +239,17 @@ function PrepStrip({ t, onEdit }) {
     <div className="wr-prep" aria-label="Getting ready">
       <span className="wr-prep-label"><Icon name="clock" size="1em" /> Getting ready</span>
       <div className="wr-prep-steps">
-        {g.steps.map(s => (
-          <button key={s.id} type="button" className={`wr-prep-step${s.done ? ' is-done' : ''}${s.missing ? ' is-missing' : ''}`}
-            onClick={() => (s.missing && ['leave', 'weighin', 'driver'].includes(s.id) ? onEdit() : s.link && s.link.tab !== 'wrestling' ? goTo(s.link.tab, s.link.intent) : null)}>
-            <Icon name={s.done ? 'check' : s.missing ? 'question' : 'clock'} size="0.95em" /> {s.label}
+        {/* The times, driver and packing counts are already on this card:
+            list only what nobody has filled in yet */}
+        {g.open.length === 0 && <span className="wr-prep-step is-done"><Icon name="check" size="0.95em" /> All set</span>}
+        {g.open.filter(s => s.missing).map(s => (
+          <button key={s.id} type="button" className="wr-prep-step is-missing" onClick={onEdit}>
+            <Icon name="question" size="0.95em" /> {s.label}
+          </button>
+        ))}
+        {g.steps.filter(s => s.shortcut).map(s => (
+          <button key={s.id} type="button" className="wr-prep-step" onClick={() => goTo(s.link.tab, s.link.intent)}>
+            <Icon name="basket" size="0.95em" /> {s.label}
           </button>
         ))}
         <button type="button" className="wr-prep-step is-inbox" onClick={() => goTo('unwind', 'inbox')}><Icon name="inbox" size="0.95em" /> Add an announcement</button>

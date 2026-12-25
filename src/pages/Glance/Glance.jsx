@@ -9,6 +9,8 @@ import { weekOutlook, briefing } from '../../family/intelligence'
 import { goTo } from '../../utils/intents'
 import { Briefing, DinnerLine, Outlook } from './Ribbon'
 import NowList from './NowList'
+import { todayItems, NOW_ROWS } from '../../family/todayItems'
+import { getMe } from '../../family/device'
 import Planning from './Planning'
 import { EventDetailModal, DayModal, CalendarStatus, Who } from './glanceShared'
 import './Glance.css'
@@ -45,7 +47,14 @@ export default function Glance() {
   const [planning, setPlanning] = useState(false)
   const days = useMemo(() => weekOutlook({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
   const brief = useMemo(() => briefing(ctx, world.dir), [ctx, world.dir])
-  const cue = activityCue(world.dir.dominant, brief)
+  // What the short list already says, so nothing is told twice
+  const shown = todayItems(ctx, data, getMe()).slice(0, NOW_ROWS)
+  const shownText = shown.map(a => a.text).join(' · ')
+  const cueId = world.dir.dominant.id
+  const cue = cueId === 'wrestling' && /tournament|wrestling/i.test(shownText) ? '' : activityCue(world.dir.dominant, brief)
+  // Things in Details that aren't already on the screen
+  const onScreen = new Set(shown.map(a => a.id))
+  const more = ctx.attention.filter(a => a.id !== 'due-today' && a.id !== 'overdue' && !onScreen.has(a.id)).length
   const loaded = !!status.loadedAt || !!data.calDays
   // Keep the open panel in sync when the calendar loads after a tap.
   const dayOpen = selectedDate && (days.find(d => d.date === selectedDate) || {
@@ -87,11 +96,11 @@ export default function Glance() {
               <div className="gl-meals-alerts">
                 <DinnerLine ctx={ctx} known={Array.isArray(data.dinners)} />
               </div>
-              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}><Icon name="list" size="1.1em" /> <span>Details{ctx.attention.length > 0 && ` · ${ctx.attention.length}`}</span></button>
+              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)} aria-label={more > 0 ? `${more} more in Details` : 'Details'}><Icon name="list" size="1.1em" /> <span>{more > 0 ? `${more} more` : 'Details'}</span></button>
             </div>
           </div>
           <NowList ctx={ctx} data={data} onOpen={setEvent} />
-          <Outlook days={days} onDay={setSelectedDate} now={ctx.t} />
+          <Outlook days={days} onDay={setSelectedDate} now={ctx.t} said={shownText} />
         </section>
 
         {planning && <Planning ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Icon from '../../components/Icon/Icon'
 import useFamilyContext from '../../family/useFamilyContext'
 import { prepTimeline, sundayDigest, recommendations, weekOutlook } from '../../family/intelligence'
@@ -25,7 +25,8 @@ function PrepGroups({ ctx }) {
           <div className="gl-prep-title"><Icon name={g.kind === 'tournament' ? 'medal' : g.kind === 'birthday' ? 'gift' : 'car'} size="1em" /> {g.title}
             <span className="gl-prep-when">{countdownWhen(g.date, g.event?.time).slice(0, 1).join('')}</span></div>
           <ul className="gl-prep-steps">
-            {g.steps.map(s => (
+            {g.open.length === 0 && <li className="is-done"><span className="gl-muted">All set</span></li>}
+            {g.open.map(s => (
               <li key={s.id} className={`${s.done ? 'is-done' : ''}${s.missing ? ' is-missing' : ''}`}>
                 <button type="button" disabled={!s.link} onClick={() => s.link && goTo(s.link.tab, s.link.intent)}>
                   <Icon name={s.done ? 'check' : s.missing ? 'question' : 'clock'} size="1em" />
@@ -56,6 +57,30 @@ function Digest({ ctx }) {
   )
 }
 
+// On a phone the cards under the week stay folded until asked for, so the
+// days themselves are what you scroll. Wider screens show them as before.
+const PHONE = '(max-width: 640px)'
+function Fold({ label, children }) {
+  const [phone, setPhone] = useState(() => !!window.matchMedia?.(PHONE).matches)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia?.(PHONE)
+    if (!mq) return
+    const on = () => setPhone(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  if (!phone) return children
+  return (
+    <div className="wk-fold">
+      <button type="button" className="wk-fold-btn" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span>{label}</span><span aria-hidden="true">{open ? '−' : '+'}</span>
+      </button>
+      {open && children}
+    </div>
+  )
+}
+
 // The calendar for one day of the planner. Finished events stay, marked.
 export function useWeekEvents() {
   const { ctx, data, status } = useFamilyContext()
@@ -70,13 +95,12 @@ export function useWeekEvents() {
     const covered = date >= ctx.todayStr && date < addDays(ctx.todayStr, 60)
     return (
       <div className="wk-day">
-        <div className="wk-top">
-          <button type="button" className="wk-open" onClick={() => setDay(date)} aria-label={`Open ${date}`}>
-            {d?.weather && <TodayWeather w={d.weather} />}
-            <span>Day details</span>
-          </button>
-          {d?.plan && <span className="wk-plan"><Icon name="mountain" size="1em" /> {d.plan}</span>}
-        </div>
+        {(d?.weather || d?.plan) && (
+          <div className="wk-top">
+            {d.weather && <TodayWeather w={d.weather} />}
+            {d.plan && <span className="wk-plan"><Icon name="mountain" size="1em" /> {d.plan}</span>}
+          </div>
+        )}
         {events.length === 0 && covered && <span className="wk-free">{data.calDays ? 'Nothing on the calendar' : 'Loading the calendar…'}</span>}
         {events.map((ev, i) => {
           const done = isOver(ev, ctx.t)
@@ -100,10 +124,10 @@ export function useWeekEvents() {
   )
   const below = (
     <div className="wk-below">
-      <Card className="gl-prep-card" label="Getting ready" icon="backpack"><PrepGroups ctx={ctx} /></Card>
-      <ComingUpCard ctx={ctx} onOpen={setEvent} />
-      <Card className="gl-digest-card" label="The week ahead" icon="calendar" note={<CalendarStatus status={status} />}><Digest ctx={ctx} /></Card>
+      <Fold label="Getting ready"><Card className="gl-prep-card" label="Getting ready" icon="backpack"><PrepGroups ctx={ctx} /></Card></Fold>
+      <Fold label="Coming up"><ComingUpCard ctx={ctx} onOpen={setEvent} /></Fold>
+      <Fold label="The week ahead"><Card className="gl-digest-card" label="The week ahead" icon="calendar" note={<CalendarStatus status={status} />}><Digest ctx={ctx} /></Card></Fold>
     </div>
   )
-  return { dayExtra, modals, below }
+  return { dayExtra, modals, below, openDay: setDay }
 }

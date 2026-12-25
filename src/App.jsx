@@ -6,6 +6,7 @@ import SectionBar from './components/SectionBar/SectionBar'
 import AddSheet  from './components/AddSheet/AddSheet'
 import Screensaver from './components/Screensaver/Screensaver'
 import SaveFailed from './components/SaveFailed/SaveFailed'
+import UndoBar from './components/SaveFailed/UndoBar'
 import useEnvironment from './scene/environment'
 import { requestRefresh } from './api/useStaleRefresh'
 import Unwind    from './pages/Unwind/Unwind'
@@ -108,6 +109,7 @@ export default function App() {
       </main>
       <BottomNav route={route} onOpen={open} onAdd={() => setAdding({})} />
       {adding && <AddSheet route={route} date={adding.date} onClose={() => setAdding(null)} />}
+      <UndoBar />
       <SaveFailed />
       <Screensaver />
     </>

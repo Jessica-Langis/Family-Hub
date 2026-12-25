@@ -259,16 +259,23 @@ export function PickDay({ todayStr, lastDay, freeOn, onPick, onClose }) {
 // Narrow the board: cost, effort, dogs. Remembered on this screen. A
 // place with that detail not filled in is left off while a filter's on
 // (it isn't known to match).
-export function FiltersModal({ filters, onChange, onClose }) {
+export function FiltersModal({ filters, onChange, present, category, onCategory, onClose }) {
+  const kinds = CATEGORIES.filter(c => present?.has(c.id))
   const set = (k, v) => onChange({ ...filters, [k]: v })
   const costOpts = COSTS.slice(0, 3).map((_, i) => FILTER_LABELS.cost(i))
   const effortOpts = EFFORTS.slice(0, 2).map((_, i) => FILTER_LABELS.effort(i))
   return (
     <Modal title="Filters" onClose={onClose}
       actions={<>
-        <button className="overlay-btn cancel" onClick={() => onChange({ cost: null, effort: null, dogs: false })}>Clear all</button>
+        <button className="overlay-btn cancel" onClick={() => { onChange({ cost: null, effort: null, dogs: false }); onCategory('') }}>Clear all</button>
         <button className="overlay-btn submit" onClick={onClose}>Done</button>
       </>}>
+      {kinds.length > 1 && (
+        <Field label="Kind of outing" group>
+          <Chips label="Kind of outing" options={kinds.map(c => c.short)} value={kinds.find(c => c.id === category)?.short || ''}
+            onChange={v => onCategory(kinds.find(c => c.short === v)?.id || '')} />
+        </Field>
+      )}
       <Field label="Cost" group>
         <Chips label="Cost" options={costOpts} value={filters.cost != null ? costOpts[filters.cost] : ''}
           onChange={v => set('cost', v ? costOpts.indexOf(v) : null)} />

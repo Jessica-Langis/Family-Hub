@@ -43,6 +43,7 @@ export default function UnwindPanel() {
   const { ctx } = useFamilyContext()
   const now = appNow()
   const [time, setTime] = useState('')
+  const [choosing, setChoosing] = useState(false) // the other ways to pick
   const [prefer, setPrefer] = useState('')
   const [skip, setSkip] = useState(0)
   const [surprise, setSurprise] = useState(null)
@@ -149,16 +150,25 @@ export default function UnwindPanel() {
               <div className="un-pick-btns">
                 {pick && <button className="gl-btn is-primary" onClick={() => planIt(pick)}>{pickVerb(pick)}</button>}
                 <button className="gl-btn" onClick={() => { setSurprise(null); setSkip(s => s + 1) }}>Something Else</button>
-                {prefer !== 'movie' && <button className="gl-btn" onClick={() => { setPrefer('movie'); setSkip(0); setSurprise(null) }}>Movie Instead</button>}
-                {prefer && <button className="gl-btn" onClick={() => { setPrefer(''); setSkip(0) }}>Anything</button>}
-                <button className="gl-btn" onClick={() => setSurprise(Math.floor(Math.random() * 1000))}><Icon name="dice" size="1em" /> Surprise Us</button>
+                <button className="gl-btn" aria-expanded={choosing} onClick={() => setChoosing(c => !c)}>
+                  Choose differently{time && ` · ${DURATIONS.find(d => d.id === time).label}`}
+                </button>
               </div>
             </>
           )}
+          {choosing && !planned && (
+          <div className="un-choose">
+          <div className="un-pick-btns">
+            {prefer !== 'movie' && <button className="gl-btn" onClick={() => { setPrefer('movie'); setSkip(0); setSurprise(null) }}>Movie Instead</button>}
+            {prefer && <button className="gl-btn" onClick={() => { setPrefer(''); setSkip(0) }}>Anything</button>}
+            <button className="gl-btn" onClick={() => setSurprise(Math.floor(Math.random() * 1000))}><Icon name="dice" size="1em" /> Surprise Us</button>
+          </div>
           <div className="as-filters un-time" role="group" aria-label="How much time">
             <button className={`as-chip${!time ? ' is-on' : ''}`} onClick={() => setTime('')}>Whatever fits</button>
             {DURATIONS.map(d => <button key={d.id} className={`as-chip${time === d.id ? ' is-on' : ''}`} onClick={() => { setTime(d.id); setSkip(0) }}>{d.label}</button>)}
           </div>
+          </div>
+          )}
         </div>
 
         {(openPolls.length > 0 || decided) && (
@@ -296,7 +306,7 @@ function WatchForm({ item, onClose, onSave, onDelete }) {
   return (
     <Modal title={isNew ? 'Add to the watchlist' : f.title || 'Title'} onClose={onClose}
       actions={<>
-        {!isNew && (confirm ? <button className="overlay-btn danger" onClick={onDelete}>Delete for good</button> : <button className="overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirm(true)}>Delete</button>)}
+        {!isNew && (confirm ? <button className="overlay-btn danger" onClick={onDelete}>Yes, remove</button> : <button className="overlay-btn cancel" style={{ color: 'var(--danger)' }} onClick={() => setConfirm(true)}>Delete</button>)}
         <button className="overlay-btn submit" disabled={!f.title.trim()} onClick={() => onSave({ ...f, title: f.title.trim() })}>{isNew ? 'Add' : 'Save'}</button>
       </>}>
       <Field label="Title"><input className="overlay-input" autoFocus value={f.title} onChange={e => set('title', e.target.value)} /></Field>

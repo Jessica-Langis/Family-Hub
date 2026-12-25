@@ -299,3 +299,5 @@ a.as-chip { text-decoration: none; }
 /* Lists: two lists (and Packing when a tournament is near) */
 .as-page .as-switch.is-lists { display: flex; flex-wrap: wrap; }
 .as-page .as-switch.is-lists .as-switch-btn { flex: 1 1 0; flex-direction: row; max-width: 16em; }
+
+.un-choose { display: flex; flex-direction: column; gap: 8px; position: relative; }

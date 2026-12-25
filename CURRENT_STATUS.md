@@ -11,11 +11,11 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 2 Navigation: Today, Week, Lists, Family, one Add button, Settings | Deployed (`6f4c5ab`, 24 Dec 2026); not yet checked on the real kiosk, a physical phone, with real sign-in or with a screen reader |
 | 2.5 Privacy audit and remediation | Deployed (`0e544a3`, 25 Dec 2026) |
 | 3 Device-specific refinement: wall display, phone, Today | Deployed (`0e544a3`, 25 Dec 2026) |
-| 4 Personalization and defaults | Built and locally tested on `dev`; awaiting owner review; needs a script update |
-| 5 Workflow simplification | Not started |
+| 4 Personalization and defaults | Deployed (`e7433f7`), followed by four usability fixes (`8f57ba7`) |
+| 5 Simplification and Undo | Published 25 Dec 2026; no script update; not yet checked on the real kiosk, a physical phone or the real sheet |
 | 6 Final usability and accessibility review | Not started |
 
-Roadmap from here: review phase 4, update the script, publish, then phase 5.
+Roadmap from here: try phase 5 on the real devices, then phase 6.
 
 ### Phase 4: what changed
 | Task | Before | Now |
@@ -31,7 +31,13 @@ Roadmap from here: review phase 4, update the script, publish, then phase 5.
 
 No new screens, settings or permanent controls. A shared device preselects nobody. Past days are not carried into Add.
 
-Needs the updated `chores_gas_script.gs` (`calendar_event`); until then adding an event says so and keeps what was typed. Not checked against the real calendar, or on a real device.
+The script with `calendar_event` is installed. Adding an event also needs the account that runs the script to have "Make changes to events" on the family calendar; not confirmed.
+
+### Phase 5: what changed
+- Phones: shorter Week (lower cards fold), tournaments show only what is missing, fewer buttons on Week, Outings and Watch, screen tabs stay at the top while scrolling.
+- Today: "Details · 7" is now "N more", counting only what Today is not already showing.
+- Outing kinds are under Filters; category and filter rows scroll sideways with arrows.
+- Removing something offers Undo for 8 seconds; the delete is sent only after that.
 
 ### Household profile (Phase 2.5)
 Names, the bin night, the packing list, outing ideas and home's location are no longer in the code. The signed-in app reads them from the script (`?type=household`), which takes them from the spreadsheet's `Household` tab, and reads people from the wishlist tabs when that tab is missing. `npm run check:private` also checks a private word list (`.private-terms`, or the `PRIVATE_TERMS` secret) and, with `--dist`, the built site. Publishing needs the script redeployed and the household seeded first; the steps and the audit findings, including older exposure in Git history, are kept in the private folder.

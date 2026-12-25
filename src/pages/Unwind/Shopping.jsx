@@ -14,6 +14,7 @@ import { recipeForPlan } from '../Recipes/dinnerPlan'
 import { CATEGORIES, categorize, STORE_SUGGESTIONS, shoppingItems, recentlyBought, ingredientsFrom } from './shoppingRules'
 import { Section } from './unwindShared'
 import { addGrocery } from './quickAdd'
+import { removeLater, useHidden } from '../../api/undo'
 
 // ── Shopping: the family's list, beyond groceries ──────────────────────
 // Type an item and press Enter ("2 milk" sets the amount too). Items file
@@ -42,7 +43,8 @@ export default function Shopping() {
   const inputRef = useRef(null)
 
   const isOn = r => /^yes$/i.test(r.onList || '')
-  const names = useMemo(() => meta.rows.filter(isOn).map(r => String(r.item)), [meta.rows])
+  const hidden = useHidden()
+  const names = useMemo(() => meta.rows.filter(r => isOn(r) && !hidden.has(`shopping:${r.item}`)).map(r => String(r.item)), [meta.rows, hidden])
   const status = meta.status
 
   // Items ticked off on this device before (kept in the browser by the old
@@ -75,8 +77,15 @@ export default function Shopping() {
   const add = (raw, extra = {}) => addGrocery(meta, raw, extra)
   function onQuick(e) { e.preventDefault(); const v = quick; setQuick(''); add(v, cat ? { category: cat } : {}) }
   const toggle = i => { meta.upsert({ item: i.name, purchased: i.purchased ? '' : 'Yes', purchasedAt: i.purchased ? '' : nowIso(), category: i.category }); changed() }
-  function remove(i) { meta.upsert({ item: i.name, onList: '' }); changed() }
-  function clearBought() { bought.forEach(i => meta.upsert({ item: i.name, onList: '' })); changed() }
+  // Off the list when the Undo time is up (api/undo)
+  function takeOff(list, label) {
+    removeLater({
+      keys: list.map(i => `shopping:${i.name}`), label,
+      commit: () => Promise.all(list.map(i => meta.upsert({ item: i.name, onList: '' }))).then(changed),
+    })
+  }
+  const remove = i => takeOff([i], `Removed ${i.name}`)
+  const clearBought = () => takeOff(bought, `Cleared ${bought.length} bought`)
 
   const row = (i, big = false) => (
     <div key={i.name} className={`sh-item${i.purchased ? ' is-bought' : ''}${big ? ' is-big' : ''}`}>

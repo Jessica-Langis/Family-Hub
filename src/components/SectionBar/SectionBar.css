@@ -9,3 +9,13 @@
 .section-btn.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .section-btn .as-count { background: var(--accent5); color: var(--on-accent); border-radius: 999px; padding: 0 .5em; }
 @media (max-width: 640px) { .section-btn { padding: 4px 8px; } }
+
+/* On a phone the page scrolls: the title row leaves, these stay in reach.
+   "clip" trims sideways overflow without making a second scroll box, which
+   would stop them sticking. */
+@media (max-width: 640px) {
+  html:root, :root body, :root #root, :root #root .main-content { overflow-x: clip; }
+  html:root { height: auto; }
+  :root body, :root #root { overflow-y: visible; }
+  .section-bar { position: sticky; top: 0; z-index: 30; margin: 0 -8px; padding: 6px 8px; background: var(--bg); }
+}

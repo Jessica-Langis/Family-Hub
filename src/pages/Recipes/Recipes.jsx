@@ -13,7 +13,10 @@ import Icon from '../../components/Icon/Icon'
 import EmptyState from '../../components/EmptyState/EmptyState'
 import { TYPES, categoryOf, typeIcon, DINNER_TYPES } from './recipeCategories'
 import RecipeRoulette from './RecipeRoulette'
+import HScroll from '../../components/HScroll/HScroll'
 import WeekPlanner, { PickRecipeModal, PlanDayModal } from './WeekPlanner'
+import { removeDinner } from './dinnerPlan'
+import { removeLater, useHidden } from '../../api/undo'
 import { useWeekEvents } from '../Week/WeekExtras'
 import { todayStr } from './dinnerPlan'
 import { useIntent } from '../../utils/intents'
@@ -492,7 +495,9 @@ export default function Recipes({ view = 'recipes' }) {
   const week = useWeekEvents()
   // A failed load keeps the recipes showing
   const fetchRecipes = useCallback(() => getList(`${SCRIPTS.CHORES}?type=mealideas`), [])
-  const { data: recipes, status, loadedAt, reload: load } = useLoader(fetchRecipes, [])
+  const { data: allRecipes, status, loadedAt, reload: load } = useLoader(fetchRecipes, [])
+  const hidden = useHidden()
+  const recipes = useMemo(() => (hidden.size ? allRecipes.filter(r => !hidden.has(`recipe:${str(r.mealId)}`)) : allRecipes), [allRecipes, hidden])
   const [f, setF]                   = useState(NO_FILTERS)
   const [showMore, setShowMore]     = useState(false)
   // Roulette: null (closed) or { date, fromWeek } — fromWeek spins every
@@ -502,6 +507,7 @@ export default function Recipes({ view = 'recipes' }) {
   // across reloads even if rows in the sheet move
   const [selectedKey, setSelectedKey] = useState(null)
   const [pickDay, setPickDay]       = useState(null)   // day being picked for
+  const [pickPlan, setPickPlan]     = useState(null)   // what that day has now
   const [planning, setPlanning]     = useState(null)   // recipe being planned
   const [adding, setAdding]         = useState(false)
   const [editing, setEditing]       = useState(null)
@@ -589,9 +595,9 @@ export default function Recipes({ view = 'recipes' }) {
 
   async function handleDelete(recipe) {
     if (!window.confirm(`Remove "${recipe.name}" from recipes?`)) return
-    const send = () => postForm({ type: 'mealideas', action: 'delete', mealId: str(recipe.mealId) })
-      .then(() => { setSelectedKey(null); load() })
-    send().catch(err => reportSaveFailure(err, send))
+    const send = () => postForm({ type: 'mealideas', action: 'delete', mealId: str(recipe.mealId) }).then(load)
+    removeLater({ keys: [`recipe:${str(recipe.mealId)}`], label: `Removed ${recipe.name}`, commit: () => send().catch(err => reportSaveFailure(err, send)) })
+    setSelectedKey(null)
   }
 
   const quickToggle = (key, label, icon) => (
@@ -640,7 +646,7 @@ export default function Recipes({ view = 'recipes' }) {
                 onChange={e => setFilter('query', e.target.value)}
               />
             </div>
-            <div className="rc-chips">
+            <HScroll className="rc-chips" role="group" aria-label="Kind of recipe">
               <button className={`rc-chip${!f.type ? ' active' : ''}`} onClick={() => setFilter('type', '')}>All</button>
               {TYPES.map(t => (
                 <button
@@ -651,9 +657,9 @@ export default function Recipes({ view = 'recipes' }) {
                   {t.icon} <span className="rc-chip-long">{t.value}</span><span className="rc-chip-short">{t.short}</span>
                 </button>
               ))}
-            </div>
+            </HScroll>
             {/* The everyday filters, one tap each; the rest are in "More filters" */}
-            <div className="rc-filter-row">
+            <HScroll className="rc-filter-row">
               {quickToggle('favorites', 'Family favorites', 'star')}
               {quickToggle('mealPrep', 'Meal prep', 'box')}
               {quickToggle('quick', `Quick (${QUICK_MIN} min)`, 'clock')}
@@ -663,7 +669,7 @@ export default function Recipes({ view = 'recipes' }) {
               {hasFilters && (
                 <button className="rc-clear" onClick={() => setF(NO_FILTERS)}>Clear</button>
               )}
-            </div>
+            </HScroll>
             {/* What's on inside More filters — compact, each tap removes
                 one, so the list below always stays in view */}
             {moreCount > 0 && (
@@ -752,7 +758,8 @@ export default function Recipes({ view = 'recipes' }) {
               recipes={recipes}
               iconFor={iconFor}
               onOpen={openRecipe}
-              onPick={day => setPickDay(day)}
+              onPick={(day, plan) => { setPickDay(day); setPickPlan(plan || null) }}
+              onDay={isWeek ? week.openDay : undefined}
               onSpin={day => setRoulette({ date: day, fromWeek: true })}
               dayExtra={isWeek ? week.dayExtra : undefined}
               below={isWeek ? week.below : null}
@@ -776,7 +783,12 @@ export default function Recipes({ view = 'recipes' }) {
       {pickDay && (
         <PickRecipeModal
           day={pickDay} recipes={recipes} dinnerTypes={DINNER_TYPES} categoryOf={categoryOf}
-          iconFor={iconFor} subFor={subFor} onClose={() => setPickDay(null)}
+          iconFor={iconFor} subFor={subFor} onClose={() => { setPickDay(null); setPickPlan(null) }}
+          onSpin={() => { setRoulette({ date: pickDay, fromWeek: true }); setPickDay(null); setPickPlan(null) }}
+          onRemove={pickPlan?.date === pickDay && pickPlan.name ? () => {
+            removeDinner(pickDay, pickPlan.name)
+            setPickDay(null); setPickPlan(null)
+          } : undefined}
         />
       )}
       {planning && <PlanDayModal recipe={planning} onClose={() => setPlanning(null)} />}
