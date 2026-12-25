@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { SCRIPTS, readData } from '../api/scripts'
 import { cacheGet, cacheSet } from '../utils/cache'
 import { dateParts } from '../utils/calendar'
+import { PEOPLE } from './household'
 import { STALE_MS } from '../api/useStaleRefresh'
 
 // ── Everything Home Base knows, loaded once for every screen ──────
@@ -55,7 +56,7 @@ const PARTS = {
   wishlists:  {
     // How many ideas are on each person's list (for birthday reminders)
     load: async () => {
-      const people = ['Tori', 'Nova', 'Mom', 'Dad']
+      const people = [...PEOPLE]
       const lists = await Promise.all(people.map(p => hub(`${p.toLowerCase()}_wishlist`)))
       // One list failing isn't "0 ideas": keep the last good counts instead
       if (lists.some(l => !Array.isArray(l))) return null

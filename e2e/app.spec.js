@@ -153,7 +153,7 @@ test('a poll vote counts', async ({ page }) => {
   const moana = modal.getByRole('button', { name: /Moana 2/ })
   await moana.click()
   await expect(moana).toHaveClass(/is-mine/)
-  // The sample poll already has Tori's and Nova's votes for it
+  // The sample poll already has Ava's and Mia's votes for it
   await expect(moana.locator('.gl-poll-count')).toHaveText('3')
   await expect.poll(() => page.evaluate(() => window.__mockRequests.some(r => r.method === 'POST' && !r.read && r.type === 'polls'))).toBe(true)
 })
@@ -712,7 +712,7 @@ test('Add makes a to-do with a person and a day, and the list shows it', async (
   const add = page.getByRole('dialog', { name: 'Add' })
   await add.getByRole('button', { name: 'To-do' }).click()
   await add.getByLabel('To-do', { exact: true }).fill('Return library books')
-  await add.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Nova' }).click()
+  await add.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Mia' }).click()
   await add.getByRole('group', { name: 'When' }).getByRole('button', { name: 'Today' }).click()
   await add.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(add).toHaveCount(0)
@@ -964,7 +964,7 @@ test('every screen fits sizes from a small phone to a wall screen', async ({ pag
 
 test('on collection day the bins are drawn in front of the house and its plantings', async ({ page }) => {
   for (const view of ['neighborhood', 'property', 'porch']) {
-    await page.goto(`?now=2026-12-23T08:00:00&perspective=${view}&weather=clear`)
+    await page.goto(`?now=2026-12-22T08:00:00&perspective=${view}&weather=clear`)
     const layer = page.locator(`.gl-world svg[data-view="${view}"]`)
     await expect(layer.locator('[data-prop="bins"]')).toBeAttached()
     // Painter's order: no house or planting that overlaps the bins may be

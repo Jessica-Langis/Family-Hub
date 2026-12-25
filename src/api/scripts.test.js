@@ -48,7 +48,7 @@ describe('bundled reads', () => {
     const [chores, plans, wishes] = await Promise.all([
       getList('mock://chores?type=chores'),
       getList('mock://chores?type=sunday_plans'),
-      getList('mock://chores?type=tori_wishlist'),
+      getList('mock://chores?type=ava_wishlist'),
     ])
     expect(sent()).toHaveLength(1)
     expect(sent()[0]).toMatchObject({ method: 'POST', type: 'bundle', reads: 3, read: true })

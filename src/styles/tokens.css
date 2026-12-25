@@ -29,9 +29,9 @@
 
   /* ── One color per person — every name tag, calendar tag and bulletin
      "who" uses these (PersonTag / [data-person]) so a name reads as the
-     same color everywhere. Tori and Nova match their tab accents. ── */
-  --person-tori:  var(--accent4);
-  --person-nova:  var(--accent3);
+     same color everywhere. Ava and Mia match their tab accents. ── */
+  --person-kid1:  var(--accent4);
+  --person-kid2:  var(--accent3);
   --person-mom:   #cfb5fa;
   --person-dad:   #efb47e;
   --person-other: var(--accent6);

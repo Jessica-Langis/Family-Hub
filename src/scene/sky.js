@@ -45,7 +45,7 @@ export function seasonOf(d = new Date()) {
 // ── Sunrise and sunset ──
 // NOAA's approximation from home's latitude/longitude, in the device's
 // local time. Without coordinates, a month-by-month table for the
-// Wenatchee valley stands in.
+// Riverside valley stands in.
 const SUNTAB = [[7.6, 16.6], [7.1, 17.3], [6.7, 18.6], [6.4, 19.7], [5.6, 20.3], [5.2, 20.8], [5.4, 20.7], [6.0, 20.1], [6.7, 19.1], [7.4, 18.1], [6.9, 16.6], [7.5, 16.2]]
 const RAD = Math.PI / 180
 function noaa(d, lat, lon) {

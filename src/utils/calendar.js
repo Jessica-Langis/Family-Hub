@@ -1,3 +1,4 @@
+import { PEOPLE } from '../family/household'
 // ── Calendar & date helpers ──────────────────────────────────────
 // Shared by every page: date formatting, countdown wording, calendar
 // event classification (who it's for, sports or not) and US holidays.
@@ -33,9 +34,9 @@ export function formatDateShort(dateStr) {
 }
 
 // ── Person-tagged calendar events ──────────────────────────────
-// Matches summaries like "Nova - Basketball Tournament", "Tori: Recital",
-// "Tori — Meet" (phones autocorrect "--" to an em dash), "Tori's Recital"
-// or plain "Tori Wrestling". The name must be a whole word, so "Toriyaki"
+// Matches summaries like "Mia - Basketball Tournament", "Ava: Recital",
+// "Ava — Meet" (phones autocorrect "--" to an em dash), "Ava's Recital"
+// or plain "Ava Wrestling". The name must be a whole word, so "Toriyaki"
 // doesn't count. Returns the remainder after the name + separator, or null.
 export function parsePersonEvent(summary, name) {
   if (!summary || !name) return null
@@ -45,7 +46,7 @@ export function parsePersonEvent(summary, name) {
 }
 
 // True if the person's name appears anywhere in the title as a whole word
-// ("Wrestling Meet - Tori", "Pick up Tori", "Dentist (Tori & Nova)") —
+// ("Wrestling Meet - Ava", "Pick up Ava", "Dentist (Ava & Mia)") —
 // "Victoria" or "Toriyaki" don't count.
 export function mentionsPerson(summary, name) {
   if (!summary || !name) return false
@@ -82,7 +83,7 @@ export const byDateThenTime = (a, b) =>
 //
 // Detection is keyword-only: the real calendar entries are titled things
 // like "Wrestling Meet" or "Districts" with no kid name in them, so an
-// earlier version that also required a "Tori - " prefix matched nothing
+// earlier version that also required a "Ava - " prefix matched nothing
 // at all. If a prefix happens to be present we still use it to attribute
 // the event, but it is never required.
 export const SPORTS_KEYWORDS = [
@@ -95,8 +96,8 @@ export const SPORTS_KEYWORDS = [
 // "meet"/"meets" but not "meeting", and "match" also catches "matches".
 const SPORTS_RE = new RegExp(`\\b(?:${SPORTS_KEYWORDS.join('|')})(?:e?s)?\\b`, 'i')
 
-// Errands *for* a sports event ("Pick up Tori from practice", "Drive
-// Nova to the game") are a parent's job, not the event itself — no medal.
+// Errands *for* a sports event ("Pick up Ava from practice", "Drive
+// Mia to the game") are a parent's job, not the event itself — no medal.
 const ERRAND_RE = /^\s*(?:pick[\s-]*up|drop[\s-]*off|drive|take|bring|get)\b/i
 
 export function hasSportsKeyword(text) {
@@ -107,7 +108,7 @@ export function hasSportsKeyword(text) {
 // Everyone whose name on a calendar event earns a colored name tag
 // (colors: --person-* in tokens.css). PersonTag uses the same list.
 // Mirrored in the GAS digest (DIGEST_PEOPLE) — keep the two in sync.
-export const EVENT_PEOPLE = ['Tori', 'Nova', 'Mom', 'Dad']
+export const EVENT_PEOPLE = PEOPLE
 
 // Returns { isSports, person, title } for a raw calendar summary.
 // `person` is only non-null when the title actually carries a name;
@@ -115,17 +116,17 @@ export const EVENT_PEOPLE = ['Tori', 'Nova', 'Mom', 'Dad']
 export function classifyEvent(summary) {
   const raw = String(summary || '').trim()
   // A person "owns" the event if their name appears anywhere in the
-  // title. None, or more than one (a joint event like "Mom & Tori -
+  // title. None, or more than one (a joint event like "Mom & Ava -
   // Shopping"), means no single tag — keep the full title.
   const mentioned = EVENT_PEOPLE.filter(k => mentionsPerson(raw, k))
   if (mentioned.length !== 1) return { isSports: hasSportsKeyword(raw), person: null, title: raw }
   const person = mentioned[0]
-  // "Tori - Dentist" drops the prefix; "Pick up Tori" stays as written.
+  // "Ava - Dentist" drops the prefix; "Pick up Ava" stays as written.
   // "Mom's birthday" → "Birthday", so a stripped title still reads as one.
   const stripped = parsePersonEvent(raw, person)
   const title = stripped ? stripped[0].toUpperCase() + stripped.slice(1) : raw
-  // Errand check runs on both the full title ("Pick up Tori from
-  // practice") and the stripped one ("Tori - Pick up uniform for practice")
+  // Errand check runs on both the full title ("Pick up Ava from
+  // practice") and the stripped one ("Ava - Pick up uniform for practice")
   return { isSports: hasSportsKeyword(raw) && !ERRAND_RE.test(title), person, title }
 }
 

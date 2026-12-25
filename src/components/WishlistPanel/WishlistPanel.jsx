@@ -9,10 +9,10 @@ import Icon from '../Icon/Icon'
 import FitList from '../FitList/FitList'
 import EmptyState from '../EmptyState/EmptyState'
 
-// ── Wishlist tile — open-ended list, backed by the tori_wishlist /
-// nova_wishlist / mom_wishlist / dad_wishlist types on the shared CHORES
+// ── Wishlist tile — open-ended list, backed by the ava_wishlist /
+// mia_wishlist / mom_wishlist / dad_wishlist types on the shared CHORES
 // script (one sheet tab per person). Full add / edit / delete.
-// `person` (e.g. "Tori") titles the tile and colors it via data-person.
+// `person` (e.g. "Ava") titles the tile and colors it via data-person.
 export default function WishlistPanel({ type, person }) {
   const title = person ? `${person}'s Wishlist` : 'Wishlist'
   // A failed load keeps the list showing (never "nothing on the list")

@@ -7,10 +7,10 @@ const ANNOUNCE = `Valley Classic Wrestling Tournament
 Saturday, January 16
 Weigh-ins 7:30 AM - 8:30 AM
 Wrestling begins 10:00 AM
-Location: Wenatchee High School Gym
+Location: Riverside High School Gym
 Entry fee $25
 Bring: singlet, headgear, wrestling shoes, water bottle`
-const cal = [{ date: '2027-01-16', events: [{ id: 'ev9', summary: 'Valley Classic Wrestling Tournament', isAllDay: false, startTime: '9:00 AM', endTime: '4:00 PM', location: 'Wenatchee High School' }] }]
+const cal = [{ date: '2027-01-16', events: [{ id: 'ev9', summary: 'Valley Classic Wrestling Tournament', isAllDay: false, startTime: '9:00 AM', endTime: '4:00 PM', location: 'Riverside High School' }] }]
 const known = (extra = {}) => ({ today, tournaments: collectTournaments(cal), wrestling: [], packing: [], onList: [], reference: [], ...extra })
 
 describe('finding dates and times', () => {
@@ -98,7 +98,7 @@ describe('other things people hand over', () => {
   it('recognises a receipt, and a plain note, and a dated event', () => {
     expect(parseInbox('Costco\nMilk $4.99\nEggs $3.49\nBread $2.99\nSubtotal $11.47\nTax $0.00\nTotal $11.47', known()).kind).toBe('receipt')
     expect(parseInbox('Remember to call Grandma about the holidays', known()).kind).toBe('note')
-    const e = parseInbox('Dentist for Tori Thursday Jan 14 at 3:30 PM', known())
+    const e = parseInbox('Dentist for Ava Thursday Jan 14 at 3:30 PM', known())
     expect(e.kind).toBe('event')
     expect(e.suggestions[0].type).toBe('calendar')
   })

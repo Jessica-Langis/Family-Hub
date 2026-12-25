@@ -90,7 +90,7 @@ function SeasonList({ tournaments, detailRows, selectedKey, onSelect, loaded, fa
 }
 
 // ── Packing lists ─────────────────────────────────────────────────────
-// Rows in the WrestlingPacking tab. A wrestler's rows (kid = Tori/Nova,
+// Rows in the WrestlingPacking tab. A wrestler's rows (kid = Ava/Mia,
 // no event) are their gear list for every trip. Family rows (kid =
 // Family) belong to one tournament (event = its key) and have a section.
 const familyRowsFor = (rows, key) => rows

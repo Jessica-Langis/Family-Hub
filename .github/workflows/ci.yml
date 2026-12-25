@@ -9,6 +9,9 @@ name: Checks
 on:
   pull_request:
   workflow_call:
+    secrets:
+      PRIVATE_TERMS:
+        required: false
   workflow_dispatch:
 
 permissions:
@@ -24,6 +27,8 @@ jobs:
           node-version: 22
       - name: Check for private details
         run: node scripts/check-private.mjs
+        env:
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
 
   tests:
     runs-on: ubuntu-latest

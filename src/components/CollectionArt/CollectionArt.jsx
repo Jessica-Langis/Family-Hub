@@ -15,7 +15,7 @@ export function dishArt(name) {
 export function outingArt(name, category) {
   const subject = name + ' ' + category
   if (/lake|beach|river|kayak|paddle|water/i.test(subject)) return 'lake'
-  if (/town|market|village|leavenworth|shop|festival|museum|food/i.test(subject)) return 'village'
+  if (/town|market|village|shop|festival|museum|food/i.test(subject)) return 'village'
   if (/trail|hike|hiking|mountain|outdoor|park|valley|nature|scenic/i.test(subject)) return 'trail'
 }
 

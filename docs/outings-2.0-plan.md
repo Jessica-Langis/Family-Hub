@@ -12,7 +12,7 @@ Spec: "Home Base — Outings 2.0" (sections 1–17).
 |---|---|
 | `src/pages/Outings/Outings.jsx` (348 lines) | The whole page: `SundayPlanner`, `SundayRow`, `PlanForm`, `AdventuresPanel`, `AdventureForm`. Calendar → Sundays derivation lives inline in the page component. |
 | `src/pages/Outings/Outings.css` | Two equal columns, `FitList` rows, no scroll. |
-| `src/utils/adventures.js` | `ADVENTURE_KINDS`, `SEASONS`, `MAX_DRIVE_MIN` (90), `seasonOf`, `inSeason`, `isBeen`, `ADVENTURE_STARTERS` (13 Chelan County places), `suggestFor` (one rotating suggestion per open Sunday). |
+| `src/utils/adventures.js` | `ADVENTURE_KINDS`, `SEASONS`, `MAX_DRIVE_MIN` (90), `seasonOf`, `inSeason`, `isBeen`, `ADVENTURE_STARTERS` (the household's nearby places), `suggestFor` (one rotating suggestion per open Sunday). |
 | `chores_gas_script.gs` → `HUB_TABLES.adventures`, `HUB_TABLES.sunday_plans` | Sheet schema. Generic hub read/write (`hubRead`, `hubWrite`). |
 | `src/api/mockBackend.js` | 9 starter adventures, 1 past Sunday plan. |
 
@@ -27,7 +27,7 @@ Spec: "Home Base — Outings 2.0" (sections 1–17).
 | seasons | Best Season | comma list of Spring/Summer/Fall/Winter; blank = any |
 | been | Been There | "Yes" or blank |
 | notes | Notes | free text |
-| addedBy | Added By | Tori / Nova / Mom / Dad / blank |
+| addedBy | Added By | Ava / Mia / Mom / Dad / blank |
 | place | Map Search | address/trailhead for directions links |
 
 **SundayPlans** (`sunday_plans`, key = `date`)
@@ -86,7 +86,7 @@ Nothing in the schema says "Sunday" except the sheet name; any date already work
    - Renaming an adventure orphans its plans.
    - **Fix:** keep `plan` as the display text (so every consumer above keeps working) and add an optional `adventure` field that holds the adventure's name at plan time. Match by that field, and fall back to the text.
 3. **Stale-save risk for per-person lists.**
-   - "Interested: Tori;Nova" in one cell means read-modify-write on the client.
+   - "Interested: Ava;Mia" in one cell means read-modify-write on the client.
    - If two devices toggle at once, the last save wins and silently drops a name.
    - Poll votes already have this problem (pre-existing).
    - **Fix:** a GAS `toggle_member` action that adds or removes one name inside the script lock. It's small, and once it exists votes can use it too.
@@ -159,7 +159,7 @@ Nothing in the schema says "Sunday" except the sheet name; any date already work
 - "Let's do it again": been = Yes plus interested.
 - Last been: the most recent past plan for that adventure, falling back to the Been flag.
 - "Not today": per device, stored in localStorage with today's date. It resets tomorrow and isn't shared, so it never creates data to maintain.
-- Who's Choosing: rotates by count of past plans (Mom → Dad → Tori → Nova). It's computed, so there's nothing to keep in sync. An optional skip moves to the next person.
+- Who's Choosing: rotates by count of past plans (Mom → Dad → Ava → Mia). It's computed, so there's nothing to keep in sync. An optional skip moves to the next person.
 
 ---
 

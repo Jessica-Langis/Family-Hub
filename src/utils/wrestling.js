@@ -3,10 +3,10 @@
 // enters dates twice. The hub only stores what the calendar doesn't have
 // (weigh-in, leave-by, drive time, duties, packing), in the Wrestling
 // sheet tab, keyed to the calendar event.
+import { KIDS, PARENTS } from '../family/household'
 import { classifyEvent, evSummary, byDateThenTime, timeToMinutes, getDayDiff } from './calendar'
 
-export const KIDS    = ['Tori', 'Nova']
-export const PARENTS = ['Mom', 'Dad']
+export { KIDS, PARENTS }
 
 // What a new packing list starts with ("Add the usual list")
 export const PACKING_STARTER = [
@@ -21,7 +21,7 @@ const LEAVE_BUFFER_MIN = 15
 // Anything with "wrestling" in the title except practice, plus the usual
 // competition words ("Districts", "Regional Qualifier", "Invitational")
 // as long as the title doesn't name another sport or activity — so
-// "Nova - Basketball Tournament" and "Swim meet" stay off the board.
+// "Mia - Basketball Tournament" and "Swim meet" stay off the board.
 const WRESTLING_RE = /\bwrestl/i
 const EVENT_RE     = /\b(?:tournaments?|tourney|invitationals?|meets?|duals?|districts?|sub-?regionals?|regionals?|qualifiers?|mat classic|championships?)\b/i
 const OTHER_RE     = /\b(?:basketball|soccer|volleyball|football|baseball|softball|swim\w*|track|golf|tennis|piano|recital|band|choir|chess|robotics)\b/i

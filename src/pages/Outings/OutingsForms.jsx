@@ -187,7 +187,7 @@ export function AdventureForm({ adventure, starters, onAddStarters, onSave, onDe
       </>}
     >
       <Field label="Name">
-        <input className="overlay-input" value={f.name} autoFocus={isNew} onChange={set('name')} placeholder="e.g. Saddle Rock" />
+        <input className="overlay-input" value={f.name} autoFocus={isNew} onChange={set('name')} placeholder="e.g. Cedar Ridge" />
       </Field>
       <Field label="Kind of outing" group>
         <Chips label="Kind of outing" options={CATEGORIES.map(c => c.label)} value={f.category} onChange={pick('category')} />
@@ -230,7 +230,7 @@ export function AdventureForm({ adventure, starters, onAddStarters, onSave, onDe
       </Field>
       {isNew && starters.length > 0 && (
         <button type="button" className="hub-chip" onClick={onAddStarters}>
-          Or add {starters.length} Chelan County ideas
+          Or add {starters.length} nearby ideas
         </button>
       )}
     </Modal>

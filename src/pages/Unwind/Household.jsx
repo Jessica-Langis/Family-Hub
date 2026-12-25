@@ -1,3 +1,4 @@
+import { PEOPLE } from '../../family/household'
 import { useState, useCallback, useMemo, useEffect } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import AsOf from '../../components/AsOf/AsOf'
@@ -23,8 +24,6 @@ import { Section } from './unwindShared'
 // rest (who, a date, a repeat, a season, a category, steps, what it shows
 // in the neighborhood). Tasks sort themselves into Due Soon, Upcoming,
 // Someday, Recurring and Completed (see householdRules.js).
-const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
-const FILTERS = ['Everyone', ...PEOPLE, 'Anyone']
 
 // Throws (a SaveError) if the sheet refused it or it couldn't be sent
 const postChore = fields => postForm({ type: 'chores', ...fields })
@@ -104,7 +103,7 @@ export default function Household() {
     <Panel className="as-panel as-household">
       <PanelHeader title="To-dos" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
       <div className="as-filters" role="group" aria-label="Whose tasks">
-        {FILTERS.map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
+        {['Everyone', ...PEOPLE, 'Anyone'].map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
       </div>
       <div className="as-filters" role="group" aria-label="Kind of work">
         <button className={`as-chip${!lens ? ' is-on' : ''}`} onClick={() => setLens('')}>All</button>

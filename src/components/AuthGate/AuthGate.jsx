@@ -103,7 +103,7 @@ export default function AuthGate({ children }) {
         )}
         {status === 'denied' && (
           <div className="authgate-denied">
-            {deniedEmail || 'That account'} isn't on the family list. Ask Jessica to add it.
+            {deniedEmail || 'That account'} isn't on the family list. Ask whoever set up Home Base to add it.
           </div>
         )}
         {status === 'failed' && (

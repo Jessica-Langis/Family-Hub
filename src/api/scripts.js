@@ -1,3 +1,4 @@
+import { HOME } from '../family/household'
 // ── Local dev bypass (see AuthGate.jsx) ──
 // Dev-only, gated on import.meta.env.DEV so it's structurally inert in a
 // production build. When on, every SCRIPTS.* base below points at the
@@ -23,19 +24,17 @@ export const SCRIPTS = MOCK_MODE ? {
 }
 
 // ── Weather config (National Weather Service, no key required) ──
-// Home's location comes from VITE_WEATHER_LAT/LON, but rounded to about
-// 1 km at build time (see vite.config.js): never read those env values
-// here, or Vite would copy the precise ones into the public site.
-/* global __HOME_LAT__, __HOME_LON__ */
+// Home's location is part of the household profile the signed-in app
+// fetches (family/household.js), already rounded to about 1 km. It is not
+// built into the public site.
 export const WEATHER_CONFIG = {
-  lat:      Number(__HOME_LAT__) || 0,
-  lon:      Number(__HOME_LON__) || 0,
+  get lat() { return HOME.lat },
+  get lon() { return HOME.lon },
   timezone: import.meta.env.VITE_WEATHER_TZ || 'America/Los_Angeles',
 }
 
 if (import.meta.env.DEV && !MOCK_MODE) {
   const missing = Object.entries(SCRIPTS).filter(([, v]) => !v).map(([k]) => `VITE_SCRIPT_${k}`)
-  if (!WEATHER_CONFIG.lat || !WEATHER_CONFIG.lon) missing.push('VITE_WEATHER_LAT/VITE_WEATHER_LON')
   if (missing.length) {
     console.warn(`[scripts.js] Missing env vars: ${missing.join(', ')} — copy .env.example to .env and fill in real values.`)
   }

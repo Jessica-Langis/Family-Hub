@@ -14,13 +14,13 @@ import { PickRecipeModal } from '../../pages/Recipes/WeekPlanner'
 import { todayStr, addDays, dayName } from '../../pages/Recipes/dinnerPlan'
 import { categoryOf, typeIcon, DINNER_TYPES } from '../../pages/Recipes/recipeCategories'
 import { formatTime, str } from '../../pages/Recipes/recipeFields'
+import { PEOPLE } from '../../family/household'
 import './AddSheet.css'
 
 // ── One way to add anything ───────────────────────────────────────────
 // Four everyday things up front; the occasional ones behind "Something
 // else". It opens on the one that fits the screen it was opened from.
 // Every save is the one the screen for that thing already uses.
-const PEOPLE = ['Mom', 'Dad', 'Tori', 'Nova']
 const KINDS = [
   { id: 'grocery', label: 'Grocery', icon: 'cart' },
   { id: 'todo', label: 'To-do', icon: 'check' },

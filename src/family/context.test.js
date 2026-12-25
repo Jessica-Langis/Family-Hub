@@ -39,14 +39,14 @@ describe('reading the calendar', () => {
   it('sorts the kinds of events', () => {
     const t = setNow('2027-01-13T08:00')
     const evs = flattenEvents(calDays({
-      '2027-01-13': [allDay("Nova's Birthday"), timed('Tori - Dentist appointment', '3:00 PM', '4:00 PM')],
-      '2027-01-14': [timed('Tori - Wrestling practice', '5:00 PM', '6:30 PM')],
+      '2027-01-13': [allDay("Mia's Birthday"), timed('Ava - Dentist appointment', '3:00 PM', '4:00 PM')],
+      '2027-01-14': [timed('Ava - Wrestling practice', '5:00 PM', '6:30 PM')],
       '2027-01-16': [allDay('Districts @ Central High School'), allDay('Cabin trip')],
-      '2027-01-21': [timed('Tori - Wrestling practice', '5:00 PM', '6:30 PM')],
+      '2027-01-21': [timed('Ava - Wrestling practice', '5:00 PM', '6:30 PM')],
     }), t)
     const kind = title => evs.find(e => e.summary.includes(title))
-    expect(kind('Birthday')).toMatchObject({ kind: 'birthday', person: 'Nova', major: true, routine: false })
-    expect(kind('Dentist')).toMatchObject({ kind: 'appointment', person: 'Tori', title: 'Dentist appointment' })
+    expect(kind('Birthday')).toMatchObject({ kind: 'birthday', person: 'Mia', major: true, routine: false })
+    expect(kind('Dentist')).toMatchObject({ kind: 'appointment', person: 'Ava', title: 'Dentist appointment' })
     expect(kind('Districts')).toMatchObject({ kind: 'tournament', major: true })
     expect(kind('Cabin')).toMatchObject({ kind: 'trip' })
     expect(kind('practice')).toMatchObject({ routine: true, major: false })
@@ -76,21 +76,21 @@ describe('conflicts: one person, two places', () => {
 
   it('finds overlapping events for the same person', () => {
     const out = conflicts(evs({ '2027-01-14': [
-      timed('Tori - Wrestling practice', '4:00 PM', '5:30 PM'),
-      timed('Tori - Dentist appointment', '5:00 PM', '6:00 PM'),
+      timed('Ava - Wrestling practice', '4:00 PM', '5:30 PM'),
+      timed('Ava - Dentist appointment', '5:00 PM', '6:00 PM'),
     ] }), t)
     expect(out).toHaveLength(1)
-    expect(out[0].a.person).toBe('Tori')
+    expect(out[0].a.person).toBe('Ava')
   })
   it('ignores different people, back-to-back events and next week', () => {
     expect(conflicts(evs({ '2027-01-14': [
-      timed('Tori - Wrestling practice', '4:00 PM', '5:30 PM'),
-      timed('Nova - Piano lesson', '4:30 PM', '5:00 PM'),
-      timed('Tori - Dentist appointment', '5:30 PM', '6:00 PM'),
+      timed('Ava - Wrestling practice', '4:00 PM', '5:30 PM'),
+      timed('Mia - Piano lesson', '4:30 PM', '5:00 PM'),
+      timed('Ava - Dentist appointment', '5:30 PM', '6:00 PM'),
     ] }), t)).toHaveLength(0)
     expect(conflicts(evs({ '2027-01-25': [
-      timed('Tori - Wrestling practice', '4:00 PM', '5:30 PM'),
-      timed('Tori - Dentist appointment', '5:00 PM', '6:00 PM'),
+      timed('Ava - Wrestling practice', '4:00 PM', '5:30 PM'),
+      timed('Ava - Dentist appointment', '5:00 PM', '6:00 PM'),
     ] }), t)).toHaveLength(0)
   })
 })
@@ -128,7 +128,7 @@ describe('dinner and prep reminders', () => {
 
   it('suggests only quick dinners on a busy evening', () => {
     const t = new Date('2027-01-13T12:00')
-    const evs = flattenEvents(calDays({ '2027-01-13': [timed('Tori - Wrestling practice', '5:00 PM', '6:30 PM')] }), t)
+    const evs = flattenEvents(calDays({ '2027-01-13': [timed('Ava - Wrestling practice', '5:00 PM', '6:30 PM')] }), t)
     const d = dinnerInfo(data([]), evs, t)
     expect(d.busy).toBe(true)
     expect(d.suggestions.map(r => r.name)).toEqual(expect.arrayContaining(['Quesadillas']))
@@ -168,10 +168,10 @@ describe('tournaments', () => {
   })
   it('counts packing across the family and each kid', () => {
     const packing = [
-      { kid: 'Tori', item: 'Singlet' }, { kid: 'Nova', item: 'Headgear' },
+      { kid: 'Ava', item: 'Singlet' }, { kid: 'Mia', item: 'Headgear' },
       { kid: 'Family', item: 'Cooler', event: 'ev1' },
     ]
-    const [x] = tournamentInfo({ calDays: feed, wrestling: [{ key: 'ev1', packedTori: 'Singlet' }], packing }, new Date('2027-01-15T18:00'))
+    const [x] = tournamentInfo({ calDays: feed, wrestling: [{ key: 'ev1', packedAva: 'Singlet' }], packing }, new Date('2027-01-15T18:00'))
     expect(x.prep).toEqual({ done: 1, total: 3 })
   })
 })
@@ -190,15 +190,15 @@ describe('special days', () => {
   })
   it('wishes a happy birthday by name', () => {
     const t = setNow('2027-01-13T09:00')
-    const evs = flattenEvents(calDays({ '2027-01-13': [allDay("Nova's Birthday")] }), t)
-    expect(occasionOf(evs, t).text).toBe('Happy Birthday, Nova!')
+    const evs = flattenEvents(calDays({ '2027-01-13': [allDay("Mia's Birthday")] }), t)
+    expect(occasionOf(evs, t).text).toBe('Happy Birthday, Mia!')
   })
 })
 
 describe('the whole picture and the screensaver', () => {
   it('heads the Today panel with the next thing in words', () => {
     const t = setNow('2027-01-13T14:30')
-    const ctx = deriveContext({ calDays: calDays({ '2027-01-13': [timed('Tori - Wrestling practice', '4:00 PM', '5:30 PM')] }) }, [], t)
+    const ctx = deriveContext({ calDays: calDays({ '2027-01-13': [timed('Ava - Wrestling practice', '4:00 PM', '5:30 PM')] }) }, [], t)
     expect(ctx.headline.text).toBe('Wrestling practice in 90 minutes')
     expect(ctx.next.title).toBe('Wrestling practice')
   })
@@ -226,7 +226,7 @@ describe('the whole picture and the screensaver', () => {
   it('never shows more than three lines', () => {
     const t = setNow('2027-12-25T15:00')
     const ctx = deriveContext({
-      calDays: calDays({ '2027-12-25': [allDay("Nova's Birthday"), timed('Tori - Dentist appointment', '3:30 PM', '4:00 PM')] }),
+      calDays: calDays({ '2027-12-25': [allDay("Mia's Birthday"), timed('Ava - Dentist appointment', '3:30 PM', '4:00 PM')] }),
       chores: [{ id: 2, name: 'Gutters', dueDate: '2027-12-01' }, { id: 3, name: 'Filters', dueDate: '2027-12-25' }],
     }, [], t)
     expect(saverMessages(ctx).length).toBeLessThanOrEqual(3)

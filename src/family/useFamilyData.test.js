@@ -69,7 +69,7 @@ describe('a full refresh', () => {
     const { data, status } = __test.get()
     expect(Object.keys(status.failed).filter(k => status.failed[k])).toEqual([])
     expect(Array.isArray(data.calDays) && Array.isArray(data.chores) && Array.isArray(data.grocery)).toBe(true)
-    expect(Object.keys(data.wishlists).sort()).toEqual(['Dad', 'Mom', 'Nova', 'Tori'])
+    expect(Object.keys(data.wishlists).sort()).toEqual(['Ava', 'Dad', 'Mia', 'Mom'])
   })
 
   it('a part the script fails on is marked failed, and the rest still load', async () => {

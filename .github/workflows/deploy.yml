@@ -19,6 +19,7 @@ jobs:
   # broken rule or a leaked address never reaches the live site
   checks:
     uses: ./.github/workflows/ci.yml
+    secrets: inherit
 
   build:
     needs: checks
@@ -40,10 +41,13 @@ jobs:
         run: npm run build
         env:
           VITE_SCRIPT_CHORES:      ${{ secrets.VITE_SCRIPT_CHORES }}
-          VITE_WEATHER_LAT:        ${{ secrets.VITE_WEATHER_LAT }}
-          VITE_WEATHER_LON:        ${{ secrets.VITE_WEATHER_LON }}
           VITE_WEATHER_TZ:         ${{ secrets.VITE_WEATHER_TZ }}
           VITE_GOOGLE_CLIENT_ID:   ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+
+      - name: Check the built site for private details
+        run: node scripts/check-private.mjs --dist
+        env:
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
