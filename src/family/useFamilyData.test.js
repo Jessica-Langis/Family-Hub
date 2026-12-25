@@ -65,7 +65,7 @@ describe('a full refresh', () => {
     await reloadFamilyData()
     const sent = globalThis.window.__mockRequests
     expect(sent).toHaveLength(1)
-    expect(sent[0]).toMatchObject({ method: 'POST', type: 'bundle', read: true, reads: 17 })
+    expect(sent[0]).toMatchObject({ method: 'POST', type: 'bundle', read: true, reads: 18 })
     const { data, status } = __test.get()
     expect(Object.keys(status.failed).filter(k => status.failed[k])).toEqual([])
     expect(Array.isArray(data.calDays) && Array.isArray(data.chores) && Array.isArray(data.grocery)).toBe(true)

@@ -957,7 +957,7 @@ test('every screen fits sizes from a small phone to a wall screen', async ({ pag
         return { stage: stage.getBoundingClientRect().height, ribbon: rib.getBoundingClientRect().height, scroll: stage.scrollHeight - stage.clientHeight }
       })
       expect(m.scroll, `At a Glance scrolls at ${w}×${h}`).toBeLessThanOrEqual(1)
-      expect(m.ribbon / m.stage, `the picture is under 65% at ${w}×${h}`).toBeLessThanOrEqual(0.35)
+      expect(m.ribbon / m.stage, `the picture is under 60% at ${w}×${h}`).toBeLessThanOrEqual(0.4)
     }
   }
 })
@@ -1011,10 +1011,57 @@ test("today's events are named on At a Glance, and an unplanned dinner asks to b
 
 test('every item behind the attention count can be reached', async ({ page }) => {
   await page.goto('?now=2026-12-24T07:00:00')
-  const chip = page.locator('.gl-attn-chip')
-  await expect(chip).toContainText('need attention')
-  const n = Number((await chip.locator('small').innerText()).match(/\d+/)[0])
+  const chip = page.locator('.gl-plan-btn')
+  await expect(chip).toContainText('Details ·')
+  const n = Number((await chip.innerText()).match(/\d+/)[0])
   await chip.click()
   if (n > 3) await page.getByRole('button', { name: `Show ${n - 3} more` }).click()
   await expect(page.locator('.gl-attention .gl-attn')).toHaveCount(n)
+})
+
+test('a wall display reads from across the room without scrolling', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'sets its own sizes')
+  await page.addInitScript(() => localStorage.setItem('hb-screen', 'wall'))
+  for (const [w, h] of [[1920, 1080], [1280, 720], [1024, 768]]) {
+    await page.setViewportSize({ width: w, height: h })
+    await page.goto('./?now=2026-12-24T07:00:00')
+    await expect(page.locator('.gl-now-row').first()).toBeVisible()
+    const m = await page.evaluate(() => {
+      const stage = document.querySelector('.gl-stage'), rib = document.querySelector('.gl-ribbon')
+      const px = el => parseFloat(getComputedStyle(document.querySelector(el)).fontSize)
+      return { scroll: stage.scrollHeight - stage.clientHeight, ribbon: rib.offsetHeight / stage.offsetHeight, row: px('.gl-now-body b'), head: px('.gl-brief-text') }
+    })
+    expect(m.scroll, `scrolls at ${w}×${h}`).toBeLessThanOrEqual(1)
+    expect(m.ribbon, `picture under half at ${w}×${h}`).toBeLessThanOrEqual(0.5)
+    expect(m.row).toBeGreaterThanOrEqual(h * 0.028)
+    expect(m.head).toBeGreaterThanOrEqual(h * 0.05)
+    await expect(page.locator('.gl-od:visible')).toHaveCount(4)
+  }
+})
+
+test('a due task can be ticked, and unticked, from Today', async ({ page }) => {
+  await page.goto('./?now=2026-12-24T07:00:00')
+  const tick = page.locator('.gl-now-tick').first()
+  const name = (await tick.getAttribute('aria-label')).replace('Done: ', '')
+  await tick.click()
+  await expect(page.getByRole('button', { name: `Reopen ${name}` })).toBeVisible()
+  await page.getByRole('button', { name: `Reopen ${name}` }).click()
+  await expect(page.getByRole('button', { name: `Done: ${name}` })).toBeVisible()
+})
+
+test('an open vote on Today opens the vote', async ({ page }) => {
+  await page.goto('./?now=2026-12-22T18:30:00')
+  const row = page.locator('.gl-now-row', { hasText: 'voted so far' })
+  await row.locator('.gl-now-body').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('Settings remembers what kind of screen this is and who uses it', async ({ page }) => {
+  await page.goto('./#settings')
+  await page.getByRole('button', { name: 'Wall display' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-screen', 'wall')
+  await page.getByRole('button', { name: 'Ava', exact: true }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-screen', 'wall')
+  await expect(page.getByRole('button', { name: 'Ava', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })

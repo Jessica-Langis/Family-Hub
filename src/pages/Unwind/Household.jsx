@@ -1,3 +1,4 @@
+import { getMe } from '../../family/device'
 import { PEOPLE } from '../../family/household'
 import { useState, useCallback, useMemo, useEffect } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
@@ -34,7 +35,7 @@ const full = t => ({ name: t.name, who: t.who || '', frequency: t.frequency || '
 export default function Household() {
   const fetchTasks = useCallback(() => getList(`${SCRIPTS.CHORES}?type=chores`), [])
   const { data: tasks, setData: setTasks, status, loadedAt, reload: load } = useLoader(fetchTasks, [])
-  const [who, setWho] = useState('Everyone')
+  const [who, setWho] = useState(() => getMe() || 'Everyone') // whoever this screen belongs to
   const [lens, setLens] = useState('')
   const [room, setRoom] = useState('')
   const [quick, setQuick] = useState('')

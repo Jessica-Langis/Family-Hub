@@ -51,6 +51,7 @@ const PARTS = {
   shopping:   { load: () => hub('shopping'), ok: Array.isArray },
   recipes:    { load: () => hub('mealideas'), ok: Array.isArray },
   polls:      { load: () => hub('polls'), ok: Array.isArray },
+  bulletin:   { load: () => hub('bulletin'), ok: Array.isArray },
   dinners:    { load: () => hub(`dinner&start=${dateParts(new Date())}&days=${DINNER_DAYS}`), ok: Array.isArray },
   grocery:    { load: () => hub('grocery'), ok: Array.isArray }, // names on the list (Shopping tab)
   wishlists:  {

@@ -5,6 +5,8 @@ import { goTo } from '../../utils/intents'
 import { getAppearance, setAppearance, APPEARANCES } from '../../scene/environment'
 import { getViewChoice, setViewChoice, VIEW_IDS } from '../../scene/world/useWorld'
 import { VIEWS } from '../../scene/world/LivingWorld'
+import { getScreenChoice, setScreenChoice, getMe, setMe } from '../../family/device'
+import { PEOPLE } from '../../family/household'
 import './Settings.css'
 
 // ── Settings ──────────────────────────────────────────────────────────
@@ -15,6 +17,8 @@ const APPEARANCE_LABEL = { auto: 'Automatic', day: 'Day', night: 'Night' }
 export default function Settings() {
   const [appearance, setA] = useState(getAppearance)
   const [view, setV] = useState(getViewChoice)
+  const [screen, setScreen] = useState(getScreenChoice)
+  const [me, setWho] = useState(getMe)
   useEffect(() => {
     const on = () => setA(getAppearance())
     window.addEventListener('hb-appearance', on)
@@ -33,6 +37,8 @@ export default function Settings() {
       <Panel>
         <PanelHeader title="This device" />
         <div className="set-body">
+          {choose('This screen is', [['', 'Automatic'], ['wall', 'Wall display'], ['personal', 'Personal']], screen, v => { setScreenChoice(v); setScreen(v) })}
+          {choose('Used by', [['', 'Everyone'], ...PEOPLE.map(p => [p, p])], me, v => { setMe(v); setWho(v) })}
           {choose('Appearance', APPEARANCES.map(a => [a, APPEARANCE_LABEL[a]]), appearance, setAppearance)}
           {choose('Neighborhood view', [['', 'Automatic'], ...VIEW_IDS.map(v => [v, VIEWS[v].label])], view, v => { setViewChoice(v); setV(v) })}
           <p className="set-note">These stay on this device only.</p>

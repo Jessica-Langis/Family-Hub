@@ -7,7 +7,8 @@ import LivingWorld from '../../scene/world/LivingWorld'
 import useWorld from '../../scene/world/useWorld'
 import { weekOutlook, briefing } from '../../family/intelligence'
 import { goTo } from '../../utils/intents'
-import { Briefing, DinnerLine, AttentionChip, Outlook } from './Ribbon'
+import { Briefing, DinnerLine, Outlook } from './Ribbon'
+import NowList from './NowList'
 import Planning from './Planning'
 import { EventDetailModal, DayModal, CalendarStatus } from './glanceShared'
 import './Glance.css'
@@ -30,8 +31,8 @@ function activityCue({ id, dayIn, away }, brief) {
 // ── At a Glance: the living neighborhood, with the day written on it ──
 // The picture is the page. Over it: the clock and weather in the upper
 // corner, quiet shortcuts at the top left, and along the bottom, type on a
-// gradient: the briefing, dinner (or a way to pick it), a count when something
-// needs attention, a grocery add and the week's character. Everything else
+// gradient: the briefing, dinner (or a way to pick it), a short list of what
+// matters now (only when something does) and the week's character. Everything else
 // (preparation, the day's timeline, the Bulletin) is in the Planning sheet
 // one tap away. The default screen never scrolls on a kiosk; on a phone it
 // is a small scene over a scrolling column.
@@ -84,11 +85,11 @@ export default function Glance() {
             <div className="gl-ribbon-side">
               <div className="gl-meals-alerts">
                 <DinnerLine ctx={ctx} known={Array.isArray(data.dinners)} />
-                <AttentionChip ctx={ctx} onOpen={() => setPlanning(true)} />
               </div>
-              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}><Icon name="list" size="1.1em" /> <span>Details</span></button>
+              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}><Icon name="list" size="1.1em" /> <span>Details{ctx.attention.length > 0 && ` · ${ctx.attention.length}`}</span></button>
             </div>
           </div>
+          <NowList ctx={ctx} data={data} onOpen={setEvent} />
           <Outlook days={days} onDay={setSelectedDate} now={ctx.t} />
         </section>
 

@@ -117,3 +117,12 @@
   .saver-events:has(.saver-upcoming) { grid-template-columns: 1fr; }
   .saver-upcoming { border: 0; border-top: 1px solid #ffffff52; padding: 12px 0 0; }
 }
+
+/* A wall display: the smaller lines, larger */
+:root[data-screen='wall'] .saver-event-time,
+:root[data-screen='wall'] .saver-dinner,
+:root[data-screen='wall'] .saver-note { font-size: clamp(18px, 3.2vmin, 36px); }
+:root[data-screen='wall'] .saver-events-label { font-size: clamp(16px, 2.6vmin, 28px); }
+:root[data-screen='wall'] .saver-future time,
+:root[data-screen='wall'] .saver-future .saver-leave { font-size: clamp(18px, 3vmin, 32px); }
+:root[data-screen='wall'] .saver-future strong { font-size: clamp(22px, 3.7vmin, 42px); }

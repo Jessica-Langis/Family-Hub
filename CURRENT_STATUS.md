@@ -9,11 +9,13 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 0 Repository reconciliation | Complete |
 | 1 Dashboard clarity | Deployed (`3dd06f3`, 24 Dec 2026) |
 | 2 Navigation: Today, Week, Lists, Family, one Add button, Settings | Deployed (`6f4c5ab`, 24 Dec 2026); not yet checked on the real kiosk, a physical phone, with real sign-in or with a screen reader |
-| 3 Device-specific refinement | Not started |
+| 2.5 Privacy audit and remediation | Built and locally tested on `dev` (24 Dec 2026); not deployed |
+| 3 Device-specific refinement: wall display, phone, Today | Built and locally tested on `dev` (24 Dec 2026); awaiting owner approval to merge; not checked on any real device |
 | 4 Personalization and defaults | Not started |
 | 5 Workflow simplification | Not started |
 | 6 Final usability and accessibility review | Not started |
-| 2.5 Privacy audit and remediation | Built and locally tested on `dev` (24 Dec 2026); not deployed |
+
+Roadmap from here: publish 2.5 (steps in the private folder), check Phase 3 on the wall display and phones, then phase 4.
 
 ### Household profile (Phase 2.5)
 Names, the bin night, the packing list, outing ideas and home's location are no longer in the code. The signed-in app reads them from the script (`?type=household`), which takes them from the spreadsheet's `Household` tab, and reads people from the wishlist tabs when that tab is missing. `npm run check:private` also checks a private word list (`.private-terms`, or the `PRIVATE_TERMS` secret) and, with `--dist`, the built site. Publishing needs the script redeployed and the household seeded first; the steps and the audit findings, including older exposure in Git history, are kept in the private folder.
@@ -21,9 +23,17 @@ Names, the bin night, the packing list, outing ideas and home's location are no 
 ### Local stashes
 Two GitHub Desktop stashes remain (11 and 15 Dec): test output and design reference files. Neither is part of the app; both are tagged under `backup/`. Left as they are.
 
+### Phase 3: what changed
+- **Today**: up to three rows of what matters now (attention items, due and overdue tasks with a tick box, an open vote, a pinned or new note), most pressing first; nothing on a quiet day. The rest is in Details, which shows the attention count.
+- **Settings, This device**: "This screen is" (Automatic, Wall display, Personal; automatic treats a large touch screen as the wall) and "Used by". A person's screen shows their own and unclaimed tasks and votes they haven't cast, and Lists opens filtered to them. Kept on the device only.
+- **Wall display**: type scales with screen height, four days in place of seven, larger screensaver text. The picture keeps at least half of the screen (more on a personal screen, at least 60%).
+- **Phone**: dinner and Details share a line.
+- **Bundle**: one JavaScript file, about 570 kB (189 kB compressed), over Vite's 500 kB warning. All screens are imported up front, plus React and the drawn scene. Left as is: splitting it would change how updates and offline use behave.
+- **Tests (24 Dec 2026, this machine)**: unit 242 passed. Browser: 121 passed, 16 skipped for screen size, 1 failed under parallel load and passed alone. `npm run check:private` clean, source and built site.
+
 Phase 2 decisions: Family is limited to four screens, all between people. Settings opens from the gear and is not a place. Add reuses each screen's existing save. No backend or stored-data change. Today was not redesigned.
 
-Known gaps: Add does not create calendar events or preselect a person or a viewed date; kiosk type has not been sized for reading across the room; opening wishlists, the recipe library, adding a wishlist item and planning an outing each take one tap more than before.
+Known gaps: reading distance has been sized by proportion but not judged in the room; Add does not create calendar events or preselect a person or a viewed date; opening wishlists, the recipe library, adding a wishlist item and planning an outing each take one tap more than before.
 
 ## Phase 0 — technical stabilization
 

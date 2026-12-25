@@ -56,7 +56,11 @@ export function pollLeader(p) {
 const whichNote = n => ({ uid: n.uid || '' })
 
 // Throws (a SaveError) if the sheet refused it or it couldn't be sent
-const postBulletin = fields => postForm({ type: 'bulletin', ...fields })
+const postBulletin = async fields => {
+  const out = await postForm({ type: 'bulletin', ...fields })
+  announceChange('bulletin')
+  return out
+}
 const fetchNotes = () => getList(`${SCRIPTS.CHORES}?type=bulletin`)
 
 export default function Bulletin() {
