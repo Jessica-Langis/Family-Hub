@@ -169,7 +169,7 @@ test('a poll vote counts', async ({ page }) => {
 // purpose: 'save', 'load', or 'offline'.
 const failSaves = (page, on = true) => page.evaluate(v => { window.__mockFail = v }, on ? 'save' : '')
 const bar = page => page.locator('.save-failed')
-const SAVE_FAILED = "Couldn't save — check the connection and try again"
+const SAVE_FAILED = "Couldn't save — the sheet had a problem. Try again"
 
 test('a failed save shows the shared message, and Retry saves it (hub table)', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full Shopping column is a kiosk layout')

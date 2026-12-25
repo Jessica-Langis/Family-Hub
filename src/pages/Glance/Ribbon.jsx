@@ -2,11 +2,15 @@ import Icon from '../../components/Icon/Icon'
 import { goTo } from '../../utils/intents'
 import { shortTime } from '../../utils/calendar'
 import { isOver } from '../../family/context'
+import { Who } from './glanceShared'
 
 // ── The information along the bottom of the scene ─────────────────────
 // Not cards: type on a gradient that fades into the picture. Reads from
 // across the room: the briefing (the one thing to know now), tonight's
 // dinner (or a way to pick it), and the week outlook underneath.
+
+// Whose it is, unless the title already says ("Pick up Ava from practice")
+const whose = e => (e?.person && !e.title.includes(e.person) ? e.person : null)
 
 export function Briefing({ b, onOpen, onDay }) {
   const go = () => {
@@ -69,12 +73,14 @@ export function Outlook({ days, onDay, now }) {
       {days.map(d => {
         // Keep the dot and time together when the title wraps.
         const lead = d.leadText.replace(/ · (\d+(?::\d+)?) (AM|PM)$/, ' ·\u00a0$1\u00a0$2')
-        const text = d.isToday ? '' : lead || d.plan || (d.free ? 'Free time' : '')
+        // "Free time" only when nothing has a set time that day
+        const free = d.free && !d.events.some(e => e.time)
+        const text = d.isToday ? '' : lead || d.plan || (free ? 'Free time' : '')
         const rows = d.isToday ? todayRows(d.events, now) : []
-        const named = rows.map(e => `${e.title}${e.time ? ` ${shortTime(e.time)}` : ''}`)
+        const named = rows.map(e => `${e.person ? `${e.person}: ` : ''}${e.title}${e.time ? ` ${shortTime(e.time)}` : ''}`)
         return (
           <button key={d.date} type="button" aria-current={d.isToday ? 'date' : undefined} className={`gl-od is-${d.tone}${d.isToday ? ' is-today' : ''}${d.weekend ? ' is-weekend' : ''}`} onClick={() => onDay(d.date)}
-            aria-label={`${d.dayName} ${d.dayNum}: ${[TONE_LABEL[d.tone], named.join(', ') || d.leadText || d.plan || (d.free ? 'free time' : 'nothing planned'), d.prep[0]].filter(Boolean).join(', ')}`}>
+            aria-label={`${d.dayName} ${d.dayNum}: ${[TONE_LABEL[d.tone], named.join(', ') || d.leadText || d.plan || (free ? 'free time' : 'nothing planned'), d.prep[0]].filter(Boolean).join(', ')}`}>
             <span className="gl-od-head">
               <time dateTime={d.date}>{d.dayNum}</time>
               <b>{d.label}</b>
@@ -85,15 +91,15 @@ export function Outlook({ days, onDay, now }) {
               </i>
             </span>
             <span className="gl-od-body">
-              {text && <span className="gl-od-text">{text}{d.more > 0 ? ` +${d.more}` : ''}</span>}
+              {text && <span className="gl-od-text">{lead && text === lead && <Who name={whose(d.lead)} />}{text}{d.more > 0 ? ` +${d.more}` : ''}</span>}
               {rows.map(e => (
                 <span key={e.key} className={`gl-od-event${isOver(e, now) ? ' is-over' : ''}`}>
-                  {e.time && <b>{shortTime(e.time).replace(' ', '\u00a0')}</b>} {e.title}
+                  {e.time && <b>{shortTime(e.time).replace(' ', '\u00a0')}</b>} <Who name={whose(e)} />{e.title}
                 </span>
               ))}
               {d.isToday && d.events.length > rows.length && <span className="gl-od-more">+{d.events.length - rows.length} more</span>}
               {d.isToday && !d.events.length && <span className="gl-od-text">Nothing on the calendar</span>}
-              {d.free && !d.tags.important && d.leadText && <span className="gl-od-free">Free time</span>}
+              {free && !d.tags.important && d.leadText && <span className="gl-od-free">Free time</span>}
               {d.tags.prep && !d.tags.important && <span className="gl-od-prep">{d.prep[0] ? `Prep · ${d.prep[0]}` : 'Get ready'}</span>}
             </span>
           </button>

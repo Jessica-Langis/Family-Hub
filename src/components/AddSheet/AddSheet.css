@@ -16,3 +16,14 @@
 .add-when { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-when .hub-field { flex: 1 1 8rem; min-width: 0; }
 .add-when .overlay-input { width: 100%; min-width: 0; margin: 0; font-size: max(16px, var(--fs-md)); }
+
+/* On the wall it is read standing up and tapped with a finger: about twice
+   the size, never more than the screen can hold */
+:root[data-screen='wall'] .overlay-box.add-sheet {
+  width: min(56rem, 92vw); max-width: none; max-height: 92vh; overflow-y: auto;
+  --tap: 56px; --fs-sm: clamp(16px, 2.2vmin, 26px); --fs-md: clamp(19px, 2.7vmin, 32px); --fs-lg: clamp(22px, 3.2vmin, 38px);
+}
+:root[data-screen='wall'] .add-sheet .add-kind { min-height: clamp(80px, 11vmin, 132px); font-size: var(--fs-md); }
+:root[data-screen='wall'] .add-sheet .add-kind svg { width: 1.5em; height: 1.5em; }
+:root[data-screen='wall'] .add-sheet :is(.overlay-input, .overlay-btn, .hub-chip, .gl-link-btn) { min-height: var(--tap); font-size: var(--fs-md); }
+:root[data-screen='wall'] .add-sheet :is(.overlay-title, .hub-field-label, .hub-field-hint) { font-size: var(--fs-sm); }

@@ -15,7 +15,7 @@ const answer = {
   mockReturnValue: v => { answerWith = () => v },
   mockImplementation: fn => { answerWith = fn },
 }
-const { postForm, canRetry, saveMessage, SAVE_FAILED, SaveError, reportSaveFailure } = await import('./saving')
+const { postForm, canRetry, saveMessage, SAVE_FAILED, SAVE_SHEET, SAVE_NOT_ALLOWED, SAVE_OUTDATED, SaveError, reportSaveFailure } = await import('./saving')
 
 const reply = body => Promise.resolve({ json: () => Promise.resolve(body) })
 
@@ -62,7 +62,10 @@ describe('what a failed save says, and whether Retry is offered', () => {
   })
 
   it('one shared message for connection and server trouble; the reason otherwise', () => {
-    expect(saveMessage(new SaveError('boom', 'server'))).toBe(SAVE_FAILED)
+    expect(saveMessage(new SaveError('boom', 'server'))).toBe(SAVE_SHEET)
+    expect(saveMessage(new SaveError('You need to have writer access to this calendar.', 'server'))).toBe(SAVE_NOT_ALLOWED)
+    expect(saveMessage(new SaveError('Specified permissions are not sufficient', 'server'))).toBe(SAVE_NOT_ALLOWED)
+    expect(saveMessage(new SaveError('unhandled: calendar_event/add', 'server'))).toBe(SAVE_OUTDATED)
     expect(saveMessage(new SaveError('timed out', 'network'))).toBe(SAVE_FAILED)
     expect(saveMessage(new SaveError('Two rows in shopping are both "Milk"', 'conflict'))).toMatch(/Two rows/)
     expect(saveMessage(new SaveError('x', 'auth'))).toMatch(/sign in/i)
@@ -76,7 +79,7 @@ describe('what a failed save says, and whether Retry is offered', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     reportSaveFailure(new SaveError('boom', 'server'), retry)
     reportSaveFailure(new SaveError('changed', 'changed'), retry)
-    expect(seen[0]).toEqual({ message: SAVE_FAILED, retry })
+    expect(seen[0]).toEqual({ message: SAVE_SHEET, retry })
     expect(seen[1].retry).toBeNull()
     delete globalThis.window
   })

@@ -167,13 +167,13 @@ export function briefing(ctx, dir = null) {
   const { tourney, headline, tc, tomorrow = [], next } = ctx
   if (tourney?.today && tourney.state === 'before') return { kicker: "Today's tournament", text: tourney.leave ? `Leave by ${tourney.leave.time}` : headline.text, sub: tourney.name, link: { tab: 'wrestling', intent: `prep:${tourney.t.key}` } }
   if (tourney && tourney.dayIn === 1 && tc.hour >= 12) return { kicker: 'Tomorrow', text: tourney.leave ? `Tournament — leave by ${tourney.leave.time}` : 'Tournament tomorrow', sub: tourney.prep ? `Packed ${tourney.prep.done} of ${tourney.prep.total}` : tourney.name, link: { tab: 'wrestling', intent: `prep:${tourney.t.key}` } }
-  if (next && headline.event) return { kicker: 'Next', text: headline.text, sub: '', event: next }
+  if (next && headline.event) return { kicker: 'Next', text: headline.text, person: next.person, sub: '', event: next }
   if (tc.isFriday && tc.hour >= 12) return { kicker: 'This weekend', text: (ctx.focus.find(f => f.id === 'weekend')?.text || headline.text).replace(/^This weekend: /, ''), sub: '' }
   if (tc.part === 'evening' || tc.part === 'night') {
     const tm = tomorrow.filter(e => e.time || !e.routine)
-    return { kicker: 'Tomorrow', text: tm.length ? tm.slice(0, 2).map(e => `${e.title}${e.time ? ` ${shortTime(e.time)}` : ''}`).join(' · ') : 'Wide open', sub: '', day: ctx.tomorrowStr }
+    return { kicker: 'Tomorrow', text: tm.length ? tm.slice(0, 2).map(e => `${e.person ? `${e.person}: ` : ''}${e.title}${e.time ? ` ${shortTime(e.time)}` : ''}`).join(' · ') : 'Wide open', sub: '', day: ctx.tomorrowStr }
   }
-  return { kicker: dir?.dominant?.id && dir.dominant.id !== 'everyday' ? '' : 'Today', text: headline.text, sub: '' }
+  return { kicker: dir?.dominant?.id && dir.dominant.id !== 'everyday' ? '' : 'Today', text: headline.text, person: headline.person, sub: '' }
 }
 
 // ── Manual priority ──
