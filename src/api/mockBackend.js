@@ -686,20 +686,27 @@ export async function mockFetch(url, options = {}) {
     })
   }
 
+  // window.__mockData = 'empty': a household with nothing on any list
+  const empty = typeof window !== 'undefined' && window.__mockData === 'empty'
+  const read = (b, q) => {
+    const answer = handleGet(b, q)
+    return empty && Array.isArray(answer) ? [] : answer
+  }
+
   let payload
   if (isBundle) {
     let list = []
     try { list = JSON.parse(fields.reads || '[]') } catch { /* answered below */ }
     payload = Array.isArray(list)
-      ? { results: list.map(spec => withErrorCode(handleGet(base, new URLSearchParams(spec || {})))), stamps: {} }
+      ? { results: list.map(spec => withErrorCode(read(base, new URLSearchParams(spec || {})))), stamps: {} }
       : { error: 'bundle needs reads (a list)' }
   } else if (isRead) {
     const { action: _a, session: _s, ...rest } = fields
-    payload = handleGet(base, new URLSearchParams(rest))
+    payload = read(base, new URLSearchParams(rest))
   } else if (isPost) {
     payload = handlePost(base, fields)
   } else {
-    payload = handleGet(base, params)
+    payload = read(base, params)
   }
 
   return new Response(JSON.stringify(withErrorCode(payload)), {

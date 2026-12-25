@@ -49,6 +49,8 @@ jobs:
         run: npm run test:e2e
         env:
           CI: 'true'
+      - name: Failure and offline tests (production build)
+        run: npm run test:failures
       - name: Production build
         run: npm run build
       - name: Keep the browser traces if something failed

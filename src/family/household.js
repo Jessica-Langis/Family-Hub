@@ -38,6 +38,34 @@ export const PACKING_LIBRARY = []
 export const KID_SUGGESTIONS = []
 export const OUTING_STARTERS = []
 
+// A newer answer that leaves something out is no reason to forget it: the
+// Household tab may be missing or mistyped. To remove a setting on
+// purpose, give it an empty value ({} or []), which does replace.
+const OPTIONAL = ['collection', 'packing', 'kidSuggestions', 'outingStarters', 'location']
+export function mergeProfile(kept, fresh) {
+  if (!kept) return fresh
+  const out = { ...fresh }
+  for (const k of OPTIONAL) if (out[k] == null && kept[k] != null) out[k] = kept[k]
+  // Names guessed from the wishlist tabs don't replace names that were set
+  if (fresh.peopleFrom === 'tabs' && kept.peopleFrom !== 'tabs') {
+    out.people = kept.people
+    out.peopleFrom = kept.peopleFrom
+  }
+  return out
+}
+
+// What a person should be told is missing, or ''
+export function profileGap(p) {
+  if (!p) return 'Household details haven’t loaded, so names, bin night, packing and weather are general or missing.'
+  const gaps = [
+    p.peopleFrom === 'tabs' && 'names',
+    p.packing == null && 'packing list',
+    p.collection == null && 'bin night',
+    p.location == null && 'home location',
+  ].filter(Boolean)
+  return gaps.length ? `Household setup is incomplete: ${gaps.join(', ')}.` : ''
+}
+
 const fill = (list, items) => { list.length = 0; list.push(...items) }
 // A name ends up in a CSS selector and a sheet tab name
 const SAFE_NAME = /^[\p{L}\p{N} '-]{1,24}$/u

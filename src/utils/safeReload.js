@@ -30,7 +30,7 @@ const ONCE_PER_VERSION_MS = 6 * 60 * 60 * 1000
 const MARK_KEY = 'fh_auto_reload'
 
 // Fixed-position things that are always on screen and aren't "open"
-export const QUIET = ['.saver', '.bottom-nav', '.out-toast']
+export const QUIET = ['.saver', '.bottom-nav', '.out-toast', '.hh-gap']
 
 // The decision, from plain facts (so it can be tested without a browser):
 //   { go: true } or { go: false, why: '…' }
@@ -107,6 +107,19 @@ function readMark() {
 // What happens when the time comes (swapped out in tests)
 export const actions = {
   reload: () => window.location.reload(),
+  // There is no offline copy of the page itself: reloading without a
+  // connection would swap a working screen for a browser error
+  reachable: async () => {
+    if (navigator.onLine === false) return false
+    try { return (await fetch(import.meta.env.BASE_URL, { cache: 'no-store' })).ok } catch { return false }
+  },
+}
+
+// Reloads if nothing is in the way and the new version can be fetched
+export async function reloadIfSafe() {
+  if (!whyNot().go) return whyNot()
+  if (!(await actions.reachable())) return { go: false, why: 'the site can’t be reached' }
+  return tryReload()
 }
 
 export function tryReload() {
@@ -127,7 +140,7 @@ export function startSafeReload() {
   ;['pointerdown', 'pointermove', 'keydown', 'touchstart', 'wheel'].forEach(ev =>
     window.addEventListener(ev, touch, { passive: true, capture: true }))
   // Only looks while a newer version is waiting
-  const look = () => { if (document.documentElement.dataset.updateReady) tryReload() }
+  const look = () => { if (document.documentElement.dataset.updateReady) reloadIfSafe() }
   window.addEventListener('fh-update-ready', look)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look() })
   setInterval(look, CHECK_MS)

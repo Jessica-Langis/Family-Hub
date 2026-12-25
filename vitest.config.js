@@ -13,10 +13,6 @@ process.env.TZ = 'America/Los_Angeles'
 // (src/test/setup.js), so no test can reach the real script.
 export default defineConfig(env => mergeConfig(viteConfig(env), {
   envDir: fileURLToPath(new URL('./src/test/env', import.meta.url)),
-  define: {
-    __HOME_LAT__: '0',
-    __HOME_LON__: '0',
-  },
   test: {
     include: ['src/**/*.test.js'],
     environment: 'node',

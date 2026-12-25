@@ -508,7 +508,7 @@ describe('household profile', () => {
       { name: 'Mom', role: 'parent' }, { name: 'Dad', role: 'parent' },
       { name: 'Ava', role: 'kid' }, { name: 'Mia', role: 'kid' },
     ])
-    expect(h).toMatchObject({ collection: null, packing: null, outingStarters: [], location: null })
+    expect(h).toMatchObject({ collection: null, packing: null, outingStarters: null, location: null })
   })
 
   it('takes the Household tab, rounds home, and keeps the wrestling columns', () => {
@@ -528,5 +528,31 @@ describe('household profile', () => {
   it('is refused without a session', () => {
     const gas = fakeAppsScript({ sheets: {} })
     expect(gas.get({ type: 'household', session: 'nope' })).toMatchObject({ authRequired: true })
+  })
+})
+
+describe('household profile: access and incomplete setup', () => {
+  const household = { Household: [['people', JSON.stringify([{ name: 'Ava', role: 'kid' }])]] }
+
+  it('gives nothing to a visitor without a current session, however it is asked', () => {
+    const gas = fakeAppsScript({ sheets: household })
+    gas.sheet('Sessions').appendRow(['old', 'someone@example.com', '', '2020-01-01T00:00:00Z']) // privacy-check: allow
+    const asks = [
+      { type: 'household', session: '' },
+      { type: 'household', session: 'old' },
+      { action: 'read', type: 'household', session: 'guess' },
+      { action: 'read', type: 'bundle', reads: JSON.stringify([{ type: 'household' }]), session: '' },
+    ]
+    for (const ask of asks) {
+      for (const answer of [gas.get(ask), gas.post(ask)]) {
+        expect(answer).toMatchObject({ authRequired: true })
+        expect(JSON.stringify(answer)).not.toContain('Ava')
+      }
+    }
+  })
+
+  it('says when names were guessed from the tabs and leaves unset settings empty', () => {
+    const gas = fakeAppsScript({ sheets: { AvaWishlist: [] } })
+    expect(gas.get({ type: 'household' })).toMatchObject({ peopleFrom: 'tabs', outingStarters: null, packing: null })
   })
 })

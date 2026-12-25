@@ -185,7 +185,9 @@ function householdSettings_() {
       try { out[String(r[0]).trim()] = JSON.parse(r[1]); } catch (err) { /* a blank or hand-edited row */ }
     });
   }
-  if (!Array.isArray(out.people)) {
+  out.peopleFrom = 'sheet'
+  if (!Array.isArray(out.people) || !out.people.length) {
+    out.peopleFrom = 'tabs'
     var kids = SpreadsheetApp.openById(SS_ID).getSheets()
       .map(function (s) { var m = /^(.+)Wishlist$/.exec(s.getName()); return m ? m[1] : ''; })
       .filter(function (n) { return n && n !== 'Mom' && n !== 'Dad'; });
@@ -206,10 +208,11 @@ function householdProfile_() {
   var at = h.location || { lat: _props.getProperty('WEATHER_LAT'), lon: _props.getProperty('WEATHER_LON') };
   return {
     people: h.people,
+    peopleFrom: h.peopleFrom,
     collection: h.collection || null,
     packing: h.packing || null,
     kidSuggestions: h.kidSuggestions || null,
-    outingStarters: h.outingStarters || [],
+    outingStarters: h.outingStarters || null,
     location: at && at.lat && at.lon ? { lat: round(at.lat), lon: round(at.lon) } : null
   };
 }

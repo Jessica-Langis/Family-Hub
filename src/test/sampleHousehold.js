@@ -6,7 +6,7 @@ export const SAMPLE_HOUSEHOLD = {
     { name: 'Ava', role: 'kid' }, { name: 'Mia', role: 'kid' },
   ],
   collection: { dow: 1, recyclingAnchor: '2026-12-21', binsOutHour: 17, binsInHour: 5 },
-  location: null,
+  location: { lat: 0, lon: 0 }, // nowhere: the tests never ask for weather
   packing: [
     ['Charge phones and tablets', 'Prep', 'DHT'], ['Shopping list', 'Prep', 'DHT'],
     ['Cooler', 'Food', 'DHT'], ['Snacks', 'Food', 'DHT'], ['Granola bars', 'Food', ''], ['Coffee', 'Food', 'T'],

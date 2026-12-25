@@ -1065,3 +1065,29 @@ test('Settings remembers what kind of screen this is and who uses it', async ({ 
   await expect(page.locator('html')).toHaveAttribute('data-screen', 'wall')
   await expect(page.getByRole('button', { name: 'Ava', exact: true })).toHaveAttribute('aria-pressed', 'true')
 })
+
+test('an empty household shows a quiet Today and every screen without errors', async ({ page }, info) => {
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.addInitScript(() => { window.__mockData = 'empty' })
+  for (const hash of SCREENS) {
+    await page.goto(`./${hash}`)
+    await expect(page.locator('.page-slot.active')).toBeVisible()
+  }
+  const sizes = info.project.name === 'kiosk' ? [[1920, 1080], [1366, 768], [1280, 720]] : [[412, 915]]
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({ width, height })
+    await page.goto('./?now=2027-03-10T10:00:00')
+    await expect(page.locator('.gl-stage')).toBeVisible()
+    await page.waitForTimeout(500)
+    await expect(page.locator('.gl-now-row')).toHaveCount(0)
+    // Nothing added to say, so the picture keeps the room it had before
+    if (width >= 1280) {
+      const ratio = await page.evaluate(() => document.querySelector('.gl-ribbon').offsetHeight / document.querySelector('.gl-stage').offsetHeight)
+      expect(ratio, `${width}×${height}`).toBeLessThanOrEqual(0.35)
+    }
+  }
+  await page.goto('./?saver=1')
+  await expect(page.locator('.saver')).toBeVisible()
+  expect(errors).toEqual([])
+})
