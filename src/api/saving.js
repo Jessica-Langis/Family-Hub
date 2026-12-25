@@ -16,6 +16,12 @@ import { SCRIPTS, apiFetch } from './scripts'
 
 export const SAVE_FAILED = "Couldn't save — check the connection and try again"
 
+// The script answered, but couldn't do it: say which kind of problem it is,
+// so nobody goes looking at the wifi for a permission or an old script
+export const SAVE_NOT_ALLOWED = "Couldn't save — the family script isn't allowed to do that. Check its permissions"
+export const SAVE_OUTDATED = "Couldn't save — the family script needs updating"
+export const SAVE_SHEET = "Couldn't save — the sheet had a problem. Try again"
+
 export class SaveError extends Error {
   constructor(message, code) {
     super(message)
@@ -34,6 +40,10 @@ export function saveMessage(e) {
   const code = codeOf(e)
   if (code === 'changed' || code === 'conflict' || code === 'invalid') return e.message
   if (code === 'auth') return 'Signed out — sign in again, then save'
+  const said = e?.message || e?.error || ''
+  if (/^unhandled:/.test(said)) return SAVE_OUTDATED
+  if (/permission|writer access|not authorized|authorization/i.test(said)) return SAVE_NOT_ALLOWED
+  if (code === 'server') return SAVE_SHEET
   return SAVE_FAILED
 }
 

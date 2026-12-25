@@ -306,7 +306,7 @@ export function deriveContext(data, weather = [], t = now()) {
   } else if (tournaments.some(x => x.today && x.state === 'after') && !next) {
     headline = { text: 'Tournament day complete', tone: 'major', icon: 'medal' }
   } else if (nowOn && nowOn.major) {
-    headline = { text: `${nowOn.title} is on now`, tone: 'major' }
+    headline = { text: `${nowOn.title} is on now`, tone: 'major', person: nowOn.person }
   } else if (next && nextIn < 3 * 3600e3) {
     headline = { text: `${cap(next.title)} ${inWords(nextIn)}`, tone: next.major ? 'major' : 'routine', event: next }
   } else if (tourney && tourney.dayIn === 1 && tc.hour >= 12) {

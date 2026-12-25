@@ -37,7 +37,7 @@ export default function EventForm({ day, onDone }) {
       announceSaved('calendar'); announceChange('calDays')
       onDone()
     } catch (err) {
-      setError(/^unhandled: calendar_event/.test(err.message) ? 'Events need the updated Apps Script first' : saveMessage(err))
+      setError(saveMessage(err))
       setBusy(false)
     }
   }

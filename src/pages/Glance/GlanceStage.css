@@ -340,6 +340,8 @@
 .gl-od-event b { color: var(--accent); font-weight: 800; font-variant-numeric: tabular-nums; }
 .gl-od-event.is-over { color: var(--muted); font-weight: 500; }
 .gl-od-more { color: var(--muted); }
+/* Day tiles are tight: a small name, so it costs no extra line */
+.gl-od .gl-who { font-size: .7em; margin-right: 3px; letter-spacing: 0; }
 .gl-dinner-chip.is-empty b { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
 .gl-attn-more {
   align-self: flex-start; min-height: var(--tap); padding: 4px 12px; border-radius: 10px;

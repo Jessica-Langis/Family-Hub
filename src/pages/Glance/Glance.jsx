@@ -10,7 +10,7 @@ import { goTo } from '../../utils/intents'
 import { Briefing, DinnerLine, Outlook } from './Ribbon'
 import NowList from './NowList'
 import Planning from './Planning'
-import { EventDetailModal, DayModal, CalendarStatus } from './glanceShared'
+import { EventDetailModal, DayModal, CalendarStatus, Who } from './glanceShared'
 import './Glance.css'
 import './GlanceStage.css'
 
@@ -77,6 +77,7 @@ export default function Glance() {
             <div className="gl-summary">
               <div className="gl-status">
                 {brief.kicker && <span className="gl-brief-kicker">{brief.kicker}</span>}
+                {brief.person && !brief.text.includes(brief.person) && <Who name={brief.person} />}
                 <CalendarStatus status={status} />
                 {cue && <span className="gl-cue">{cue}</span>}
               </div>
