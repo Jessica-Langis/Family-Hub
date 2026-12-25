@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { SCRIPTS, getList } from '../api/scripts'
 import useStaleRefresh from '../api/useStaleRefresh'
+import { onSaved } from '../api/saved'
 
 // ── The family calendar, `days` days ahead from today ──────────────────
 // Refreshes every 15 minutes, and when the screen is back on and it's
@@ -35,6 +36,9 @@ export default function useCalendarDays(days) {
     const id = setInterval(load, REFRESH_MS)
     return () => clearInterval(id)
   }, [load])
+
+  // An event added from the Add sheet
+  useEffect(() => onSaved('calendar', load), [load])
 
   // Back on screen (tab opened, screen woken, screensaver closed) and older
   // than a minute: load again

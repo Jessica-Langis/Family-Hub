@@ -8,6 +8,7 @@ import {
   todayStr, addDays, dayName, dayShort, dayDate,
   loadPlans, planDinner, clearDinner, recipeForPlan,
 } from './dinnerPlan'
+import { setViewedWeek } from '../../family/viewing'
 
 // ── This Week: a dinner for each day ──────────────────────────────────
 // Seven days from today (‹ › step a week at a time). Each day shows its
@@ -47,6 +48,7 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
   }, [start])
 
   useEffect(() => { setStatus('loading'); load() }, [load])
+  useEffect(() => { setViewedWeek(start === today ? '' : start) }, [start, today])
   // Any change to the plan (here, Roulette, a recipe's Plan button) reloads
   useEffect(() => {
     window.addEventListener('fh-dinner-changed', load)

@@ -1,10 +1,10 @@
 .add-sheet .hub-modal-body { display: flex; flex-direction: column; gap: 14px; }
-.add-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.add-kinds { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(3px, 1vw, 6px); }
 .add-kind {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-height: 64px; padding: 6px 4px; border-radius: 12px; cursor: pointer;
+  min-height: 64px; min-width: 0; padding: 6px 1px; border-radius: 12px; cursor: pointer;
   border: 1px solid var(--border); background: var(--surface2); color: var(--text);
-  font-family: inherit; font-size: var(--fs-sm); font-weight: 700;
+  font-family: inherit; font-size: min(var(--fs-sm), 3.5vw); font-weight: 700;
 }
 .add-kind[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .add-form { display: flex; flex-direction: column; gap: 10px; }
@@ -13,3 +13,6 @@
 .add-more { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-next { align-self: flex-start; }
 .add-other { align-self: flex-start; min-height: var(--tap); }
+.add-when { display: flex; flex-wrap: wrap; gap: 8px; }
+.add-when .hub-field { flex: 1 1 8rem; min-width: 0; }
+.add-when .overlay-input { width: 100%; min-width: 0; margin: 0; font-size: max(16px, var(--fs-md)); }

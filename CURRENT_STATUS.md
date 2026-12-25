@@ -9,13 +9,29 @@ The full plan, findings and acceptance criteria live in the "Home Base Phase 0: 
 | 0 Repository reconciliation | Complete |
 | 1 Dashboard clarity | Deployed (`3dd06f3`, 24 Dec 2026) |
 | 2 Navigation: Today, Week, Lists, Family, one Add button, Settings | Deployed (`6f4c5ab`, 24 Dec 2026); not yet checked on the real kiosk, a physical phone, with real sign-in or with a screen reader |
-| 2.5 Privacy audit and remediation | Built and locally tested on `dev` (24 Dec 2026); not deployed |
-| 3 Device-specific refinement: wall display, phone, Today | Built and locally tested on `dev` (24 Dec 2026); awaiting owner approval to merge; not checked on any real device |
-| 4 Personalization and defaults | Not started |
+| 2.5 Privacy audit and remediation | Deployed (`0e544a3`, 25 Dec 2026) |
+| 3 Device-specific refinement: wall display, phone, Today | Deployed (`0e544a3`, 25 Dec 2026) |
+| 4 Personalization and defaults | Built and locally tested on `dev`; awaiting owner review; needs a script update |
 | 5 Workflow simplification | Not started |
 | 6 Final usability and accessibility review | Not started |
 
-Roadmap from here: publish 2.5 (steps in the private folder), check Phase 3 on the wall display and phones, then phase 4.
+Roadmap from here: review phase 4, update the script, publish, then phase 5.
+
+### Phase 4: what changed
+| Task | Before | Now |
+| --- | --- | --- |
+| Add a calendar event | Leave the app for Google Calendar | Add → Event (title, who, date, optional times) |
+| Add something on a particular day | Retype or pick the date | Day details → "Add to this day", or step the week, then Add |
+| To-do or event on your own device | Pick yourself each time | Already picked from Settings "Used by"; one tap clears it |
+| Note or vote | Last person who used this screen | This device's person first |
+| Buy something again | Type it | Suggested from earlier shopping items |
+| Repeat an event | Retype title, time, person | Suggested from the calendar; time and person fill in |
+| Wishlist idea | Find your list, press add | Opens your own list's add box |
+| Spot your own events | Read every row | Marked in Week and Day details; everyone's still shown |
+
+No new screens, settings or permanent controls. A shared device preselects nobody. Past days are not carried into Add.
+
+Needs the updated `chores_gas_script.gs` (`calendar_event`); until then adding an event says so and keeps what was typed. Not checked against the real calendar, or on a real device.
 
 ### Household profile (Phase 2.5)
 Names, the bin night, the packing list, outing ideas and home's location are no longer in the code. The signed-in app reads them from the script (`?type=household`), which takes them from the spreadsheet's `Household` tab, and reads people from the wishlist tabs when that tab is missing. `npm run check:private` also checks a private word list (`.private-terms`, or the `PRIVATE_TERMS` secret) and, with `--dist`, the built site. Publishing needs the script redeployed and the household seeded first; the steps and the audit findings, including older exposure in Git history, are kept in the private folder.

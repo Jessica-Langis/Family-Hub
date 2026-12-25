@@ -6,6 +6,8 @@ import { isOver } from '../../family/context'
 import { goTo } from '../../utils/intents'
 import { countdownWhen, shortTime } from '../../utils/calendar'
 import { addDays } from '../Recipes/dinnerPlan'
+import { isMine } from '../../family/add'
+import { getMe } from '../../family/device'
 import { Card, tapProps, Who, TodayWeather, EventDetailModal, DayModal, CalendarStatus } from '../Glance/glanceShared'
 import { ComingUpCard } from '../Glance/SideCards'
 import './Week.css'
@@ -79,7 +81,7 @@ export function useWeekEvents() {
         {events.map((ev, i) => {
           const done = isOver(ev, ctx.t)
           return (
-            <button type="button" key={i} className={`wk-event${done ? ' is-done' : ''}`} onClick={() => setEvent(ev)}>
+            <button type="button" key={i} className={`wk-event${done ? ' is-done' : ''}${isMine(ev, getMe()) ? ' is-mine' : ''}`} onClick={() => setEvent(ev)}>
               <span className="wk-time">{done ? <Icon name="check" size="1em" /> : null}{ev.time ? shortTime(ev.time) : 'All day'}</span>
               <span className="wk-title"><Who name={ev.person} />{ev.title}{done && <span className="wk-done"> · Done</span>}</span>
               {ev.leave && <span className="gl-leave">Leave {ev.leave}</span>}

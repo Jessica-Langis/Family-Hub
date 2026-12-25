@@ -1098,3 +1098,74 @@ test('an empty household shows a quiet Today and every screen without errors', a
   await expect(page.locator('.saver')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+// ── Phase 4: events and what Add assumes ──────────────────────────────
+const addSheet = page => page.getByRole('dialog', { name: 'Add' })
+const asMia = page => page.addInitScript(() => localStorage.setItem('hb-me', 'Mia'))
+
+test('Add to this day makes an event on that day, for this device’s person', async ({ page }) => {
+  await asMia(page)
+  await page.goto('./#week')
+  await page.locator('.wp-day').nth(3).getByRole('button', { name: /^Open/ }).click()
+  await page.getByRole('button', { name: 'Add to this day' }).click()
+  const add = addSheet(page)
+  await expect(add.getByRole('button', { name: 'Event' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(add.getByLabel('Date')).toHaveValue('2026-12-27')
+  await expect(add.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Mia' })).toHaveAttribute('aria-pressed', 'true')
+  await add.getByLabel('Event', { exact: true }).fill('Library visit')
+  await add.getByLabel('Starts').fill('15:30')
+  await add.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(add).toHaveCount(0)
+  const made = page.locator('.wp-day').nth(3).locator('.wk-event', { hasText: 'Library visit' })
+  await expect(made).toContainText('3:30')
+  await expect(made).toHaveClass(/is-mine/)
+})
+
+test('an event that fails to save keeps what was typed', async ({ page }) => {
+  await page.goto('./#wrestling')
+  await page.locator('.bottom-nav .nav-add').click()
+  const add = addSheet(page)
+  await add.getByLabel('Event', { exact: true }).fill('Team dinner')
+  await page.evaluate(() => { window.__mockFail = 'save' })
+  await add.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(add.getByRole('alert')).toBeVisible()
+  await expect(add.getByLabel('Event', { exact: true })).toHaveValue('Team dinner')
+  await page.evaluate(() => { window.__mockFail = '' })
+  await add.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(add).toHaveCount(0)
+})
+
+test('a stepped week sets the day Add offers', async ({ page }) => {
+  await page.goto('./#week')
+  await page.getByRole('button', { name: 'Next week' }).click()
+  await page.locator('.bottom-nav .nav-add').click()
+  const add = addSheet(page)
+  await add.getByRole('button', { name: 'Event' }).click()
+  await expect(add.getByLabel('Date')).toHaveValue('2026-12-31')
+})
+
+test('a personal device fills in its person, and a shared one does not', async ({ page }) => {
+  const whoOnTodo = async () => {
+    await page.goto('./')
+    await page.locator('.bottom-nav .nav-add').click()
+    await addSheet(page).getByRole('button', { name: 'To-do' }).click()
+    return addSheet(page).getByRole('group', { name: 'Who' }).locator('[aria-pressed="true"]').allInnerTexts()
+  }
+  expect(await whoOnTodo()).toEqual([])
+  await page.evaluate(() => localStorage.setItem('hb-me', 'Mia'))
+  expect(await whoOnTodo()).toEqual(['Mia'])
+  await page.keyboard.press('Escape')
+  await page.locator('.bottom-nav .nav-add').click()
+  await addSheet(page).getByRole('button', { name: 'Something else…' }).click()
+  await addSheet(page).getByRole('button', { name: 'Wishlist idea' }).click()
+  await expect(page.locator('.page-slot.active').getByRole('textbox')).toBeVisible()
+})
+
+test('the Add sheet fits a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto('./#wrestling')
+  await page.locator('.bottom-nav .nav-add').click()
+  await addSheet(page).getByLabel('Starts').fill('10:00')
+  const over = await page.evaluate(() => [...document.querySelectorAll('.add-sheet, .add-kind, .add-when .overlay-input')].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className))
+  expect(over).toEqual([])
+})

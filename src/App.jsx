@@ -40,7 +40,7 @@ export default function App() {
   // stay mounted (hidden via CSS): switching would otherwise re-run every
   // data fetch against the (slow) GAS endpoints.
   const [views, setViews] = useState(() => ({ [ROUTES[route].page]: route }))
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(null) // { date } while the Add sheet is open
   const [waiting, setWaiting] = useState(0) // Inbox items to review
   useEnvironment()
 
@@ -61,6 +61,13 @@ export default function App() {
     applyScreen()
     window.addEventListener('resize', applyScreen)
     return () => window.removeEventListener('resize', applyScreen)
+  }, [])
+
+  // "Add to this day", from a day's details
+  useEffect(() => {
+    const onAdd = e => setAdding({ date: e.detail?.date })
+    window.addEventListener('fh-add', onAdd)
+    return () => window.removeEventListener('fh-add', onAdd)
   }, [])
 
   // Keep the address in step. replaceState, not a new history entry, so
@@ -99,8 +106,8 @@ export default function App() {
           )
         })}
       </main>
-      <BottomNav route={route} onOpen={open} onAdd={() => setAdding(true)} />
-      {adding && <AddSheet route={route} onClose={() => setAdding(false)} />}
+      <BottomNav route={route} onOpen={open} onAdd={() => setAdding({})} />
+      {adding && <AddSheet route={route} date={adding.date} onClose={() => setAdding(null)} />}
       <SaveFailed />
       <Screensaver />
     </>

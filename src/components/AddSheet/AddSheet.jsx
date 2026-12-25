@@ -15,29 +15,32 @@ import { todayStr, addDays, dayName } from '../../pages/Recipes/dinnerPlan'
 import { categoryOf, typeIcon, DINNER_TYPES } from '../../pages/Recipes/recipeCategories'
 import { formatTime, str } from '../../pages/Recipes/recipeFields'
 import { PEOPLE } from '../../family/household'
+import { kindFor } from '../../family/add'
+import { getMe } from '../../family/device'
+import { viewedDay } from '../../family/viewing'
+import { dayShort, dayDate } from '../../pages/Recipes/dinnerPlan'
+import EventForm from './EventForm'
 import './AddSheet.css'
 
 // ── One way to add anything ───────────────────────────────────────────
-// Four everyday things up front; the occasional ones behind "Something
-// else". It opens on the one that fits the screen it was opened from.
+// Five everyday things up front; the occasional ones behind "Something
+// else". It opens on the one that fits the screen it was opened from, on
+// the day being looked at, and for whoever this device belongs to.
 // Every save is the one the screen for that thing already uses.
 const KINDS = [
   { id: 'grocery', label: 'Grocery', icon: 'cart' },
   { id: 'todo', label: 'To-do', icon: 'check' },
+  { id: 'event', label: 'Event', icon: 'calendar' },
   { id: 'dinner', label: 'Dinner', icon: 'utensils' },
   { id: 'note', label: 'Note', icon: 'pin' },
 ]
 
 const lastList = () => { try { return localStorage.getItem('as_section') } catch { return null } }
-function kindFor(route) {
-  if (route === 'lists') return lastList() === 'shopping' ? 'grocery' : 'todo'
-  if (route === 'week' || route === 'recipes') return 'dinner'
-  if (route === 'family') return 'note'
-  return 'grocery'
-}
-
-export default function AddSheet({ route, onClose }) {
-  const [kind, setKind] = useState(() => kindFor(route))
+export default function AddSheet({ route, date = '', onClose }) {
+  // A day picked on screen, or the week being looked at. Past days don't
+  // carry over: new things are for today or later.
+  const [day] = useState(() => { const d = date || viewedDay(route); return d >= todayStr() ? d : '' })
+  const [kind, setKind] = useState(() => kindFor(route, { lastList: lastList(), day: date }))
   const [other, setOther] = useState(false)
   const [form, setForm] = useState('') // '' | 'note' | 'vote' | dinner date
   const shopping = useHubTable('shopping', { key: 'item' })
@@ -60,15 +63,16 @@ export default function AddSheet({ route, onClose }) {
         ))}
       </div>
       {kind === 'grocery' && <Grocery table={shopping} />}
-      {kind === 'todo' && <Todo onDone={onClose} />}
-      {kind === 'dinner' && <DinnerDay onPick={setForm} />}
+      {kind === 'todo' && <Todo day={day} onDone={onClose} />}
+      {kind === 'event' && <EventForm day={day} onDone={onClose} />}
+      {kind === 'dinner' && <DinnerDay day={day} onPick={setForm} />}
       {kind === 'note' && <button type="button" className="overlay-btn submit add-next" onClick={() => setForm('note')}>Write a note</button>}
       {!other ? (
         <button type="button" className="gl-link-btn add-other" onClick={() => setOther(true)}>Something else…</button>
       ) : (
         <div className="add-more" role="group" aria-label="Something else">
           <button type="button" className="hub-chip" onClick={() => setForm('vote')}>Family vote</button>
-          <button type="button" className="hub-chip" onClick={() => go('wishlists')}>Wishlist idea</button>
+          <button type="button" className="hub-chip" onClick={() => go('wishlists', PEOPLE.includes(getMe()) ? 'add' : null)}>Wishlist idea</button>
           <button type="button" className="hub-chip" onClick={() => go('unwind', 'inbox')}>Paste something to file</button>
         </div>
       )}
@@ -86,10 +90,13 @@ function Grocery({ table }) {
     if (!name) return
     setV(''); setSaid(`Added ${name} · ${categorize(name)}`)
   }
+  // Things bought before and not on the list now
+  const before = table.rows.filter(r => !/^yes$/i.test(r.onList || '')).map(r => r.item)
   return (
     <form className="add-form" onSubmit={submit}>
       <div className="add-row">
-        <input className="overlay-input" autoFocus value={v} onChange={e => setV(e.target.value)} placeholder="e.g. 2 milk" aria-label="Grocery item" enterKeyHint="done" />
+        <input list="add-bought" className="overlay-input" autoFocus value={v} onChange={e => setV(e.target.value)} placeholder="e.g. 2 milk" aria-label="Grocery item" enterKeyHint="done" />
+        <datalist id="add-bought">{before.map(i => <option key={i} value={i} />)}</datalist>
         <button type="submit" className="overlay-btn submit" disabled={!v.trim()}>Add</button>
       </div>
       <span className="hub-field-hint" role="status">{said || 'Goes to Shopping'}</span>
@@ -97,14 +104,16 @@ function Grocery({ table }) {
   )
 }
 
-function Todo({ onDone }) {
+function Todo({ day, onDone }) {
   const [name, setName] = useState('')
-  const [who, setWho] = useState('')
-  const [when, setWhen] = useState('')
+  const [who, setWho] = useState(() => (PEOPLE.includes(getMe()) ? getMe() : ''))
+  const tomorrow = addDays(todayStr(), 1)
+  const other = day && day !== todayStr() && day !== tomorrow ? `${dayShort(day)} ${dayDate(day)}`.replace(/,/g, '') : ''
+  const [when, setWhen] = useState(() => (!day ? '' : day === todayStr() ? 'Today' : day === tomorrow ? 'Tomorrow' : other))
   function submit(e) {
     e.preventDefault()
     if (!name.trim()) return
-    const dueDate = when === 'Today' ? todayStr() : when === 'Tomorrow' ? addDays(todayStr(), 1) : ''
+    const dueDate = when === 'Today' ? todayStr() : when === 'Tomorrow' ? tomorrow : when && when === other ? day : ''
     addTask({ name: name.trim(), who: who.split(',').filter(Boolean).join(', '), dueDate })
     onDone()
   }
@@ -116,22 +125,22 @@ function Todo({ onDone }) {
         <button type="submit" className="overlay-btn submit" disabled={!name.trim()}>Add</button>
       </div>
       <Field label="Who" group><Chips options={PEOPLE} people multi value={who} onChange={setWho} label="Who" /></Field>
-      <Field label="When" group><Chips options={['Today', 'Tomorrow']} value={when} onChange={setWhen} label="When" /></Field>
+      <Field label="When" group><Chips options={['Today', 'Tomorrow', ...(other ? [other] : [])]} value={when} onChange={setWhen} label="When" /></Field>
       <span className="hub-field-hint">{`Goes to To-dos · ${who || 'anyone'}${category ? ` · ${category}` : ''}`}</span>
     </form>
   )
 }
 
 // Which night: tonight, unless it's already late
-function DinnerDay({ onPick }) {
+function DinnerDay({ day, onPick }) {
   const today = todayStr()
-  const first = new Date().getHours() >= 20 ? addDays(today, 1) : today
+  const first = day || (new Date().getHours() >= 20 ? addDays(today, 1) : today)
   const days = Array.from({ length: 7 }, (_, i) => addDays(first, i))
   return (
     <div className="add-form">
       <span className="hub-field-label">Which night?</span>
       <div className="add-more" role="group" aria-label="Which night">
-        {days.map(d => <button key={d} type="button" className="hub-chip" onClick={() => onPick(d)}>{d === today ? 'Tonight' : dayName(d)}</button>)}
+        {days.map(d => <button key={d} type="button" className="hub-chip" onClick={() => onPick(d)}>{d === today ? 'Tonight' : d >= addDays(today, 7) ? `${dayName(d)} ${dayDate(d)}` : dayName(d)}</button>)}
       </div>
     </div>
   )
