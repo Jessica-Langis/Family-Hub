@@ -12,14 +12,14 @@ import { useEffect, useRef } from 'react'
 //   unwind     add-task · add-grocery · watch
 //   outings    plan-sunday
 //   wrestling  prep · prep:<event key>
-//   glance     bulletin · post-note · start-vote
+//   family     post-note · start-vote
 //   wishlists  (just the tab)
 
 let pending = null
 
 export function goTo(tab, intent = null) {
   pending = intent ? { tab, intent, at: Date.now() } : null
-  window.dispatchEvent(new CustomEvent('fh-navigate', { detail: { tab } }))
+  window.dispatchEvent(new CustomEvent('fh-navigate', { detail: { tab, intent } }))
   // Already on that tab: the page is mounted and listening
   if (pending) window.dispatchEvent(new CustomEvent('fh-intent'))
 }

@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react'
+import { useState, useCallback, useMemo, useEffect } from 'react'
 import Panel, { PanelHeader } from '../../components/Panel/Panel'
 import AsOf from '../../components/AsOf/AsOf'
 import Icon from '../../components/Icon/Icon'
@@ -8,6 +8,7 @@ import Chips from '../../components/Chips/Chips'
 import { SCRIPTS, getList, requestId } from '../../api/scripts'
 import { postForm, saveMessage, reportSaveFailure } from '../../api/saving'
 import useLoader from '../../api/useLoader'
+import { onSaved as onSavedElsewhere } from '../../api/saved'
 import { announceChange } from '../../family/useFamilyData'
 import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
@@ -42,6 +43,7 @@ export default function Household() {
   const now = appNow()
 
   const changed = () => { load(); announceChange('chores') }
+  useEffect(() => onSavedElsewhere('chores', load), [load])
 
   // "Add a Task" from At a Glance
   useIntent('unwind', intent => { if (intent !== 'add-task') return false; setEditing({}); return true })
@@ -100,7 +102,7 @@ export default function Household() {
 
   return (
     <Panel className="as-panel as-household">
-      <PanelHeader title="Household" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
+      <PanelHeader title="To-dos" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
       <div className="as-filters" role="group" aria-label="Whose tasks">
         {FILTERS.map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
       </div>

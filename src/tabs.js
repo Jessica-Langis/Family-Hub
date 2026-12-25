@@ -1,20 +1,49 @@
-// ── App tabs — one list for the bottom nav and the top bar title ──────
-// Icons are Microsoft's Fluent Emoji 3D set (MIT licensed,
-// github.com/microsoft/fluentui-emoji), the same style as the recipe icons.
-import glanceIcon  from './assets/nav-icons/glance.png'
-import unwindIcon  from './assets/nav-icons/unwind.png'
-import recipesIcon from './assets/nav-icons/recipes.png'
-import wishlistIcon from './assets/nav-icons/wishlist.png'
-import wrestlingIcon from './assets/nav-icons/wrestling.png'
-import outingsIcon from './assets/nav-icons/outings.png'
+// ── Where things are ──────────────────────────────────────────────────
+// Four places and one Add button, the same words on every screen. A place
+// holds one or more routes (the address: #week, #recipes …); each route is
+// shown by a page, and a page can serve several routes. Settings is not a
+// place: it opens from the gear.
 
-export const TABS = [
-  { id: 'glance',  label: 'At A Glance', icon: glanceIcon,  color: 'var(--accent6)' },
-  { id: 'recipes', label: 'Recipes',     icon: recipesIcon, color: 'var(--accent)'  },
-  { id: 'unwind',  label: 'And Stuff',   icon: unwindIcon,  color: 'var(--accent5)' },
-  { id: 'outings', label: 'Outings',     icon: outingsIcon, color: 'var(--accent6)' },
-  { id: 'wishlists', label: 'Wishlists', icon: wishlistIcon, color: 'var(--accent4)' },
-  { id: 'wrestling', label: 'Wrestling', icon: wrestlingIcon, color: 'var(--accent2)' },
+export const PLACES = [
+  { id: 'today',  label: 'Today',  route: 'glance', art: 'glance'  },
+  { id: 'week',   label: 'Week',   route: 'week',   art: 'recipes' },
+  { id: 'lists',  label: 'Lists',  route: 'lists',  art: 'unwind'  },
+  { id: 'family', label: 'Family', route: 'family', art: 'wishlists' },
 ]
 
-export const tabById = (id) => TABS.find(t => t.id === id)
+export const ROUTES = {
+  glance:    { place: 'today',    page: 'glance',    label: 'Today' },
+  week:      { place: 'week',     page: 'recipes',   label: 'This week' },
+  recipes:   { place: 'week',     page: 'recipes',   label: 'Recipes' },
+  wrestling: { place: 'week',     page: 'wrestling', label: 'Tournaments' },
+  lists:     { place: 'lists',    page: 'unwind',    label: 'Lists' },
+  family:    { place: 'family',   page: 'family',    label: 'Notes & votes' },
+  outings:   { place: 'family',   page: 'outings',   label: 'Outings' },
+  watch:     { place: 'family',   page: 'unwind',    label: 'Watch' },
+  wishlists: { place: 'family',   page: 'wishlists', label: 'Wishlists' },
+  settings:  { place: 'settings', page: 'settings',  label: 'This device' },
+  inbox:     { place: 'settings', page: 'unwind',    label: 'Inbox' },
+  reference: { place: 'settings', page: 'unwind',    label: 'House file' },
+}
+
+// The routes offered in a row above a place's screens. (Lists switches
+// between its lists inside the page.)
+export const SECTIONS = {
+  week:     ['week', 'recipes', 'wrestling'],
+  family:   ['family', 'outings', 'watch', 'wishlists'],
+  settings: ['settings', 'inbox', 'reference'],
+}
+
+export const placeLabel = place => PLACES.find(p => p.id === place)?.label || (place === 'settings' ? 'Settings' : '')
+
+// Old addresses and bookmarks
+const ALIAS = { unwind: 'lists' }
+export const routeFromName = name => ALIAS[name] || (ROUTES[name] ? name : 'glance')
+
+// goTo(page, intent) → the route that shows it (utils/intents.js)
+export function routeFor(tab, intent = '') {
+  const i = String(intent || '')
+  if (tab === 'unwind') return { watch: 'watch', inbox: 'inbox', reference: 'reference' }[i] || 'lists'
+  if (tab === 'recipes') return i === 'week' || i === 'spin' || i.startsWith('pick-dinner') ? 'week' : 'recipes'
+  return routeFromName(tab)
+}

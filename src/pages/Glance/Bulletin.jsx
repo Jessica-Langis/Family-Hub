@@ -13,6 +13,7 @@ import useHubTable from '../../api/useHubTable'
 import { announceChange } from '../../family/useFamilyData'
 import { dateParts } from '../../utils/calendar'
 import { useIntent } from '../../utils/intents'
+import { onSaved as onSavedElsewhere } from '../../api/saved'
 import { Card, tapProps } from './glanceShared'
 
 // ── Bulletin Board: the family's fridge door ──────────────────────────
@@ -72,8 +73,10 @@ export default function Bulletin() {
     return () => clearInterval(id)
   }, [load])
 
+  useEffect(() => onSavedElsewhere('bulletin', load), [load])
+
   // "Post a Note" / "Start a Vote" from the quick actions
-  useIntent('glance', intent => {
+  useIntent('family', intent => {
     if (intent === 'post-note') setEditing({})
     else if (intent === 'start-vote') setNewPoll(true)
     else return false
@@ -170,7 +173,7 @@ function NoteModal({ note, onClose, onEdit, onChanged }) {
 }
 
 // ── Post or edit a note ──
-function NoteForm({ note, onClose, onSaved }) {
+export function NoteForm({ note, onClose, onSaved }) {
   const isNew = !note.row
   const [f, setF] = useState({ who: note.who || lastVoter(), kind: note.kind || 'Note', text: note.text || '', pinned: yes(note.pinned), expires: note.expires || '' })
   const [saving, setSaving] = useState(false)

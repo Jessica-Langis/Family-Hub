@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
+import SectionBar from './components/SectionBar/SectionBar'
+import AddSheet  from './components/AddSheet/AddSheet'
 import Screensaver from './components/Screensaver/Screensaver'
 import SaveFailed from './components/SaveFailed/SaveFailed'
 import useEnvironment from './scene/environment'
@@ -11,7 +13,9 @@ import Glance    from './pages/Glance/Glance'
 import Recipes   from './pages/Recipes/Recipes'
 import Wrestling from './pages/Wrestling/Wrestling'
 import Outings   from './pages/Outings/Outings'
-import { tabById } from './tabs'
+import Family    from './pages/Family/Family'
+import Settings  from './pages/Settings/Settings'
+import { ROUTES, routeFor, routeFromName } from './tabs'
 
 const PAGES = {
   glance: Glance,
@@ -20,57 +24,54 @@ const PAGES = {
   outings: Outings,
   recipes: Recipes,
   wishlists: Wishlists,
+  family: Family,
+  settings: Settings,
 }
 
-// The open tab lives in the address (#recipes), so a refresh comes back
-// to the same tab, and a bookmark or shared link opens straight to it.
-// No hash (or an unknown one) is At a Glance.
-const tabFromHash = () => {
-  const id = window.location.hash.replace(/^#\/?/, '')
-  return PAGES[id] ? id : 'glance'
-}
+// The open screen lives in the address (#week), so a refresh comes back
+// to it, and a bookmark or shared link opens straight to it. No hash (or
+// an unknown one) is Today.
+const routeFromHash = () => routeFromName(window.location.hash.replace(/^#\/?/, ''))
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState(tabFromHash)
-  // Track every tab that's been opened at least once so we can keep it
-  // mounted (hidden via CSS) instead of unmounting it. Switching tabs would
-  // otherwise re-run every data fetch from scratch against the (slow) GAS
-  // endpoints each time — this way a tab only ever loads its data once per
-  // session, and revisiting it is instant.
-  const [visited, setVisited] = useState(() => new Set([tabFromHash()]))
+  const [route, setRoute] = useState(routeFromHash)
+  // Every page that's been opened, with the route it last showed. Pages
+  // stay mounted (hidden via CSS): switching would otherwise re-run every
+  // data fetch against the (slow) GAS endpoints.
+  const [views, setViews] = useState(() => ({ [ROUTES[route].page]: route }))
+  const [adding, setAdding] = useState(false)
+  const [waiting, setWaiting] = useState(0) // Inbox items to review
   useEnvironment()
 
-  function handleTabChange(tab) {
-    setActiveTab(tab)
-    if (!visited.has(tab)) {
-      setVisited(prev => new Set(prev).add(tab))
-    }
+  function open(next) {
+    setRoute(next)
+    setViews(v => (v[ROUTES[next].page] === next ? v : { ...v, [ROUTES[next].page]: next }))
   }
 
-  // Opening a tab catches up anything on screen that's more than a minute
+  // Opening a screen catches up anything on it that's more than a minute
   // old (api/useStaleRefresh) — a change made on a phone shows when the
-  // kiosk's tab is opened, without everything polling
-  useEffect(() => { requestRefresh() }, [activeTab])
+  // kiosk's screen is opened, without everything polling
+  useEffect(() => { requestRefresh() }, [route])
 
-  // CSS needs to know the tab (At a Glance is edge to edge, with no top bar)
-  useEffect(() => { document.documentElement.dataset.tab = activeTab }, [activeTab])
+  // CSS needs to know the screen (Today is edge to edge, with no top bar)
+  useEffect(() => { document.documentElement.dataset.tab = route }, [route])
 
-  // Keep the address in step with the tab. replaceState, not a new history
-  // entry, so the back button doesn't walk through every tab tapped.
-  // Anything else in the address (like ?season= previews) is kept.
+  // Keep the address in step. replaceState, not a new history entry, so
+  // the back button doesn't walk through every screen tapped. Anything
+  // else in the address (like ?season= previews) is kept.
   useEffect(() => {
-    const hash = activeTab === 'glance' ? '' : `#${activeTab}`
+    const hash = route === 'glance' ? '' : `#${route}`
     if (window.location.hash !== hash) {
       const { pathname, search } = window.location
       window.history.replaceState(window.history.state, '', pathname + search + hash)
     }
-  }, [activeTab])
+  }, [route])
 
-  // Someone typing or pasting a #tab address into an open app, or a
-  // quick action / scene hotspot sending them to a tab (utils/intents.js)
+  // Someone typing or pasting a #address into an open app, or a quick
+  // action / scene hotspot sending them somewhere (utils/intents.js)
   useEffect(() => {
-    const onHash = () => handleTabChange(tabFromHash())
-    const onNavigate = e => { if (PAGES[e.detail?.tab]) handleTabChange(e.detail.tab) }
+    const onHash = () => open(routeFromHash())
+    const onNavigate = e => open(routeFor(e.detail?.tab, e.detail?.intent))
     window.addEventListener('hashchange', onHash)
     window.addEventListener('fh-navigate', onNavigate)
     return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('fh-navigate', onNavigate) }
@@ -78,19 +79,21 @@ export default function App() {
 
   return (
     <>
-      {activeTab !== 'glance' && <TopBar tab={tabById(activeTab)} />}
+      {route !== 'glance' && <TopBar route={route} />}
+      <SectionBar route={route} onOpen={open} counts={{ inbox: waiting }} />
       <main className="main-content">
         {Object.keys(PAGES).map(key => {
-          if (!visited.has(key)) return null
+          if (!views[key]) return null
           const Page = PAGES[key]
           return (
-            <div key={key} className={`page-slot${key === activeTab ? ' active' : ''}`}>
-              <Page />
+            <div key={key} className={`page-slot${key === ROUTES[route].page ? ' active' : ''}`}>
+              <Page view={views[key]} onWaiting={setWaiting} />
             </div>
           )
         })}
       </main>
-      <BottomNav activeTab={activeTab} onTabChange={handleTabChange} />
+      <BottomNav route={route} onOpen={open} onAdd={() => setAdding(true)} />
+      {adding && <AddSheet route={route} onClose={() => setAdding(false)} />}
       <SaveFailed />
       <Screensaver />
     </>

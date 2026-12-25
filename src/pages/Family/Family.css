@@ -1,0 +1,2 @@
+.family-page { display: flex; flex-direction: column; min-height: 0; width: 100%; max-width: 900px; margin: 0 auto; }
+.family-page > .gl-bulletin { flex: 1; min-height: 0; }

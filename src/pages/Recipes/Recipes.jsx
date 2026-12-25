@@ -14,6 +14,7 @@ import EmptyState from '../../components/EmptyState/EmptyState'
 import { TYPES, categoryOf, typeIcon, DINNER_TYPES } from './recipeCategories'
 import RecipeRoulette from './RecipeRoulette'
 import WeekPlanner, { PickRecipeModal, PlanDayModal } from './WeekPlanner'
+import { useWeekEvents } from '../Week/WeekExtras'
 import { todayStr } from './dinnerPlan'
 import { useIntent } from '../../utils/intents'
 import IngredientPicker from './IngredientPicker'
@@ -486,7 +487,9 @@ const NO_FILTERS = { query: '', type: '', ingredients: [], effort: '', method: '
 const QUICK_MIN = 30
 const isQuick = (r) => { const n = parseInt(r.time, 10); return n > 0 && n <= QUICK_MIN }
 
-export default function Recipes() {
+export default function Recipes({ view = 'recipes' }) {
+  const isWeek = view === 'week'
+  const week = useWeekEvents()
   // A failed load keeps the recipes showing
   const fetchRecipes = useCallback(() => getList(`${SCRIPTS.CHORES}?type=mealideas`), [])
   const { data: recipes, status, loadedAt, reload: load } = useLoader(fetchRecipes, [])
@@ -498,22 +501,23 @@ export default function Recipes() {
   // The open recipe, by its permanent key (Meal ID), so it stays open
   // across reloads even if rows in the sheet move
   const [selectedKey, setSelectedKey] = useState(null)
-  // Phones show one pane at a time; this is the week planner's turn
-  const [weekOpen, setWeekOpen]     = useState(false)
   const [pickDay, setPickDay]       = useState(null)   // day being picked for
   const [planning, setPlanning]     = useState(null)   // recipe being planned
   const [adding, setAdding]         = useState(false)
   const [editing, setEditing]       = useState(null)
   const { data: family } = useFamilyData()
 
+  const lastView = useRef(view)
+  useEffect(() => { if (lastView.current !== view) { lastView.current = view; setSelectedKey(null) } }, [view])
+
   const setFilter = (k, v) => setF(prev => ({ ...prev, [k]: v }))
 
   // Sent here from At a Glance (dinner card, quick actions, the scene)
   useIntent('recipes', intent => {
-    if (intent === 'week') { setSelectedKey(null); setWeekOpen(true) }
+    if (intent === 'week') setSelectedKey(null)
     else if (intent === 'spin') setRoulette({ date: null, fromWeek: true })
     else if (intent.startsWith('pick-dinner')) setPickDay(intent.split(':')[1] || todayStr())
-    else if (intent.startsWith('open:')) { setWeekOpen(false); setSelectedKey(intent.slice(5)) }
+    else if (intent.startsWith('open:')) setSelectedKey(intent.slice(5))
     else return false
     return true
   })
@@ -603,7 +607,7 @@ export default function Recipes() {
   )
 
   return (
-    <div className={`recipes-content${selected || weekOpen ? ' has-selection' : ''}`}>
+    <div className={`recipes-content${isWeek ? ' is-week' : ''}${selected || isWeek ? ' has-selection' : ''}${selected ? ' is-open' : ''}`}>
       <div className="rc-browse">
         <Panel>
           <PanelHeader
@@ -613,7 +617,7 @@ export default function Recipes() {
             actions={
               <>
                 <button className="add-btn rc-week-btn" title="This week's dinners"
-                  onClick={() => { setSelectedKey(null); setWeekOpen(true) }}>
+                  onClick={() => { setSelectedKey(null); goTo('recipes', 'week') }}>
                   <Icon name="calendar" size="1em" /> Week
                 </button>
                 <button className="add-btn rc-spin" title="Recipe Roulette — pick something at random"
@@ -689,7 +693,7 @@ export default function Recipes() {
                     <h3>{g.title}</h3>
                     <div className="rc-land-row">
                       {g.items.map(r => (
-                        <button key={recipeKey(r)} className="rc-land-card" onClick={() => { setWeekOpen(false); openRecipe(r) }}>
+                        <button key={recipeKey(r)} className="rc-land-card" onClick={() => openRecipe(r)}>
                           <CollectionArt scene={dishArt(r.name)}><span className="rc-land-icon">{typeIcon(r.category)}</span></CollectionArt>
                           <span className="rc-land-name">{r.name}</span>
                           <span className="rc-land-sub">{[formatTime(r.time), effortOf(r.effort)].filter(Boolean).join(' · ')}</span>
@@ -705,7 +709,7 @@ export default function Recipes() {
               <button
                 key={recipeKey(r)}
                 className={`rc-item${recipeKey(r) === selectedKey ? ' active' : ''}`}
-                onClick={() => { setWeekOpen(false); openRecipe(r) }}
+                onClick={() => openRecipe(r)}
               >
                 <CollectionArt scene={dishArt(r.name)}><span className="rc-item-icon">{typeIcon(r.category)}</span></CollectionArt>
                 <span className="rc-item-body">
@@ -750,12 +754,14 @@ export default function Recipes() {
               onOpen={openRecipe}
               onPick={day => setPickDay(day)}
               onSpin={day => setRoulette({ date: day, fromWeek: true })}
-              onBack={() => setWeekOpen(false)}
+              dayExtra={isWeek ? week.dayExtra : undefined}
+              below={isWeek ? week.below : null}
             />
           )}
         </Panel>
       </div>
 
+      {isWeek && week.modals}
       {roulette && (
         <RecipeRoulette
           pool={spinPool.pool}

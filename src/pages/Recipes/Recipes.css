@@ -743,3 +743,12 @@ button.wp-meal-name:hover { color: var(--accent); }
   .rc-landing .rc-land-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .rc-land-card:only-child { grid-column: 1/-1; }
 }
+
+/* This week: the planner alone. Recipes: the library alone until one opens. */
+.recipes-content.is-week { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.recipes-content.is-week .rc-browse { display: none; }
+.recipes-content.is-week .rc-detail { display: flex; }
+.recipes-content:not(.is-week):not(.is-open) { grid-template-columns: minmax(0, 1fr); }
+.recipes-content:not(.is-week):not(.is-open) .rc-detail { display: none; }
+.add-btn.rc-week-btn { display: none; }
+.recipes-content.is-open .rc-back { display: inline-block; }

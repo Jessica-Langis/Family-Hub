@@ -1,0 +1,11 @@
+.section-bar { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; }
+.section-btn {
+  flex: 1 1 auto; max-width: 16em; min-height: var(--tap); padding: 4px 14px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 999px; border: 1px solid var(--border); background: var(--surface);
+  color: var(--muted); font-family: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer;
+}
+.section-btn:hover { color: var(--text); }
+.section-btn.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.section-btn .as-count { background: var(--accent5); color: var(--on-accent); border-radius: 999px; padding: 0 .5em; }
+@media (max-width: 640px) { .section-btn { padding: 4px 8px; } }

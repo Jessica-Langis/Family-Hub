@@ -36,7 +36,7 @@ export default function Reference() {
 
   return (
     <Panel className="as-panel as-reference">
-      <PanelHeader title="Household Reference" badge={rows.length ? String(rows.length) : null} note={<AsOf source="reference" at={table.loadedAt} />}
+      <PanelHeader title="House file" badge={rows.length ? String(rows.length) : null} note={<AsOf source="reference" at={table.loadedAt} />}
         actions={<button className="add-btn" onClick={() => setEditing({ ...fresh })}><Icon name="plus" size="1em" /> Add</button>} />
       <form className="as-quick" onSubmit={e => e.preventDefault()}>
         <Icon name="search" size="1em" />

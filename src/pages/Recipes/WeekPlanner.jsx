@@ -22,8 +22,9 @@ import {
 //   onOpen    recipe → show it
 //   onPick    day → choose a recipe for it
 //   onSpin    day → spin for it
-//   onBack    phones: back to the recipe list (hidden on wider screens)
-export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, onBack }) {
+//   dayExtra  date → the calendar for that day, shown above its dinner
+//   below     cards under the seven days
+export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, dayExtra, below }) {
   const today = todayStr()
   const [start, setStart] = useState(today)
   const [plans, setPlans] = useState([])
@@ -69,7 +70,6 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
         badge={range}
         actions={
           <>
-            <button className="add-btn wp-back" onClick={onBack}><Icon name="back" size="1em" /> Back</button>
             <button className="add-btn" aria-label="Previous week" title="Previous week" onClick={() => setStart(addDays(start, -7))}>‹</button>
             {start !== today && <button className="add-btn" onClick={() => setStart(today)}>Today</button>}
             <button className="add-btn" aria-label="Next week" title="Next week" onClick={() => setStart(addDays(start, 7))}>›</button>
@@ -88,14 +88,17 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
                 <span className="wp-dayname">{p.date === today ? 'Today' : dayShort(p.date)}</span>
                 <span className="wp-date">{dayDate(p.date)}</span>
               </div>
+              {dayExtra && <div className="wp-events">{dayExtra(p.date)}</div>}
               <div className="wp-meal">
+                <span className="wp-kind">Dinner</span>
                 {p.name ? (
                   recipe
                     ? <button className="wp-meal-name" onClick={() => onOpen(recipe)}>
                         <CollectionArt scene={dishArt(recipe.name)}><span className="wp-icon">{iconFor(recipe)}</span></CollectionArt> {p.name}
                       </button>
                     : <span className="wp-meal-name is-plain">{p.name}</span>
-                ) : <span className="wp-empty">Nothing planned</span>}
+                ) : <span className="wp-empty">{past ? 'Nothing was planned' : 'Not planned yet'}</span>}
+                {past && p.name && <span className="wk-done"> · Had</span>}
               </div>
               {!past && (
                 <div className="wp-actions">
@@ -116,6 +119,7 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
             </div>
           )
         })}
+        {below}
       </div>
     </>
   )

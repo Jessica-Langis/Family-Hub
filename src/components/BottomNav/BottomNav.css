@@ -41,3 +41,20 @@
   .nav-tab { font-size: clamp(12.5px, 3.2vw, 13px); border-radius: 10px; }
   .nav-label { text-wrap: balance; letter-spacing: -.025em; }
 }
+
+.nav-add {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 800 var(--fs-md)/1.1 var(--font-display);
+}
+@media (max-width: 899px) { .nav-add { flex-direction: column; gap: 3px; font-size: var(--fs-xs); } }
+@media (max-width: 640px) { .nav-add { margin: 0 3px; font-size: 13px; } }

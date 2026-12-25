@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { SCRIPTS, getList, requestId } from './scripts'
 import { postForm, saveMessage, reportSaveFailure, trackSave } from './saving'
 import useStaleRefresh from './useStaleRefresh'
+import { onSaved } from './saved'
 
 // ── One hub table (see HUB_TABLES in the GAS script) ───────────────────
 // Loads the rows and changes them. Changes show on screen right away and
@@ -55,6 +56,7 @@ export default function useHubTable(type, { key, refreshMs } = {}) {
   }, [type])
 
   useEffect(() => { load() }, [load])
+  useEffect(() => onSaved(type, load), [type, load])
   useStaleRefresh(load, loadedAt)
   useEffect(() => {
     if (!refreshMs) return

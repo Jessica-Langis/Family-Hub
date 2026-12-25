@@ -192,10 +192,10 @@ export function parseInbox(text, known = {}) {
     const model = (raw.match(KEYWORD.model) || [])[1], serial = (raw.match(KEYWORD.serial) || [])[1], part = (raw.match(KEYWORD.part) || [])[1]
     const warranty = facts.dates[0]?.date
     const dup = (known.reference || []).find(r => model && String(r.model).toLowerCase() === model.toLowerCase())
-    sug({ id: 'ref', type: 'reference', label: dup ? `Already in Household Reference: ${dup.title}` : `Save to Household Reference: ${title}`, detail: [model && `Model ${model}`, serial && `Serial ${serial}`, part && `Part ${part}`].filter(Boolean).join(' · '),
+    sug({ id: 'ref', type: 'reference', label: dup ? `Already in the House file: ${dup.title}` : `Save to the House file: ${title}`, detail: [model && `Model ${model}`, serial && `Serial ${serial}`, part && `Part ${part}`].filter(Boolean).join(' · '),
       fields: { title, category: /warranty/i.test(raw) ? 'Warranty' : 'Appliance', details: raw.slice(0, 1500), model: model || '', serial: serial || '', part: part || '', ...(warranty && /warranty/i.test(raw) ? { warranty } : {}) }, status: dup ? 'duplicate' : 'new' })
   } else if (kind === 'receipt') {
-    sug({ id: 'receipt', type: 'reference', label: 'Keep this receipt in Household Reference', fields: { title, category: 'Receipt', details: raw.slice(0, 1500) }, status: 'new' })
+    sug({ id: 'receipt', type: 'reference', label: 'Keep this receipt in the House file', fields: { title, category: 'Receipt', details: raw.slice(0, 1500) }, status: 'new' })
   }
   // Whatever it was, it can always just be kept
   sug({ id: 'keep', type: 'keep', label: 'Just keep it (archive the original)', status: 'new' })

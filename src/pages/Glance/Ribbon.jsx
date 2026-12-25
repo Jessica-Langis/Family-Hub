@@ -1,8 +1,5 @@
-import { useState } from 'react'
 import Icon from '../../components/Icon/Icon'
-import useHubTable from '../../api/useHubTable'
 import { goTo } from '../../utils/intents'
-import { addGrocery } from '../Unwind/quickAdd'
 import { shortTime } from '../../utils/calendar'
 import { isOver } from '../../family/context'
 
@@ -10,7 +7,7 @@ import { isOver } from '../../family/context'
 // Not cards: type on a gradient that fades into the picture. Reads from
 // across the room: the briefing (the one thing to know now), tonight's
 // dinner (or a way to pick it), a count when something needs attention,
-// a one-tap grocery add, and the week outlook underneath.
+// and the week outlook underneath.
 
 export function Briefing({ b, onOpen, onDay }) {
   const go = () => {
@@ -62,28 +59,6 @@ export function AttentionChip({ ctx, onOpen }) {
       <Icon name={top.icon || 'alert'} size="1.1em" />
       <span><small>{n === 1 ? 'Needs attention' : `${n} need attention`}</small><b>{top.text}</b></span>
     </button>
-  )
-}
-
-// One-tap grocery add: type, Enter. "2 milk" works.
-export function QuickGrocery() {
-  const meta = useHubTable('shopping', { key: 'item' })
-  const [v, setV] = useState('')
-  const [said, setSaid] = useState('')
-  const submit = e => {
-    e.preventDefault()
-    const name = addGrocery(meta, v)
-    if (!name) return
-    setV(''); setSaid(`Added ${name}`)
-    setTimeout(() => setSaid(''), 2500)
-  }
-  return (
-    <form className="gl-grocery" onSubmit={submit}>
-      <Icon name="cart" size="1.1em" />
-      <input value={v} onChange={e => setV(e.target.value)} placeholder="Add to groceries" aria-label="Add to groceries" enterKeyHint="done" />
-      <button type="submit" aria-label="Add" disabled={!v.trim()}><Icon name="plus" size="1.1em" /></button>
-      {said && <span className="gl-grocery-said" role="status">{said}</span>}
-    </form>
   )
 }
 

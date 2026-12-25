@@ -10,11 +10,18 @@ import { direct, glanceView, saverView } from './director'
 // The environment (season, light, weather, occasion), the director's
 // reading of the family's day, and which of the three views to show.
 // `mode`: 'glance' (wide, stays put unless something big is on) or 'saver'
-// (closer, changes slowly). A person can pick a view on At a Glance
-// (`explore`); it sticks for three minutes and then the day takes over
-// again. Preview with ?perspective=porch and ?activity=wrestling.
+// (closer, changes slowly). A view can be fixed for Today in Settings.
+// Preview with ?perspective=porch and ?activity=wrestling.
 const VIEW_IDS = ['neighborhood', 'property', 'porch']
-const EXPLORE_MS = 3 * 60000
+
+// The view chosen in Settings, kept on this device ('' = let the day decide)
+export function getViewChoice() {
+  try { const v = localStorage.getItem('hb-view'); return VIEW_IDS.includes(v) ? v : '' } catch { return '' }
+}
+export function setViewChoice(v) {
+  try { if (v) localStorage.setItem('hb-view', v); else localStorage.removeItem('hb-view') } catch { /* private mode */ }
+  window.dispatchEvent(new CustomEvent('hb-view'))
+}
 
 export function getMotion() {
   const p = preview('motion')
@@ -28,14 +35,14 @@ export default function useWorld(mode = 'glance') {
   const { ctx } = useFamilyContext()
   const { moments } = useFamilyScene()
   const { days } = useWeather()
-  const [explore, setExplore] = useState(null) // { view, until }
+  const [chosen, setChosen] = useState(getViewChoice)
   const [tick, setTick] = useState(0)
 
   useEffect(() => {
-    if (!explore) return undefined
-    const id = setTimeout(() => setExplore(null), Math.max(0, explore.until - Date.now()))
-    return () => clearTimeout(id)
-  }, [explore])
+    const on = () => setChosen(getViewChoice())
+    window.addEventListener('hb-view', on)
+    return () => window.removeEventListener('hb-view', on)
+  }, [])
   // The sky and the saver's view move on with the clock
   useEffect(() => { const id = setInterval(() => setTick(t => t + 1), 60000); return () => clearInterval(id) }, [])
 
@@ -49,9 +56,9 @@ export default function useWorld(mode = 'glance') {
     const dir = direct({ ctx, moments, force: preview('activity') })
     const forced = VIEW_IDS.includes(preview('perspective')) ? preview('perspective') : null
     const auto = mode === 'saver' ? saverView(dir, ctx.t) : glanceView(dir)
-    const view = forced || (explore && mode === 'glance' ? explore.view : auto)
-    return { env: { ...env, e }, dir, sky, view, motion: getMotion(), picking: !!explore, pick: v => setExplore(v ? { view: v, until: Date.now() + EXPLORE_MS } : null) }
+    const view = forced || (mode === 'glance' && chosen) || auto
+    return { env: { ...env, e }, dir, sky, view, motion: getMotion() }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ctx, moments, condition, mode, explore, tick])
+  }, [ctx, moments, condition, mode, chosen, tick])
 }
 export { VIEW_IDS }

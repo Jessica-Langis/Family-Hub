@@ -176,7 +176,7 @@ function Review({ item, inbox, onClose }) {
       const packs = acting.filter(x => x.type === 'packing')
       if (packs.length) { await check(packing.addMany(packs.map(s => s.fields))); routed.push(`${packs.length} packing item${packs.length === 1 ? '' : 's'}`) }
       for (const s of acting.filter(x => x.type === 'shopping')) { addGrocery(shopping, s.fields.name); routed.push(`Shopping: ${s.fields.name}`) }
-      for (const s of acting.filter(x => x.type === 'reference')) { await check(reference.add({ ...s.fields, updated: new Date().toISOString().slice(0, 10) })); routed.push('Household Reference') }
+      for (const s of acting.filter(x => x.type === 'reference')) { await check(reference.add({ ...s.fields, updated: new Date().toISOString().slice(0, 10) })); routed.push('House file') }
       const opened = parsed.suggestions.filter(s => s.type === 'calendar' && pick.has(s.id))
       for (const s of opened) { window.open(s.link, '_blank', 'noopener,noreferrer'); routed.push('Opened Google Calendar') }
       await check(inbox.update(item, { status: 'Done', routed: routed.length ? [...new Set(routed)].join('; ') : 'Kept as a note' }))

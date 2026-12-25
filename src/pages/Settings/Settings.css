@@ -1,0 +1,12 @@
+.set-page { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 760px; margin: 0 auto; min-height: 0; overflow-y: auto; }
+.set-page > .panel { flex: none; }
+.set-body { display: flex; flex-direction: column; gap: 14px; padding: 10px 14px 14px; }
+.set-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.set-label { min-width: 11em; font-weight: 700; }
+.set-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.set-link {
+  display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface2); color: var(--text); font-family: inherit; font-size: var(--fs-md);
+}
+.set-link small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.set-note { color: var(--muted); font-size: var(--fs-xs); }

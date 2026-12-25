@@ -103,7 +103,7 @@ export default function UnwindPanel() {
 
   return (
     <Panel className="as-panel as-unwind">
-      <PanelHeader title="Unwind"
+      <PanelHeader title="Watch"
         note={<AsOf parts={[['watch', watch.loadedAt], ['activities', acts.loadedAt], ['polls', polls.loadedAt]]} />}
         actions={<>
         <button className="add-btn" onClick={() => setVoteOpen(candidates.slice(0, 3).map(pickTitle))} title="Let the family vote"><Icon name="vote" size="1em" /> Vote</button>

@@ -2,10 +2,9 @@ import { test as base, expect } from '@playwright/test'
 
 // The app as the family uses it, on the test backend. Every test fails
 // if the page logs an error.
-const TABS = [
-  ['At A Glance', ''], ['Recipes', '#recipes'], ['And Stuff', '#unwind'],
-  ['Outings', '#outings'], ['Wishlists', '#wishlists'], ['Wrestling', '#wrestling'],
-]
+// The four places along the bottom, and every screen there is
+const TABS = [['Today', ''], ['Week', '#week'], ['Lists', '#lists'], ['Family', '#family']]
+const SCREENS = ['', '#week', '#recipes', '#wrestling', '#lists', '#family', '#outings', '#watch', '#wishlists', '#settings', '#inbox', '#reference']
 
 const test = base.extend({
   page: async ({ page }, use) => {
@@ -17,37 +16,69 @@ const test = base.extend({
   },
 })
 
-// The planning sheet on At a Glance holds the Bulletin and the details
-const openPlanning = page => page.getByRole('button', { name: /Plan/ }).first().click()
-// An And Stuff workspace (the Household one is open by default)
-const stuff = async (page, name) => { await page.goto('./#unwind'); if (name !== 'Household') await page.getByRole('button', { name, exact: true }).click() }
+// Today's details sheet
+const openDetails = page => page.getByRole('button', { name: /Details/ }).first().click()
+// One of the household's panels, by its address
+const stuff = (page, name) => (name === 'Shopping'
+  ? page.goto('./#lists').then(() => page.getByRole('button', { name: 'Shopping', exact: true }).click())
+  : page.goto({ Household: './#lists', Inbox: './#inbox', Reference: './#reference' }[name]))
+const section = (page, label) => page.locator('.section-bar .section-btn', { hasText: label })
+const active = page => page.locator('.page-slot.active')
 
 const nav = (page, label) => page.locator('.bottom-nav .nav-tab', { hasText: label })
 
-test('At a Glance loads with the family data', async ({ page }) => {
+test('Today loads with the family data', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('.page-slot.active')).toBeVisible()
-  await expect(nav(page, 'At A Glance')).toHaveClass(/active/)
+  await expect(nav(page, 'Today')).toHaveClass(/active/)
   // The test calendar has events, so the page has real content
   await expect(page.locator('.page-slot.active')).not.toBeEmpty()
 })
 
-test('every tab opens, and the address follows', async ({ page }) => {
+test('every place opens, and the address follows', async ({ page }) => {
   await page.goto('./')
   for (const [label, hash] of TABS) {
     await nav(page, label).click()
     await expect(nav(page, label)).toHaveClass(/active/)
     await expect(nav(page, label)).toHaveAttribute('aria-current', 'page')
-    await expect(page.locator('.page-slot.active')).toBeVisible()
+    await expect(active(page)).toBeVisible()
     await expect.poll(() => page.evaluate(() => window.location.hash)).toBe(hash)
   }
-  // Earlier tabs stay loaded (hidden), so going back is instant
+  // Earlier screens stay loaded (hidden), so going back is instant
   await expect(page.locator('.page-slot')).toHaveCount(TABS.length)
+})
+
+test('every screen inside a place is one more tap, and keeps its place lit', async ({ page }) => {
+  await page.goto('./')
+  const inside = { Week: ['Recipes', 'Tournaments', 'This week'], Family: ['Outings', 'Watch', 'Wishlists', 'Notes & votes'] }
+  for (const [place, labels] of Object.entries(inside)) {
+    await nav(page, place).click()
+    for (const label of labels) {
+      await section(page, label).click()
+      await expect(section(page, label)).toHaveAttribute('aria-current', 'page')
+      await expect(nav(page, place)).toHaveClass(/active/)
+      await expect(active(page)).toBeVisible()
+    }
+  }
+  await page.locator('[data-shortcut="settings"]:visible').first().click()
+  await expect(page.locator('.bottom-nav .nav-tab.active')).toHaveCount(0)
+  for (const label of ['Inbox', 'House file', 'This device']) {
+    await section(page, label).click()
+    await expect(active(page)).toBeVisible()
+  }
+})
+
+test('addresses from before the move still open the right place', async ({ page }) => {
+  for (const [hash, place] of [['#unwind', 'Lists'], ['#recipes', 'Week'], ['#wrestling', 'Week'], ['#outings', 'Family'], ['#wishlists', 'Family'], ['#glance', 'Today'], ['#nonsense', 'Today']]) {
+    await page.goto(`./${hash}`)
+    await expect(nav(page, place), hash).toHaveClass(/active/)
+    await expect(active(page)).toBeVisible()
+  }
 })
 
 test('a #tab address opens that tab', async ({ page }) => {
   await page.goto('./#recipes')
-  await expect(nav(page, 'Recipes')).toHaveClass(/active/)
+  await expect(nav(page, 'Week')).toHaveClass(/active/)
 })
 
 test('the screensaver opens and a tap closes it', async ({ page }) => {
@@ -58,7 +89,7 @@ test('the screensaver opens and a tap closes it', async ({ page }) => {
   await saver.click()
   await expect(saver).toBeHidden()
   // The tap only closes it: the dashboard is as it was
-  await expect(nav(page, 'At A Glance')).toHaveClass(/active/)
+  await expect(nav(page, 'Today')).toHaveClass(/active/)
 })
 
 test('the screensaver comes on after a while with no taps', async ({ page }) => {
@@ -90,7 +121,7 @@ test('the shopping list adds and removes items', async ({ page }, info) => {
 
 test('a new task can\'t be ticked until it has saved', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
-  await page.goto('./#unwind')
+  await page.goto('./#lists')
   await expect(page.getByLabel('New task')).toBeVisible()
   await settled(page) // the page's own first reads are done, so the slow connection below only slows the save
   await page.evaluate(() => { window.__mockDelay = 1500 })   // a slow connection
@@ -114,7 +145,7 @@ test('a new task can\'t be ticked until it has saved', async ({ page }, info) =>
 
 test('a poll vote counts', async ({ page }) => {
   await page.goto('./')
-  await openPlanning(page)
+  await page.goto('./#family')
   await page.locator('.gl-note.is-poll', { hasText: 'Movie for Friday night?' }).click()
   const modal = page.locator('.gl-poll-opts')
   const mom = page.getByRole('group', { name: "Who's voting" }).getByRole('button', { name: 'Mom' })
@@ -155,7 +186,7 @@ test('a failed save shows the shared message, and Retry saves it (hub table)', a
 
 test('a failed save shows the shared message, and Retry saves it (task, own loader)', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
-  await page.goto('./#unwind')
+  await page.goto('./#lists')
   const input = page.getByLabel('New task')
   await expect(input).toBeVisible()
   await failSaves(page)
@@ -192,7 +223,7 @@ test('a form that fails to save says so, keeps what was typed, and saves on the 
 
 test('a note that fails to post says so, and posts on the next try', async ({ page }) => {
   await page.goto('./')
-  await openPlanning(page)
+  await page.goto('./#family')
   await page.locator('.gl-bulletin').getByRole('button', { name: 'Post' }).click()
   await failSaves(page)
   const dialog = page.getByRole('dialog', { name: 'Post to the Bulletin' })
@@ -209,7 +240,7 @@ test('a note that fails to post says so, and posts on the next try', async ({ pa
 test('a failed load keeps the last data, and notes "as of" only once past its tier', async ({ page }) => {
   await page.clock.install()
   await page.goto('./')
-  await openPlanning(page)
+  await page.goto('./#family')
   const board = page.locator('.gl-bulletin')
   await expect(board.locator('.gl-note').first()).toBeVisible({ timeout: 15000 })
   const notes = await board.locator('.gl-note-text').allInnerTexts()
@@ -287,8 +318,8 @@ test("a change made on another device shows when a tab is opened after a minute"
   })
   await page.goto('./')
   await settled(page)
-  await nav(page, 'And Stuff').click()
-  await expect(nav(page, 'And Stuff')).toHaveClass(/active/)
+  await nav(page, 'Lists').click()
+  await expect(nav(page, 'Lists')).toHaveClass(/active/)
   await settled(page)
   const name = 'Added from a phone'
   await expect(page.getByText(name)).toHaveCount(0)
@@ -303,14 +334,14 @@ test("a change made on another device shows when a tab is opened after a minute"
 
   // Opening another tab straight away (under a minute): nothing is read again
   const before = (await reads(page)).length
-  await nav(page, 'At A Glance').click()
+  await nav(page, 'Today').click()
   await page.waitForTimeout(500)
   expect((await reads(page)).length).toBe(before)
   await expect(page.getByText(name)).toHaveCount(0)
 
   // A minute later, opening the tab shows it
   await page.evaluate(() => { window.__skew = 61_000 })
-  await nav(page, 'And Stuff').click()
+  await nav(page, 'Lists').click()
   await expect(page.getByText(name).first()).toBeVisible({ timeout: 8000 })
 })
 
@@ -320,7 +351,7 @@ test('closing the screensaver catches up on a change made while it was up', asyn
     window.__skew = 0
     Date.now = () => real() + window.__skew
   })
-  await page.goto('./?idle=2#unwind')
+  await page.goto('./?idle=2#lists')
   const name = 'Added while the screensaver was up'
   await settled(page)
   await expect(page.locator('.saver')).toBeVisible({ timeout: 10000 })
@@ -408,7 +439,7 @@ test('a screen nobody touches reloads to the new version; one in use does not', 
 test('a pending save holds the update until it is done', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
   await skewClock(page)
-  await page.goto('./#unwind')
+  await page.goto('./#lists')
   const r = reloader(page)
   await r.setup()
   await r.announce('save')
@@ -433,7 +464,7 @@ test('a pending save holds the update until it is done', async ({ page }, info) 
 test('a failed save (Retry bar showing) holds the update', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full task column is a kiosk layout')
   await skewClock(page)
-  await page.goto('./#unwind')
+  await page.goto('./#lists')
   const r = reloader(page)
   await r.setup()
   await r.announce('failed')
@@ -485,37 +516,28 @@ test('the screensaver counts as rest', async ({ page }) => {
   expect(await r.why()).toEqual({ go: true })
 })
 
-// ── The Family Almanac redesign ───────────────────────────────────────
-// The look changed; everything it replaced still works: the old picture's
-// tap-through places, every collection of artwork, the day cards, the
-// screensaver's landscapes.
-const SHORTCUT_TABS = { kitchen: 'Recipes', tv: 'And Stuff', tree: 'Wishlists', mailbox: 'At A Glance' }
-
-// The brand is the way home: the small banner on every tab but At a Glance, and the corner name on the scene itself
-const home = page => page.locator('.bottom-nav .nav-tab', { hasText: 'At A Glance' })
-
-test('the shortcuts go where the old picture’s windows and mailbox did', async ({ page }) => {
-  await page.goto('./?now=2027-03-10T10:00')   // not December: the TV, not the tree
-  for (const id of ['kitchen', 'tv', 'mailbox']) {
-    await home(page).click()                              // the house: back to At A Glance
-    await expect(nav(page, 'At A Glance')).toHaveClass(/active/)
-    await page.locator(`.topbar-link[data-shortcut="${id}"]`).click()
-    await expect(nav(page, SHORTCUT_TABS[id])).toHaveClass(/active/)
+// ── Shortcuts: only the gear, and the tournament when it matters ──
+test('the gear opens Settings from Today and from any other screen', async ({ page }) => {
+  for (const start of ['', '#recipes']) {
+    await page.goto(`./${start}`)
+    await page.locator('[data-shortcut="settings"]:visible').first().click()
+    await expect(page.locator('.set-page')).toBeVisible()
   }
-  await page.getByRole('button', { name: 'Close planning' }).click()  // the mailbox opened it
-  // The truck: the tournament board when one's close, otherwise Outings
-  await home(page).click()
-  const truck = page.locator('.topbar-link[data-shortcut="prep"], .topbar-link[data-shortcut="truck"]')
-  await expect(truck).toHaveCount(1)
-  await truck.click()
-  await expect(page.locator('.bottom-nav .nav-tab.active')).toHaveText(/Wrestling|Outings/)
 })
 
-test('in December the tree (Wishlists) takes the TV’s place', async ({ page }) => {
-  await page.goto('./?now=2026-12-10T10:00')
-  await expect(page.locator('.topbar-link[data-shortcut="tv"]')).toHaveCount(0)
-  await page.locator('.topbar-link[data-shortcut="tree"]').click()
-  await expect(nav(page, 'Wishlists')).toHaveClass(/active/)
+test('a tournament button shows only when one is close, and opens it', async ({ page }) => {
+  // The sample calendar is built from the browser's clock: a Friday evening
+  // has Saturday's tournament, a Monday has none
+  await page.clock.setFixedTime(new Date('2026-12-18T18:00:00-08:00'))
+  await page.goto('./')
+  const prep = page.locator('[data-shortcut="prep"]:visible')
+  await expect(prep).toHaveCount(1)
+  await prep.click()
+  await expect(page.locator('.wr-prep')).toBeVisible()
+  await page.clock.setFixedTime(new Date('2026-12-14T10:00:00-08:00'))
+  await page.goto('./')
+  await expect(page.locator('[data-shortcut="settings"]:visible')).toHaveCount(1)
+  await expect(page.locator('[data-shortcut="prep"]')).toHaveCount(0)
 })
 
 test('every shortcut has a name, even when only its icon shows', async ({ page }) => {
@@ -551,13 +573,16 @@ test('the world shows the family’s activity: belongings appear for each one', 
   }
 })
 
-test('the three views are the same place, and choosing one crossfades to it', async ({ page }, info) => {
-  test.skip(info.project.name !== 'kiosk', 'the view buttons are small on a phone')
+test('a view chosen in Settings is what Today shows, and Automatic hands it back', async ({ page }) => {
   await page.goto('./?activity=wrestling&hour=12')
   const world = page.locator('.gl-world .w-world')
-  for (const v of ['Property', 'Porch', 'Neighborhood']) {
-    await page.getByRole('button', { name: v, exact: true }).click()
-    await expect(world).toHaveAttribute('data-view', v.toLowerCase())
+  await expect(world).toBeVisible()
+  const auto = await world.getAttribute('data-view')
+  for (const v of ['Property', 'Porch', 'Neighborhood', 'Automatic']) {
+    await page.locator('[data-shortcut="settings"]:visible').first().click()
+    await page.getByRole('group', { name: 'Neighborhood view' }).getByRole('button', { name: v }).click()
+    await nav(page, 'Today').click()
+    await expect(world).toHaveAttribute('data-view', v === 'Automatic' ? auto : v.toLowerCase())
     // Two copies exist only while it fades; then just one
     await expect(world.locator('svg.w-layer')).toHaveCount(1, { timeout: 6000 })
   }
@@ -584,11 +609,9 @@ test('the world follows the season, the light and the weather, and so does the i
 })
 
 test('the appearance choice overrides the sun, and is remembered', async ({ page }) => {
-  await page.goto('./?hour=12#recipes')
+  await page.goto('./?hour=12#settings')
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'day')
-  const btn = page.locator('.topbar-appearance')
-  await btn.click()   // auto → day
-  await btn.click()   // → night
+  await page.getByRole('group', { name: 'Appearance' }).getByRole('button', { name: 'Night' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'night')
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'night')
@@ -629,17 +652,10 @@ test('reduced motion stills the world without emptying it', async ({ page }) => 
   expect(await world.locator('.w-sway').first().evaluate(el => getComputedStyle(el).animationName)).toBe('none')
 })
 
-test('the scene switcher stays on the picture and the navigation fits the viewport', async ({ page }) => {
+test('the navigation and the Add button fit the viewport', async ({ page }) => {
   await page.goto('./?weather=snow&season=winter&hour=12')
-  const view = page.getByRole('group', { name: 'Choose a view of the neighborhood' })
-  const scene = await page.locator('.gl-world').boundingBox()
-  const bounds = await view.boundingBox()
-  expect(bounds.y).toBeGreaterThanOrEqual(scene.y)
-  expect(bounds.y + bounds.height).toBeLessThanOrEqual(scene.y + scene.height)
-  await view.getByRole('button', { name: 'Property' }).click()
-  await expect(page.locator('.gl-world .w-world')).toHaveAttribute('data-view', 'property')
   const labels = page.locator('.bottom-nav .nav-label')
-  await expect(labels).toHaveCount(TABS.length)
+  await expect(labels).toHaveCount(TABS.length + 1)
   for (const label of await labels.all()) await expect(label).toBeInViewport({ ratio: 1 })
 })
 
@@ -665,28 +681,101 @@ test('day details show events even when opened before the calendar arrives', asy
   await expect(day).toContainText('Soccer Practice', { timeout: 10000 })
 })
 
-test('the planning sheet holds what would crowd the picture', async ({ page }) => {
+test('the details sheet holds what would crowd the picture', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('.gl-sheet')).toHaveCount(0)
-  await page.getByRole('button', { name: /Plan/ }).first().click()
-  const sheet = page.getByRole('dialog', { name: 'Planning' })
+  await openDetails(page)
+  const sheet = page.getByRole('dialog', { name: 'Today in detail' })
   await expect(sheet).toBeVisible()
-  await expect(sheet.getByText('Getting ready', { exact: true })).toBeVisible()
-  await expect(sheet.getByText('Family Bulletin')).toBeVisible()
-  await sheet.getByRole('button', { name: 'Close planning' }).click()
+  await expect(sheet.locator('.gl-dinner')).toBeVisible()
+  await sheet.getByRole('button', { name: 'Close details' }).click()
   await expect(sheet).toHaveCount(0)
 })
 
-test('the grocery add on At a Glance puts an item on the shopping list', async ({ page }) => {
+test('Add puts a grocery on the shopping list, even one already on screen', async ({ page }) => {
+  await stuff(page, 'Shopping')
+  const names = () => page.locator('.as-shopping .sh-name').allInnerTexts().then(l => l.map(x => x.trim()))
+  await expect.poll(names, { timeout: 15000 }).toContain('Milk')
+  await page.locator('.bottom-nav .nav-add').click()
+  const add = page.getByRole('dialog', { name: 'Add' })
+  await expect(add.getByRole('button', { name: 'Grocery' })).toHaveAttribute('aria-pressed', 'true') // the list that's open
+  await add.getByLabel('Grocery item').fill('Oranges')
+  await add.getByLabel('Grocery item').press('Enter')
+  await expect(add.getByRole('status')).toContainText('Added Oranges')
+  await page.keyboard.press('Escape')
+  await expect.poll(names).toContain('Oranges')
+})
+
+test('Add makes a to-do with a person and a day, and the list shows it', async ({ page }) => {
   await page.goto('./')
-  const box = page.getByLabel('Add to groceries')
-  await expect(box).toBeVisible()
-  await box.fill('Oranges')
-  await box.press('Enter')
-  await expect(page.getByRole('status').filter({ hasText: 'Added Oranges' })).toBeVisible()
-  await page.goto('./#unwind')
-  await page.getByRole('button', { name: 'Shopping', exact: true }).click()
-  await expect.poll(() => page.locator('.as-shopping .sh-name').allInnerTexts().then(l => l.map(s => s.trim()))).toContain('Oranges')
+  await page.locator('.bottom-nav .nav-add').click()
+  const add = page.getByRole('dialog', { name: 'Add' })
+  await add.getByRole('button', { name: 'To-do' }).click()
+  await add.getByLabel('To-do', { exact: true }).fill('Return library books')
+  await add.getByRole('group', { name: 'Who' }).getByRole('button', { name: 'Nova' }).click()
+  await add.getByRole('group', { name: 'When' }).getByRole('button', { name: 'Today' }).click()
+  await add.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(add).toHaveCount(0)
+  await nav(page, 'Lists').click()
+  await expect(page.getByRole('button', { name: 'Done: Return library books' })).toHaveCount(1)
+})
+
+test('Add opens on what fits the screen, and reaches dinner, notes and the rest', async ({ page }) => {
+  const add = page.getByRole('dialog', { name: 'Add' })
+  const open = async (hash, kind) => {
+    await page.goto(`./${hash}`)
+    await page.locator('.bottom-nav .nav-add').click()
+    await expect(add.getByRole('button', { name: kind, exact: true })).toHaveAttribute('aria-pressed', 'true')
+  }
+  await open('#week', 'Dinner')
+  await add.getByRole('group', { name: 'Which night' }).getByRole('button').nth(2).click()
+  const picker = page.getByRole('dialog', { name: /dinner$/ })
+  await expect(picker).toBeVisible()
+  const meal = (await picker.locator('.wp-pick-list .rc-item-title').first().innerText()).trim()
+  await picker.locator('.wp-pick-list .rc-item').first().click()
+  await expect(picker).toHaveCount(0)
+  await expect(page.locator('.wp-day', { hasText: meal }).first()).toBeVisible()
+  await open('#family', 'Note')
+  await add.getByRole('button', { name: 'Write a note' }).click()
+  const note = page.getByRole('dialog', { name: 'Post to the Bulletin' })
+  await note.getByPlaceholder("What's the news?").fill('Added from the Add button')
+  await note.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(page.locator('.gl-note-text', { hasText: 'Added from the Add button' })).toHaveCount(1)
+  for (const [name, check] of [['Family vote', () => page.getByRole('dialog')], ['Wishlist idea', () => page.locator('.wishlist-panel').first()], ['Paste something to file', () => page.locator('.as-inbox')]]) {
+    await open('', 'Grocery')
+    await add.getByRole('button', { name: 'Something else…' }).click()
+    await add.getByRole('button', { name }).click()
+    await expect(check().first()).toBeVisible()
+  }
+})
+
+test('the week shows each day’s events with its dinner, and tells planned from not', async ({ page }) => {
+  await page.goto('./#week')
+  const days = page.locator('.wp-day')
+  await expect(days).toHaveCount(7)
+  await expect(page.locator('.wk-event').first()).toBeVisible({ timeout: 15000 })
+  await expect(days.locator('.wp-meal')).toHaveCount(7)
+  await page.locator('.wk-event').first().click()
+  await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.locator('.wk-open').nth(1).click()
+  await expect(page.getByRole('dialog', { name: 'Day details' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.goto('./?now=2027-02-10T07:00:00#week')
+  await expect(page.locator('.wp-day .wp-empty').first()).toHaveText('Not planned yet')
+})
+
+test('an event that has finished is marked done on the week', async ({ page }) => {
+  await page.goto('./?now=2026-12-24T23:30:00#week')
+  await expect(page.locator('.wp-day.is-today .wk-event.is-done').first()).toContainText('Done', { timeout: 15000 })
+})
+
+test('a recipe opened from the week closes back to it', async ({ page }) => {
+  await page.goto('./#week')
+  await page.locator('.wp-day button.wp-meal-name').first().click()
+  await expect(page.locator('.rc-detail-body')).toBeVisible()
+  await page.locator('.rc-back').click()
+  await expect(page.locator('.wp-day')).toHaveCount(7)
 })
 
 test('on a phone the scene is a small banner over a scrolling column', async ({ page }, info) => {
@@ -697,8 +786,8 @@ test('on a phone the scene is a small banner over a scrolling column', async ({ 
   expect(world.height).toBeLessThan(viewport.height * 0.45)
   await expect(page.locator('.cw-date')).toBeHidden()              // no prominent date on a phone
   await expect(page.locator('.gl-outlook')).toBeAttached()
-  await page.getByRole('button', { name: /Plan/ }).first().click()
-  await expect(page.getByRole('dialog', { name: 'Planning' })).toBeVisible()
+  await openDetails(page)
+  await expect(page.getByRole('dialog', { name: 'Today in detail' })).toBeVisible()
 })
 
 test('the screensaver is the same world, closer, with only the quiet information', async ({ page }, info) => {
@@ -751,8 +840,7 @@ test('weather drifts through the screensaver only when there is weather', async 
 // ── And Stuff: the Inbox and Household Reference ──
 test('the Inbox reads a pasted announcement, shows what it found, and files only what is approved', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full workspace is a kiosk layout')
-  await page.goto('./#unwind')
-  await page.getByRole('button', { name: /^Inbox/ }).click()
+  await stuff(page, 'Inbox')
   const inbox = page.locator('.as-inbox')
   await expect(inbox.getByText('Valley Classic schedule')).toBeVisible()
   await inbox.getByRole('button', { name: 'Review', exact: true }).click()
@@ -780,12 +868,11 @@ test('the Inbox reads a pasted announcement, shows what it found, and files only
 
 test('the Inbox keeps a pasted note, and household reference can be added and searched', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full workspace is a kiosk layout')
-  await page.goto('./#unwind')
-  await page.getByRole('button', { name: /^Inbox/ }).click()
+  await stuff(page, 'Inbox')
   await page.getByLabel('Paste text here').fill('Remember to ask Grandma about the holiday dinner')
   await page.getByRole('button', { name: 'Add to Inbox' }).click()
   await expect(page.getByText('Added to the Inbox')).toBeVisible()
-  await page.getByRole('button', { name: 'Reference', exact: true }).click()
+  await section(page, 'House file').click()
   const ref = page.locator('.as-reference')
   await expect(ref.getByText('Dishwasher')).toBeVisible()
   await ref.getByLabel('Search the household reference').fill('agreeable')
@@ -798,8 +885,8 @@ test('the Inbox keeps a pasted note, and household reference can be added and se
 
 test('the four kinds of household work filter the task list', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'the full workspace is a kiosk layout')
-  await page.goto('./#unwind')
-  await page.getByRole('button', { name: 'Household', exact: true }).click()
+  await page.goto('./#lists')
+  await page.getByRole('button', { name: 'To-dos', exact: true }).click()
   const hh = page.locator('.as-household')
   for (const k of ['Responsibilities', 'Projects', 'Maintenance', 'Someday']) await expect(hh.locator('.as-chip', { hasText: new RegExp(`^${k}`) })).toBeVisible()
   await hh.locator('.as-chip', { hasText: /^Someday/ }).click()
@@ -842,24 +929,24 @@ test('Wrestling says what is left to do for a tournament, and points announcemen
   await page.goto('./#wrestling')
   await expect(page.locator('.wr-prep')).toBeVisible()
   await page.getByRole('button', { name: /Add an announcement/ }).click()
-  await expect(nav(page, 'And Stuff')).toHaveClass(/active/)
+  await expect(section(page, 'Inbox')).toHaveClass(/is-on/)
   await expect(page.locator('.as-inbox')).toBeVisible()
 })
 
 // The fluid-and-readable rule: every tab fits every screen shape, with no
 // sideways scrolling, and the hero's button is never cut off
-test('every tab fits sizes from a small phone to a wall screen', async ({ page }, info) => {
+test('every screen fits sizes from a small phone to a wall screen', async ({ page }, info) => {
   test.skip(info.project.name !== 'kiosk', 'sets its own sizes')
-  test.setTimeout(120_000) // 6 tabs at 8 sizes
+  test.setTimeout(240_000) // 12 screens at 8 sizes
   const sizes = [[1920, 1080], [1536, 864], [1366, 768], [1280, 720], [1024, 768], [768, 1024], [412, 915], [360, 640]]
   for (const [w, h] of sizes) {
     await page.setViewportSize({ width: w, height: h })
-    for (const [label, hash] of TABS) {
+    for (const hash of SCREENS) {
       await page.goto(`./${hash}`)
       await expect(page.locator('.page-slot.active')).toBeVisible()
       await page.waitForTimeout(250)
       const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
-      expect(over, `${label} at ${w}×${h} scrolls sideways`).toBeLessThanOrEqual(1)
+      expect(over, `${hash || 'Today'} at ${w}×${h} scrolls sideways`).toBeLessThanOrEqual(1)
     }
     // At a Glance on a wall screen: the scene is most of the page, and nothing scrolls
     if (w > h && w >= 1280) {
@@ -897,19 +984,14 @@ test('on collection day the bins are drawn in front of the house and its plantin
   }
 })
 
-test('the Bulletin shortcut opens the board, from At a Glance and from another tab', async ({ page }) => {
-  for (const start of ['', '#recipes']) {
-    await page.goto(start || './')
-    await page.locator('[data-shortcut="mailbox"]:visible').first().click()
-    await expect(page.getByRole('dialog', { name: 'Planning' })).toBeVisible()
-    await expect(page.locator('.gl-sheet .gl-bulletin')).toBeInViewport()
-    await page.getByRole('button', { name: 'Close planning' }).click()
-  }
+test('the notes and votes are one tap from Today', async ({ page }) => {
+  await page.goto('./')
+  await nav(page, 'Family').click()
+  await expect(page.locator('.family-page .gl-bulletin')).toBeInViewport()
 })
 
 test('Tonight’s Pick is shown in full, not squashed to its heading', async ({ page }) => {
-  await page.goto('?hour=17#unwind')
-  await page.getByRole('button', { name: /^Unwind/ }).click()
+  await page.goto('?hour=17#watch')
   const card = page.locator('.un-pick-card').first()
   await expect(card.getByRole('button', { name: 'Something Else' })).toBeVisible()
   const hidden = await card.evaluate(el => el.scrollHeight - el.clientHeight)
@@ -924,7 +1006,7 @@ test("today's events are named on At a Glance, and an unplanned dinner asks to b
   // The test data plans nothing this far out
   await page.goto('?now=2027-02-10T07:00:00')
   await page.getByRole('button', { name: /Pick dinner/ }).click()
-  await expect(nav(page, 'Recipes')).toHaveClass(/active/)
+  await expect(nav(page, 'Week')).toHaveClass(/active/)
 })
 
 test('every item behind the attention count can be reached', async ({ page }) => {

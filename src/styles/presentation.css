@@ -147,3 +147,11 @@ button:enabled:active { filter: brightness(.92); }
 :root .out-dot { width: var(--tap); height: var(--tap); }
 :root :is(.hh-check, .out-card-skip)::after { content: ''; position: absolute; inset: calc(50% - 20px); }
 :root .hh-check { position: relative; }
+
+/* Rows and buttons that act must be a finger tall wherever they appear */
+.gl-btn, .gl-coming-row.glance-tappable, .gl-rec.glance-tappable, .gl-attn.glance-tappable, .gl-row.glance-tappable,
+.gl-attn-head, .gl-countdown.glance-tappable, .gl-dinner-name.glance-tappable, .gl-focus, .rf-title, .un-vote, .wk-below button { min-height: var(--tap); }
+.out-card-skip { min-width: var(--tap); min-height: var(--tap); }
+.gl-who, .as-poster { font-size: max(12.5px, 1em); }
+.gl-stage .gl-od { min-height: var(--tap); }
+.as-page span.as-poster.is-blank { font-size: max(12.5px, 1em); }
