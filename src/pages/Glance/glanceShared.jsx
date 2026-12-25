@@ -1,8 +1,10 @@
+import { isMine } from '../../family/add'
+import { getMe } from '../../family/device'
 import { useEffect } from 'react'
 import useAutoFit from '../../hooks/useAutoFit'
 import Icon from '../../components/Icon/Icon'
 import WeatherIcon from '../../components/WeatherIcon/WeatherIcon'
-import { countdownLabel, shortTime } from '../../utils/calendar'
+import { countdownLabel, shortTime, dateParts } from '../../utils/calendar'
 import { goTo } from '../../utils/intents'
 import { isStale, asOfLabel } from '../../utils/freshness'
 
@@ -105,7 +107,7 @@ export function DayModal({ day, onOpenEvent, onClose }) {
         <div className="gl-day-list">
           {day.events.length === 0 && <div className="gl-muted">Nothing on the calendar</div>}
           {day.events.map((ev, i) => (
-            <div key={i} className={`gl-day-row glance-tappable${ev.major ? ' is-major' : ''}${ev.routine ? ' is-routine' : ''}`} {...tapProps(() => onOpenEvent(ev))}>
+            <div key={i} className={`gl-day-row glance-tappable${isMine(ev, getMe()) ? ' is-mine' : ''}${ev.major ? ' is-major' : ''}${ev.routine ? ' is-routine' : ''}`} {...tapProps(() => onOpenEvent(ev))}>
               <span className="gl-day-time">{ev.time ? shortTime(ev.time) : 'All day'}</span>
               <span className="gl-day-title"><Who name={ev.person} />{ev.title}</span>
               {ev.leave && <span className="gl-leave">Leave {ev.leave}</span>}
@@ -114,6 +116,11 @@ export function DayModal({ day, onOpenEvent, onClose }) {
         </div>
         {day.dinner && <div className="gl-day-extra"><Icon name="utensils" size="1em" /> Dinner: <b>{day.dinner}</b></div>}
         {day.plan && <div className="gl-day-extra"><Icon name="mountain" size="1em" /> Plan: <b>{day.plan}</b></div>}
+        {day.date >= dateParts(new Date()) && (
+          <button className="gl-link-btn" onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('fh-add', { detail: { date: day.date } })) }}>
+            <Icon name="plus" size="1em" /> Add to this day
+          </button>
+        )}
         {day.openSunday && (
           <button className="gl-link-btn" onClick={() => { onClose(); goTo('outings', 'plan-sunday') }}>
             <Icon name="sparkle" size="1em" /> Looks open — plan an adventure

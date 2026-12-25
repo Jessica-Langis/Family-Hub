@@ -1,3 +1,4 @@
+import { getMe } from '../../family/device'
 import { PEOPLE } from '../../family/household'
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../../components/Icon/Icon'
@@ -39,6 +40,8 @@ const kindIcon = k => (NOTE_KINDS.find(n => n.value === k) || NOTE_KINDS[0]).ico
 const yes = v => /^(yes|true|1)$/i.test(String(v || ''))
 const VOTER_KEY = 'fh_voter'
 const lastVoter = () => { try { return localStorage.getItem(VOTER_KEY) || '' } catch { return '' } }
+// Whoever this device belongs to; on a shared one, whoever acted last
+const me = () => getMe() || lastVoter()
 const rememberVoter = v => { try { localStorage.setItem(VOTER_KEY, v) } catch { /* private mode */ } }
 
 // Votes are stored as "Ava=2;Mia=0" (name = option number)
@@ -179,7 +182,7 @@ function NoteModal({ note, onClose, onEdit, onChanged }) {
 // ── Post or edit a note ──
 export function NoteForm({ note, onClose, onSaved }) {
   const isNew = !note.row
-  const [f, setF] = useState({ who: note.who || lastVoter(), kind: note.kind || 'Note', text: note.text || '', pinned: yes(note.pinned), expires: note.expires || '' })
+  const [f, setF] = useState({ who: note.who || me(), kind: note.kind || 'Note', text: note.text || '', pinned: yes(note.pinned), expires: note.expires || '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   // One request ID while the form is open: a second press of Post after a
@@ -223,7 +226,7 @@ export function NoteForm({ note, onClose, onSaved }) {
 const POLL_KINDS = ['Dinner', 'Movie', 'Show', 'Game', 'Activity', 'Outing', 'Restaurant']
 // Also used by And Stuff's Unwind (one voting system, shared)
 export function PollForm({ onClose, onSave, initial = {} }) {
-  const [f, setF] = useState({ question: initial.question || '', kind: initial.kind || '', options: initial.options?.length ? [...initial.options, ...(initial.options.length < 2 ? [''] : [])] : ['', ''], createdBy: lastVoter(), closes: '' })
+  const [f, setF] = useState({ question: initial.question || '', kind: initial.kind || '', options: initial.options?.length ? [...initial.options, ...(initial.options.length < 2 ? [''] : [])] : ['', ''], createdBy: me(), closes: '' })
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   const opts = f.options.map(o => o.trim()).filter(Boolean)
   const ok = f.question.trim() && opts.length >= 2
@@ -253,7 +256,7 @@ export function PollForm({ onClose, onSave, initial = {} }) {
 
 // ── Vote ──
 export function PollModal({ poll, onClose, onVote, onCloseVote, onDelete }) {
-  const [who, setWho] = useState(lastVoter())
+  const [who, setWho] = useState(me)
   const opts = pollOptions(poll), votes = parseVotes(poll.votes)
   const { counts, leaders } = pollLeader(poll)
   const closed = /closed/i.test(poll.status)

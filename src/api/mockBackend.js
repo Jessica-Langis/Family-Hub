@@ -423,6 +423,13 @@ function hubWrite(type, action, fields) {
   return { error: 'unknown action: ' + action }
 }
 
+const addedEvents = [] // events added during this visit
+const clockTime = t => {
+  if (!t) return null
+  const [h, m] = t.split(':').map(Number)
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
+}
+
 function buildUpcoming(numDays) {
   const days = []
   for (let i = 0; i < numDays; i++) {
@@ -434,7 +441,7 @@ function buildUpcoming(numDays) {
       endTime:   t.endTime || null,
       isAllDay:  t.isAllDay,
     }))
-    days.push({ date: daysFromToday(i), events })
+    days.push({ date: daysFromToday(i), events: [...events, ...addedEvents.filter(e => e.date === daysFromToday(i))] })
   }
   return days
 }
@@ -486,6 +493,10 @@ function postWrite(base, fields) {
   const action = fields.action || ''
 
   if (base === 'mock://chores') {
+    if (type === 'calendar_event' && action === 'add') {
+      addedEvents.push({ date: fields.date, id: `added-${addedEvents.length + 1}`, summary: fields.title, location: '', startTime: clockTime(fields.start), endTime: clockTime(fields.end), isAllDay: !fields.start })
+      return { status: 'ok' }
+    }
     if (type === 'grocery') {
       const item = String(fields.item || '').trim()
       if (!item) return { error: 'item needed' }

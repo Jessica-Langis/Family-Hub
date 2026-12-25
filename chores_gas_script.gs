@@ -2124,6 +2124,12 @@ function postWrite(p, type, action) {
     catch (err) { return serverError_(err, 'grocery write error'); }
   }
 
+  // ── CALENDAR EVENT (the Add button) ──
+  if (type === 'calendar_event' && action === 'add') {
+    try { return json(addCalendarEvent_(p)); }
+    catch (err) { return serverError_(err, 'calendar write error'); }
+  }
+
   // ── HUB TABLES ──
   if (HUB_TABLES.hasOwnProperty(type)) {
     try { return json(hubWrite(type, action, p)); }
@@ -2159,6 +2165,40 @@ function postWrite(p, type, action) {
   }
 
   return json({ error: 'unhandled: ' + type + '/' + action });
+}
+
+// A new event on the family calendar. date is yyyy-MM-dd; start and end are
+// HH:mm in the script's time zone. No start = all day. No end = one hour.
+function addCalendarEvent_(p) {
+  var title = String(p.title || '').trim().slice(0, 200);
+  var date = String(p.date || '');
+  var start = String(p.start || ''), end = String(p.end || '');
+  var TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+  // Date.UTC is only used for calendar arithmetic, so no time zone applies
+  var parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  var at = parts ? Date.UTC(+parts[1], +parts[2] - 1, +parts[3]) : NaN;
+  if (!title) return { error: 'Give the event a title' };
+  if (isNaN(at) || new Date(at).toISOString().slice(0, 10) !== date) return { error: 'Pick a date' };
+  if (start && !TIME.test(start)) return { error: 'That start time isn’t a time' };
+  if (end && (!start || !TIME.test(end) || end <= start)) return { error: 'The end must be after the start' };
+  var nextDay = new Date(at + 864e5).toISOString().slice(0, 10);
+  var event = { summary: title };
+  if (!start) {
+    event.start = { date: date };
+    event.end = { date: nextDay };
+  } else {
+    var tz = Session.getScriptTimeZone();
+    var endDate = date;
+    if (!end) {
+      var hour = +start.slice(0, 2) + 1;
+      if (hour === 24) endDate = nextDay;
+      end = ('0' + (hour % 24)).slice(-2) + start.slice(2);
+    }
+    event.start = { dateTime: date + 'T' + start + ':00', timeZone: tz };
+    event.end = { dateTime: endDate + 'T' + end + ':00', timeZone: tz };
+  }
+  var made = Calendar.Events.insert(event, CALENDAR_ID);
+  return { status: 'ok', id: made && made.id || '' };
 }
 
 function listMyCalendars() {

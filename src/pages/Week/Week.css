@@ -1,3 +1,5 @@
+/* Your own events on a personal device; everyone's stay listed */
+.wk-event.is-mine, .gl-day-row.is-mine { box-shadow: inset 3px 0 0 var(--accent); }
 /* ── This week: one row per day, events then dinner ── */
 .is-week .wp-day { grid-template-columns: 4.6em minmax(0, 1fr) auto; align-items: start; row-gap: 6px; }
 .is-week .wp-when { grid-row: 1 / span 2; }

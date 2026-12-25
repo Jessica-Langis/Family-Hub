@@ -1,3 +1,5 @@
+import { useIntent } from '../../utils/intents'
+import { getMe } from '../../family/device'
 import { PEOPLE } from '../../family/household'
 import { useMemo, useState } from 'react'
 import WishlistPanel from '../../components/WishlistPanel/WishlistPanel'
@@ -20,6 +22,13 @@ const lists = () => PEOPLE.map(name => ({ name, type: `${name.toLowerCase()}_wis
 export default function Wishlists() {
   const { ctx, data } = useFamilyContext()
   const [focus, setFocus] = useState('')
+  const [adding, setAdding] = useState('') // whose "add" to open
+  // "Wishlist idea" from Add, on a device that belongs to someone
+  useIntent('wishlists', intent => {
+    if (intent !== 'add') return false
+    setFocus(getMe()); setAdding(getMe())
+    return true
+  })
   const occasions = useMemo(() => {
     const seen = new Set(), out = []
     for (const e of ctx.events) {
@@ -51,7 +60,7 @@ export default function Wishlists() {
       <div className="wishlists-content" data-focus={focus || undefined}>
         {lists().map(p => (
           <div key={p.type} className={`wishlists-cell${focus === p.name ? ' is-focus' : ''}`}>
-            <WishlistPanel type={p.type} person={p.name} />
+            <WishlistPanel type={p.type} person={p.name} autoAdd={adding === p.name} onAutoAdded={() => setAdding('')} />
           </div>
         ))}
       </div>

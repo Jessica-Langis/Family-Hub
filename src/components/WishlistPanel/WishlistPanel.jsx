@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import Panel, { PanelHeader } from '../Panel/Panel'
 import AsOf from '../AsOf/AsOf'
 import { SCRIPTS, getList, requestId } from '../../api/scripts'
@@ -13,7 +13,7 @@ import EmptyState from '../EmptyState/EmptyState'
 // mia_wishlist / mom_wishlist / dad_wishlist types on the shared CHORES
 // script (one sheet tab per person). Full add / edit / delete.
 // `person` (e.g. "Ava") titles the tile and colors it via data-person.
-export default function WishlistPanel({ type, person }) {
+export default function WishlistPanel({ type, person, autoAdd = false, onAutoAdded }) {
   const title = person ? `${person}'s Wishlist` : 'Wishlist'
   // A failed load keeps the list showing (never "nothing on the list")
   const fetchItems = useCallback(() => getList(`${SCRIPTS.CHORES}?type=${type}`), [type])
@@ -27,6 +27,12 @@ export default function WishlistPanel({ type, person }) {
   // One request ID per wish being added: Add pressed twice, or a retry
   // after a slow save, adds it once
   const [addRid, setAddRid]   = useState(requestId)
+
+  useEffect(() => {
+    if (!autoAdd) return
+    setShowAdd(true)
+    onAutoAdded?.()
+  }, [autoAdd, onAutoAdded])
 
   // Sends one change; throws (a SaveError) if the sheet refused it or it
   // couldn't be sent

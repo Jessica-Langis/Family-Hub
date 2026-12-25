@@ -556,3 +556,38 @@ describe('household profile: access and incomplete setup', () => {
     expect(gas.get({ type: 'household' })).toMatchObject({ peopleFrom: 'tabs', outingStarters: null, packing: null })
   })
 })
+
+describe('adding a calendar event', () => {
+  const setup = () => {
+    const gas = fakeAppsScript({ sheets: {} })
+    gas.run('var made = []; Calendar = { Events: { insert: function (e) { made.push(e); return { id: "ev" + made.length } } } }')
+    return { gas, made: () => JSON.parse(gas.run('JSON.stringify(made)')), add: f => gas.post({ type: 'calendar_event', action: 'add', title: 'Dentist', date: '2027-03-31', ...f }) }
+  }
+
+  it('makes an all-day event, or a timed one an hour long, or to the end given', () => {
+    const t = setup()
+    t.add({}); t.add({ start: '15:30' }); t.add({ start: '09:00', end: '11:15' }); t.add({ start: '23:30' })
+    const [allDay, hour, range, late] = t.made()
+    expect([allDay.start, allDay.end]).toEqual([{ date: '2027-03-31' }, { date: '2027-04-01' }])
+    expect([hour.start.dateTime, hour.end.dateTime]).toEqual(['2027-03-31T15:30:00', '2027-03-31T16:30:00'])
+    expect(range.end.dateTime).toBe('2027-03-31T11:15:00')
+    expect(late.end.dateTime).toBe('2027-04-01T00:30:00')
+    expect(hour.start.timeZone).toBeTruthy()
+  })
+
+  it('refuses what it can’t make, and writes nothing', () => {
+    const t = setup()
+    for (const bad of [{ title: ' ' }, { date: '2027-02-30' }, { date: 'soon' }, { start: '25:00' }, { end: '10:00' }, { start: '10:00', end: '09:00' }]) {
+      expect(t.add(bad).error).toBeTruthy()
+    }
+    expect(t.made()).toEqual([])
+  })
+
+  it('adds a repeated send once, and needs a session', () => {
+    const t = setup()
+    t.add({ rid: 'same' }); t.add({ rid: 'same' })
+    expect(t.made()).toHaveLength(1)
+    expect(t.add({ session: 'nope' })).toMatchObject({ authRequired: true })
+    expect(t.made()).toHaveLength(1)
+  })
+})
