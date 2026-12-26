@@ -15,6 +15,7 @@ import { CATEGORIES, categorize, STORE_SUGGESTIONS, shoppingItems, recentlyBough
 import { Section } from './unwindShared'
 import { addGrocery } from './quickAdd'
 import { removeLater, useHidden } from '../../api/undo'
+import useCompact from '../../hooks/useCompact'
 
 // ── Shopping: the family's list, beyond groceries ──────────────────────
 // Type an item and press Enter ("2 milk" sets the amount too). Items file
@@ -39,6 +40,9 @@ export default function Shopping() {
   const [fromRecipes, setFromRecipes] = useState(false)
   const [presetRecipe, setPresetRecipe] = useState('')
   const [mode, setMode] = useState(false)
+  // A phone keeps the filters behind one button and bought things folded
+  const compact = useCompact()
+  const [filtering, setFiltering] = useState(false)
   const meta = useHubTable('shopping', { key: 'item' })
   const inputRef = useRef(null)
 
@@ -99,13 +103,15 @@ export default function Shopping() {
       {!big && <button className="as-x" aria-label={`Remove ${i.name}`} onClick={() => remove(i)}><Icon name="x" size="0.9em" /></button>}
     </div>
   )
-  const groups = CATEGORIES.map(c => [c, shown.filter(i => i.category === c).sort((a, b) => a.purchased - b.purchased || a.name.localeCompare(b.name))]).filter(([, l]) => l.length)
+  const filterLabel = [cat, store].filter(Boolean).join(' · ')
+  const groups = CATEGORIES.map(c => [c, shown.filter(i => i.category === c && !(compact && i.purchased)).sort((a, b) => a.purchased - b.purchased || a.name.localeCompare(b.name))]).filter(([, l]) => l.length)
 
   return (
     <Panel className="as-panel as-shopping">
       <PanelHeader title="Shopping" badge={items.length ? `${items.length - bought.length} to get` : null}
         note={<AsOf source="shopping" at={meta.loadedAt} />}
         actions={<>
+          {compact && <button className="add-btn" aria-expanded={filtering} onClick={() => setFiltering(f => !f)}><Icon name="list" size="1em" /> {filterLabel || 'Filter'}</button>}
           <button className="add-btn" onClick={() => setFromRecipes(true)} title="Add ingredients from recipes"><Icon name="utensils" size="1em" /> Recipes</button>
           <button className="add-btn sh-mode-btn" onClick={() => setMode(true)} disabled={!items.length}><Icon name="basket" size="1em" /> Shop</button>
         </>} />
@@ -113,7 +119,7 @@ export default function Shopping() {
         <Icon name="plus" size="1em" />
         <input ref={inputRef} className="as-input" placeholder="Quick add — e.g. 2 milk" value={quick} onChange={e => setQuick(e.target.value)} aria-label="Quick add" />
       </form>
-      <div className="as-filters" role="group" aria-label="Show">
+      {(!compact || filtering) && <div className="as-filters" role="group" aria-label="Show">
         <button className={`as-chip${!cat ? ' is-on' : ''}`} onClick={() => setCat('')}>All</button>
         {CATEGORIES.map(c => <button key={c} className={`as-chip${cat === c ? ' is-on' : ''}`} onClick={() => setCat(cat === c ? '' : c)}>{c}</button>)}
         {stores.length > 0 && (
@@ -121,7 +127,7 @@ export default function Shopping() {
             <option value="">Any store</option>{stores.map(s => <option key={s}>{s}</option>)}
           </select>
         )}
-      </div>
+      </div>}
       <div className="as-scroll" data-fit-scroll>
         {status === 'loading' && <div className="as-empty">Loading…</div>}
         {status === 'error' && <div className="as-empty" role="alert">Couldn't load the list — <button className="gl-link-btn" onClick={meta.reload}>try again</button></div>}
@@ -129,6 +135,9 @@ export default function Shopping() {
         {groups.map(([c, list]) => (
           <Section key={c} id={`sh-${c}`} title={<><Icon name={ICON[c]} size="0.95em" /> {c}</>} count={list.filter(i => !i.purchased).length}>{list.map(i => row(i))}</Section>
         ))}
+        {compact && bought.length > 0 && (
+          <Section id="sh-bought" title="In the cart" count={bought.length} defaultOpen={false}>{bought.map(i => row(i))}</Section>
+        )}
         {bought.length > 0 && <button className="gl-link-btn" onClick={clearBought}><Icon name="check" size="1em" /> Clear {bought.length} bought</button>}
         {recent.length > 0 && (
           <Section id="sh-recent" title="Recently bought" count={recent.length} defaultOpen={false}>
@@ -136,18 +145,21 @@ export default function Shopping() {
           </Section>
         )}
       </div>
-      {editing && <ItemForm item={editing} stores={stores} onClose={() => setEditing(null)} onSave={f => { meta.upsert({ item: editing.name, ...f }); changed(); setEditing(null) }} />}
+      {editing && <ItemForm item={editing} stores={stores} onClose={() => setEditing(null)} onSave={f => { meta.upsert({ item: editing.name, ...f }); changed(); setEditing(null) }} onRemove={() => { remove(editing); setEditing(null) }} />}
       {fromRecipes && <FromRecipes initial={presetRecipe} onClose={() => { setFromRecipes(false); setPresetRecipe('') }} onList={names} onAdd={list => { list.forEach(x => add(x.name, { qty: x.qty, note: x.note, category: categorize(x.name) })); setFromRecipes(false) }} />}
       {mode && <ShoppingMode items={items} stores={stores} onToggle={toggle} onAdd={add} onClear={clearBought} onClose={() => setMode(false)} row={row} />}
     </Panel>
   )
 }
 
-function ItemForm({ item, stores, onClose, onSave }) {
+function ItemForm({ item, stores, onClose, onSave, onRemove }) {
   const [f, setF] = useState({ category: item.category, qty: item.qty || '', note: item.note || '', store: item.store || '' })
   const set = (k, v) => setF(s => ({ ...s, [k]: v }))
   return (
-    <Modal title={item.name} onClose={onClose} actions={<button className="overlay-btn submit" onClick={() => onSave(f)}>Save</button>}>
+    <Modal title={item.name} onClose={onClose} actions={<>
+      <button className="overlay-btn danger" onClick={onRemove}>Remove</button>
+      <button className="overlay-btn submit" onClick={() => onSave(f)}>Save</button>
+    </>}>
       <Field label="Category" group><Chips options={CATEGORIES} value={f.category} onChange={v => set('category', v || 'Other')} label="Category" /></Field>
       <div className="as-form-row">
         <Field label="Amount"><input className="overlay-input" value={f.qty} onChange={e => set('qty', e.target.value)} placeholder="e.g. 2, 1 lb" /></Field>

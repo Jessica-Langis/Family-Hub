@@ -15,6 +15,7 @@ import { onSaved as onSavedElsewhere, announceSaved } from '../../api/saved'
 import { announceChange } from '../../family/useFamilyData'
 import { useIntent } from '../../utils/intents'
 import { appNow } from '../../scene/sky'
+import useCompact from '../../hooks/useCompact'
 import {
   CATEGORIES, inferCategory, categoryOf, SCENE_TAGS, sceneOf, FREQUENCIES, SEASONS,
   parseSubtasks, encodeSubtasks, groupTasks, isDoneNow, LENSES, lensOf, roomOf,
@@ -41,6 +42,9 @@ export default function Household() {
   const [room, setRoom] = useState('')
   const [quick, setQuick] = useState('')
   const [editing, setEditing] = useState(null) // a task, or {} for a new one
+  // A phone keeps the kind and room filters behind one button
+  const compact = useCompact()
+  const [filtering, setFiltering] = useState(false)
   const now = appNow()
   const hidden = useHidden()
   const tasks = useMemo(() => (hidden.size ? allTasks.filter(t => !hidden.has(`chores:${t.uid}`)) : allTasks), [allTasks, hidden])
@@ -105,11 +109,14 @@ export default function Household() {
 
   return (
     <Panel className="as-panel as-household">
-      <PanelHeader title="To-dos" note={<AsOf source="chores" at={loadedAt} />} actions={<button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>} />
+      <PanelHeader title="To-dos" note={<AsOf source="chores" at={loadedAt} />} actions={<>
+        {compact && <button className="add-btn" aria-expanded={filtering} onClick={() => setFiltering(f => !f)}><Icon name="list" size="1em" /> {[lens, room].filter(Boolean).join(' · ') || 'Filter'}</button>}
+        <button className="add-btn" onClick={() => setEditing({})}><Icon name="plus" size="1em" /> Task</button>
+      </>} />
       <div className="as-filters" role="group" aria-label="Whose tasks">
         {['Everyone', ...PEOPLE, 'Anyone'].map(f => <button key={f} className={`as-chip${who === f ? ' is-on' : ''}`} data-person={PEOPLE.includes(f) ? f.toLowerCase() : undefined} onClick={() => setWho(f)}>{f}</button>)}
       </div>
-      <div className="as-filters" role="group" aria-label="Kind of work">
+      {(!compact || filtering) && <div className="as-filters" role="group" aria-label="Kind of work">
         <button className={`as-chip${!lens ? ' is-on' : ''}`} onClick={() => setLens('')}>All</button>
         {LENSES.map(l => <button key={l} className={`as-chip${lens === l ? ' is-on' : ''}`} onClick={() => setLens(lens === l ? '' : l)}>{l}{lensCounts[l] ? ` (${lensCounts[l]})` : ''}</button>)}
         {rooms.length > 0 && (
@@ -117,7 +124,7 @@ export default function Household() {
             <option value="">Any room</option>{rooms.map(r => <option key={r}>{r}</option>)}
           </select>
         )}
-      </div>
+      </div>}
       <form className="as-quick" onSubmit={addQuick}>
         <Icon name="plus" size="1em" />
         <input className="as-input" placeholder="Add a task and press Enter" value={quick} onChange={e => setQuick(e.target.value)} aria-label="New task" />
@@ -127,8 +134,8 @@ export default function Household() {
         {status === 'error' && <div className="as-empty" role="alert">Couldn't load the tasks — <button className="gl-link-btn" onClick={load}>try again</button></div>}
         {(status !== 'error' || tasks.length > 0) && <>
         <Section id="hh-due" title="Due Soon" count={groups.dueSoon.length} tone="accent" empty="Nothing pressing">{groups.dueSoon.map(row)}</Section>
-        <Section id="hh-upcoming" title="Upcoming" count={groups.upcoming.length} empty="Nothing scheduled">{groups.upcoming.map(row)}</Section>
-        <Section id="hh-someday" title="Someday" count={groups.someday.length} empty="Projects and ideas without a date go here">{groups.someday.map(row)}</Section>
+        {(!compact || groups.upcoming.length > 0) && <Section id="hh-upcoming" title="Upcoming" count={groups.upcoming.length} empty="Nothing scheduled">{groups.upcoming.map(row)}</Section>}
+        {(!compact || groups.someday.length > 0) && <Section id="hh-someday" title="Someday" count={groups.someday.length} empty="Projects and ideas without a date go here">{groups.someday.map(row)}</Section>}
         <Section id="hh-recurring" title="Recurring" count={groups.recurring.length} defaultOpen={false} empty="No repeating tasks">{groups.recurring.map(row)}</Section>
         <Section id="hh-done" title="Completed" count={groups.completed.length} defaultOpen={false} empty="Nothing finished yet">{groups.completed.slice(0, 40).map(row)}</Section>
         </>}

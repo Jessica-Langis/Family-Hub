@@ -34,6 +34,11 @@ export const SECTIONS = {
   settings: ['settings', 'inbox', 'reference'],
 }
 
+// The screen a place opens on (a screen inside it goes back there)
+export const rootOf = route => PLACES.find(p => p.id === ROUTES[route].place)?.route || 'settings'
+// How far down the ladder a screen is: Today, a place, a screen inside one
+export const depthOf = route => (route === 'glance' ? 0 : route === rootOf(route) ? 1 : 2)
+
 export const placeLabel = place => PLACES.find(p => p.id === place)?.label || (place === 'settings' ? 'Settings' : '')
 
 // Old addresses and bookmarks

@@ -10,6 +10,7 @@ import {
 } from './dinnerPlan'
 import { setViewedWeek } from '../../family/viewing'
 import { useHidden } from '../../api/undo'
+import useCompact from '../../hooks/useCompact'
 
 // ── This Week: a dinner for each day ──────────────────────────────────
 // Seven days from today (‹ › step a week at a time). Each day shows its
@@ -34,6 +35,8 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
   const [plans, setPlans] = useState([])
   const [status, setStatus] = useState('loading')
   const hidden = useHidden()
+  // A phone reads the week as one agenda: a heading per day, dinner as a row
+  const compact = useCompact()
 
   // Only the newest load's answer is used: stepping weeks quickly can't
   // leave an older week's dinners showing. A failed reload keeps them.
@@ -61,19 +64,15 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
   const end = addDays(start, 6)
   const range = `${dayDate(start)} – ${dayDate(end)}`
 
+  const prev = <button className="add-btn" aria-label="Previous week" title="Previous week" onClick={() => setStart(addDays(start, -7))}>‹</button>
+  const next = <button className="add-btn" aria-label="Next week" title="Next week" onClick={() => setStart(addDays(start, 7))}>›</button>
+  const back = start !== today && <button className="add-btn" onClick={() => setStart(today)}>Today</button>
+
   return (
     <>
-      <PanelHeader
-        title="This Week"
-        badge={range}
-        actions={
-          <>
-            <button className="add-btn" aria-label="Previous week" title="Previous week" onClick={() => setStart(addDays(start, -7))}>‹</button>
-            {start !== today && <button className="add-btn" onClick={() => setStart(today)}>Today</button>}
-            <button className="add-btn" aria-label="Next week" title="Next week" onClick={() => setStart(addDays(start, 7))}>›</button>
-          </>
-        }
-      />
+      {compact
+        ? <div className="wp-nav">{prev}<span className="wp-range">{range}</span>{back}{next}</div>
+        : <PanelHeader title="This Week" badge={range} actions={<>{prev}{back}{next}</>} />}
       <div className="wp-days" data-fit-scroll>
         {status === 'loading' && <div className="rc-empty">Loading…</div>}
         {status === 'error' && <div className="rc-empty">Unavailable</div>}
@@ -81,6 +80,35 @@ export default function WeekPlanner({ recipes, iconFor, onOpen, onPick, onSpin, 
           const p = hidden.has(`dinner:${plan.date}`) ? { date: plan.date } : plan
           const recipe = recipeForPlan(p, recipes)
           const past = p.date < today
+          if (compact) {
+            const heading = (
+              <>
+                <span className="wp-dayname">{p.date === today ? 'Today' : dayName(p.date)}</span>
+                <span className="wp-date">{dayDate(p.date)}</span>
+                {onDay && <span className="wp-more" aria-hidden="true">›</span>}
+              </>
+            )
+            return (
+              <div key={p.date} className={`wp-day${p.date === today ? ' is-today' : ''}${past ? ' is-past' : ''}`}>
+                {onDay
+                  ? <button type="button" className="wp-when wp-open" onClick={() => onDay(p.date)} aria-label={`Open ${p.date}`}>{heading}</button>
+                  : <div className="wp-when">{heading}</div>}
+                {dayExtra && <div className="wp-events">{dayExtra(p.date)}</div>}
+                <div className="wp-meal">
+                  <span className="wp-kind">Dinner</span>
+                  {p.name ? (
+                    recipe
+                      ? <button className="wp-meal-name" onClick={() => onOpen(recipe)}>{p.name}</button>
+                      : <span className="wp-meal-name is-plain">{p.name}</span>
+                  ) : past ? <span className="wp-empty">Nothing was planned</span>
+                    : <button type="button" className="wp-plan" onClick={() => onPick(p.date, p)} aria-label={`Plan ${dayName(p.date)}'s dinner`}>Not planned <Icon name="plus" size="1em" /></button>}
+                  {!past && p.name && (
+                    <button type="button" className="wp-btn wp-change" onClick={() => onPick(p.date, p)} aria-label={`Change ${dayName(p.date)}'s dinner`}><Icon name="pencil" size="1em" /></button>
+                  )}
+                </div>
+              </div>
+            )
+          }
           return (
             <div key={p.date} className={`wp-day${p.date === today ? ' is-today' : ''}${past ? ' is-past' : ''}`}>
               {onDay ? (

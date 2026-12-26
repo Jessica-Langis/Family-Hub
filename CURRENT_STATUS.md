@@ -2,6 +2,12 @@
 
 The full plan, findings and acceptance criteria live in the "Home Base Phase 0: technical stabilization review" doc. This file is the short handoff.
 
+## Mobile experience refinement (branch `mobile-refinement`)
+
+Built and locally tested on 26 Dec 2026 with invented data. Not pushed, merged or published; awaiting owner review. No script or backend change.
+Phones (640px wide and under, never the wall display) get their own layout: `src/styles/phone.css`, `src/hooks/useCompact.js`, `PhoneHeader`, and Back handling in `src/utils/appHistory.js`.
+Not yet checked: a physical phone (on-screen keyboard, installed app, Back gesture), the real kiosk, real sign-in, a screen reader. A phone turned sideways still uses the wider layout.
+
 ## Usability redesign (December 2026)
 
 | Phase | State |
