@@ -41,7 +41,8 @@ export default function AddSheet({ route, date = '', onClose }) {
   // carry over: new things are for today or later.
   const [day] = useState(() => { const d = date || viewedDay(route); return d >= todayStr() ? d : '' })
   const [kind, setKind] = useState(() => kindFor(route, { lastList: lastList(), day: date }))
-  const [other, setOther] = useState(false)
+  // From Wishlists, the wishlist idea is what's wanted: don't make it a hunt
+  const [other, setOther] = useState(route === 'wishlists')
   const [form, setForm] = useState('') // '' | 'note' | 'vote' | dinner date
   const shopping = useHubTable('shopping', { key: 'item' })
   const polls = useHubTable('polls')

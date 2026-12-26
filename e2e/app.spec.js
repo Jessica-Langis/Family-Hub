@@ -54,7 +54,8 @@ test('every place opens, and the address follows', async ({ page }) => {
   await expect(page.locator('.page-slot')).toHaveCount(TABS.length)
 })
 
-test('every screen inside a place is one more tap, and keeps its place lit', async ({ page }) => {
+test('every screen inside a place is one more tap, and keeps its place lit', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'a phone reaches them from the header and the Family tiles (phone.spec.js)')
   await page.goto('./')
   const inside = { Week: ['Recipes', 'Tournaments', 'This week'], Family: ['Outings', 'Watch', 'Wishlists', 'Notes & votes'] }
   for (const [place, labels] of Object.entries(inside)) {
@@ -666,7 +667,8 @@ test('the navigation and the Add button fit the viewport', async ({ page }) => {
   for (const label of await labels.all()) await expect(label).toBeInViewport({ ratio: 1 })
 })
 
-test('the week outlook has seven days, and a day opens with its events one tap from their details', async ({ page }) => {
+test('the week outlook has seven days, and a day opens with its events one tap from their details', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the seven-day line is the wall’s; a phone has Coming up and Week (phone.spec.js)')
   await page.goto('./')
   const days = page.locator('.gl-od')
   await expect(days).toHaveCount(7)
@@ -680,7 +682,8 @@ test('the week outlook has seven days, and a day opens with its events one tap f
   await expect(page.getByRole('dialog', { name: 'Event details' })).toBeVisible()
 })
 
-test('day details show events even when opened before the calendar arrives', async ({ page }) => {
+test('day details show events even when opened before the calendar arrives', async ({ page }, info) => {
+  test.skip(info.project.name !== 'kiosk', 'the seven-day line is the wall’s; a phone has Coming up and Week (phone.spec.js)')
   await page.addInitScript(() => { window.__mockDelay = 1800 })
   await page.goto('./', { waitUntil: 'domcontentloaded' })
   await page.locator('.gl-od').nth(1).click()
@@ -792,7 +795,7 @@ test('on a phone the scene is a small banner over a scrolling column', async ({ 
   const viewport = page.viewportSize()
   expect(world.height).toBeLessThan(viewport.height * 0.45)
   await expect(page.locator('.cw-date')).toBeHidden()              // no prominent date on a phone
-  await expect(page.locator('.gl-outlook')).toBeAttached()
+  await expect(page.locator('.gl-up')).toBeAttached()                // what's coming, as a short list
   await openDetails(page)
   await expect(page.getByRole('dialog', { name: 'Today in detail' })).toBeVisible()
 })
@@ -1005,23 +1008,30 @@ test('Tonight’s Pick is shown in full, not squashed to its heading', async ({ 
   expect(hidden).toBeLessThanOrEqual(2)
 })
 
-test("today's events are named on At a Glance, and an unplanned dinner asks to be picked", async ({ page }) => {
+test("today's events are named on At a Glance, and an unplanned dinner asks to be picked", async ({ page }, info) => {
   await page.goto('?now=2026-12-24T07:00:00')
-  await expect(page.locator('.gl-od.is-today')).toContainText('Dentist Appointment')
-  // Only today counts what it could not list
-  await expect(page.locator('.gl-od:not(.is-today) .gl-od-more')).toHaveCount(0)
+  if (info.project.name === 'phone') {
+    // A phone names the next one, and keeps the whole day one tap away
+    await expect(page.locator('.gl-brief-text')).toContainText('Dentist')
+    await expect(page.locator('.gl-plan-btn')).toContainText('Today’s full schedule')
+  } else {
+    await expect(page.locator('.gl-od.is-today')).toContainText('Dentist Appointment')
+    // Only today counts what it could not list
+    await expect(page.locator('.gl-od:not(.is-today) .gl-od-more')).toHaveCount(0)
+  }
   // The test data plans nothing this far out
   await page.goto('?now=2027-02-10T07:00:00')
   await page.getByRole('button', { name: /Pick dinner/ }).click()
   await expect(nav(page, 'Week')).toHaveClass(/active/)
 })
 
-test('every item behind the attention count can be reached', async ({ page }) => {
+test('every item behind the attention count can be reached', async ({ page }, info) => {
   await page.goto('?now=2026-12-24T07:00:00')
   const chip = page.locator('.gl-plan-btn')
   // "N more" counts what Today itself isn't already showing
-  await expect(chip).toHaveText(/^\s*\d+ more\s*$/)
-  const n = Number((await chip.innerText()).match(/\d+/)[0])
+  const count = info.project.name === 'phone' ? /(\d+) more to check/ : /^\s*(\d+) more\s*$/
+  await expect(chip).toContainText(count)
+  const n = Number((await chip.innerText()).match(count)[1])
   await chip.click()
   const rest = page.locator('.gl-attention').getByRole('button', { name: /^Show \d+ more$/ })
   if (await rest.count()) await rest.click()
@@ -1250,5 +1260,5 @@ test('on a phone the screens of a place stay in reach, and only rows scroll side
   await expect(page.getByRole('button', { name: 'Scroll back' }).first()).toBeVisible()
   expect(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   await page.evaluate(() => window.scrollTo(0, 600))
-  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.section-bar').getBoundingClientRect().top))).toBe(0)
+  await expect.poll(() => page.evaluate(() => Math.round(document.querySelector('.phone-head').getBoundingClientRect().top))).toBe(0)
 })

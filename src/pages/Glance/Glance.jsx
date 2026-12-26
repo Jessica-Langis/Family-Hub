@@ -7,7 +7,8 @@ import LivingWorld from '../../scene/world/LivingWorld'
 import useWorld from '../../scene/world/useWorld'
 import { weekOutlook, briefing } from '../../family/intelligence'
 import { goTo } from '../../utils/intents'
-import { Briefing, DinnerLine, Outlook } from './Ribbon'
+import { Briefing, DinnerLine, Outlook, Upcoming } from './Ribbon'
+import useCompact from '../../hooks/useCompact'
 import NowList from './NowList'
 import { todayItems, NOW_ROWS } from '../../family/todayItems'
 import { getMe } from '../../family/device'
@@ -45,6 +46,8 @@ export default function Glance() {
   const [event, setEvent] = useState(null)
   const [selectedDate, setSelectedDate] = useState(null)
   const [planning, setPlanning] = useState(false)
+  // A phone reads Today as a briefing, top to bottom (styles/phone.css)
+  const compact = useCompact()
   const days = useMemo(() => weekOutlook({ ...ctx, dinnerPlans: data.dinners }), [ctx, data.dinners])
   const brief = useMemo(() => briefing(ctx, world.dir), [ctx, world.dir])
   // What the short list already says, so nothing is told twice
@@ -56,6 +59,7 @@ export default function Glance() {
   const onScreen = new Set(shown.map(a => a.id))
   const more = ctx.attention.filter(a => a.id !== 'due-today' && a.id !== 'overdue' && !onScreen.has(a.id)).length
   const loaded = !!status.loadedAt || !!data.calDays
+  const todayCount = ctx.events.filter(e => e.date === ctx.todayStr).length
   // Keep the open panel in sync when the calendar loads after a tap.
   const dayOpen = selectedDate && (days.find(d => d.date === selectedDate) || {
     date: selectedDate,
@@ -67,17 +71,26 @@ export default function Glance() {
   return (
     <GlanceErrorBoundary>
       <div className="gl-stage on-scene" data-ribbon={solid ? 'solid' : 'soft'} data-dominant={world.dir.dominant.id}>
+        {compact && (
+          <header className="gl-day-head">
+            <h1>{ctx.t.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h1>
+            <ShortcutLinks />
+          </header>
+        )}
+
         <div className="gl-world">
           <LivingWorld env={world.env} dir={world.dir} sky={world.sky} view={world.view} motion={world.motion} />
         </div>
 
         <header className="gl-top">
-          <div className="gl-top-left">
-            <button type="button" className="gl-brand" onClick={() => goTo('glance')}>Home Base</button>
-            <div className="gl-shortcuts">
-              <ShortcutLinks />
+          {!compact && (
+            <div className="gl-top-left">
+              <button type="button" className="gl-brand" onClick={() => goTo('glance')}>Home Base</button>
+              <div className="gl-shortcuts">
+                <ShortcutLinks />
+              </div>
             </div>
-          </div>
+          )}
           <ClockWeather size="lg" date className="gl-cw" />
         </header>
 
@@ -94,16 +107,25 @@ export default function Glance() {
             </div>
             <div className="gl-ribbon-side">
               <div className="gl-meals-alerts">
-                <DinnerLine ctx={ctx} known={Array.isArray(data.dinners)} />
+                <DinnerLine ctx={ctx} known={Array.isArray(data.dinners)} change={compact} />
               </div>
-              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)} aria-label={more > 0 ? `${more} more in Details` : 'Details'}><Icon name="list" size="1.1em" /> <span>{more > 0 ? `${more} more` : 'Details'}</span></button>
+              {!compact && <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)} aria-label={more > 0 ? `${more} more in Details` : 'Details'}><Icon name="list" size="1.1em" /> <span>{more > 0 ? `${more} more` : 'Details'}</span></button>}
             </div>
           </div>
-          <NowList ctx={ctx} data={data} onOpen={setEvent} />
-          <Outlook days={days} onDay={setSelectedDate} now={ctx.t} said={shownText} />
+          <NowList ctx={ctx} data={data} onOpen={setEvent} except={compact ? brief.text : ''} />
+          {compact ? (
+            <>
+              <button type="button" className="gl-plan-btn" onClick={() => setPlanning(true)}>
+                <Icon name="calendar" size="1.2em" />
+                <span><b>Today’s full schedule</b><small>{todayCount ? `${todayCount} on the calendar` : 'Nothing on the calendar'}{more > 0 ? ` · ${more} more to check` : ''}</small></span>
+                <Icon name="chevron" size="1em" />
+              </button>
+              <Upcoming events={ctx.events} now={ctx.t} todayStr={ctx.todayStr} headline={brief.event} onOpen={setEvent} />
+            </>
+          ) : <Outlook days={days} onDay={setSelectedDate} now={ctx.t} said={shownText} />}
         </section>
 
-        {planning && <Planning ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}
+        {planning && <Planning compact={compact} ctx={ctx} data={data} status={status} loaded={loaded} onOpen={setEvent} onDay={setSelectedDate} onClose={() => setPlanning(false)} />}
       </div>
       {event && <EventDetailModal ev={event} onClose={() => setEvent(null)} />}
       {dayOpen && <DayModal day={dayOpen} onOpenEvent={ev => { setSelectedDate(null); setEvent(ev) }} onClose={() => setSelectedDate(null)} />}

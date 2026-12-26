@@ -14,7 +14,7 @@ import { PollModal } from './Bulletin'
 // Three at most, with the thing you'd do on the row itself: tick a to-do,
 // open a vote. The rest is one tap away in Details.
 
-export default function NowList({ ctx, data, onOpen }) {
+export default function NowList({ ctx, data, onOpen, except = '' }) {
   const [me, setMeState] = useState(getMe)
   const [ticked, setTicked] = useState({}) // to-dos ticked here, kept on screen so a slip can be undone
   const [vote, setVote] = useState(null)
@@ -26,7 +26,8 @@ export default function NowList({ ctx, data, onOpen }) {
 
   // A ticked to-do is shown from what it was, so it doesn't vanish
   const chores = (data.chores || []).map(c => ticked[c.uid || c.id] || c)
-  const items = todayItems(ctx, { ...data, chores }, me)
+  // `except`: what the headline already says, so it isn't said twice
+  const items = todayItems(ctx, { ...data, chores }, me).filter(a => !except || a.text !== except)
   const rows = items.slice(0, NOW_ROWS)
   if (!rows.length) return null
 
@@ -41,6 +42,7 @@ export default function NowList({ ctx, data, onOpen }) {
 
   return (
     <div className="gl-now" role="group" aria-label="What matters now">
+      <h2 className="gl-sec">To take care of</h2>
       <ul>
         {rows.map(a => {
           const done = a.chore && !!ticked[a.chore.uid || a.chore.id]

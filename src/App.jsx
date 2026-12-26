@@ -1,5 +1,5 @@
 import { applyScreen } from './family/device'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
 import TopBar    from './components/TopBar/TopBar'
 import BottomNav from './components/BottomNav/BottomNav'
 import SectionBar from './components/SectionBar/SectionBar'
@@ -7,6 +7,9 @@ import AddSheet  from './components/AddSheet/AddSheet'
 import Screensaver from './components/Screensaver/Screensaver'
 import SaveFailed from './components/SaveFailed/SaveFailed'
 import UndoBar from './components/SaveFailed/UndoBar'
+import PhoneHeader from './components/PhoneHeader/PhoneHeader'
+import useCompact from './hooks/useCompact'
+import { showRoute, canGoBackTo } from './utils/appHistory'
 import useEnvironment from './scene/environment'
 import { requestRefresh } from './api/useStaleRefresh'
 import Unwind    from './pages/Unwind/Unwind'
@@ -17,7 +20,7 @@ import Wrestling from './pages/Wrestling/Wrestling'
 import Outings   from './pages/Outings/Outings'
 import Family    from './pages/Family/Family'
 import Settings  from './pages/Settings/Settings'
-import { ROUTES, routeFor, routeFromName } from './tabs'
+import { ROUTES, routeFor, routeFromName, rootOf, depthOf } from './tabs'
 
 const PAGES = {
   glance: Glance,
@@ -44,8 +47,13 @@ export default function App() {
   const [adding, setAdding] = useState(null) // { date } while the Add sheet is open
   const [waiting, setWaiting] = useState(0) // Inbox items to review
   useEnvironment()
+  const compact = useCompact()
+  // Where each screen was scrolled to (a phone scrolls the whole page)
+  const scrolls = useRef({})
+  const shownRoute = useRef(route)
 
   function open(next) {
+    if (next !== shownRoute.current) scrolls.current[shownRoute.current] = window.scrollY
     setRoute(next)
     setViews(v => (v[ROUTES[next].page] === next ? v : { ...v, [ROUTES[next].page]: next }))
   }
@@ -71,16 +79,27 @@ export default function App() {
     return () => window.removeEventListener('fh-add', onAdd)
   }, [])
 
-  // Keep the address in step. replaceState, not a new history entry, so
-  // the back button doesn't walk through every screen tapped. Anything
-  // else in the address (like ?season= previews) is kept.
+  // Keep the address in step, and Back predictable (utils/appHistory).
+  // Anything else in the address (like ?season= previews) is kept.
   useEffect(() => {
     const hash = route === 'glance' ? '' : `#${route}`
-    if (window.location.hash !== hash) {
-      const { pathname, search } = window.location
-      window.history.replaceState(window.history.state, '', pathname + search + hash)
-    }
+    const { pathname, search } = window.location
+    showRoute(route, depthOf(route), pathname + search + hash)
   }, [route])
+
+  // Coming back to a screen finds it where it was left
+  useLayoutEffect(() => {
+    if (shownRoute.current === route) return
+    shownRoute.current = route
+    if (compact) window.scrollTo(0, scrolls.current[route] || 0)
+  }, [route, compact])
+
+  function back() {
+    const to = window.history.state?.hbChain?.at(-1)?.route || (rootOf(route) === 'settings' ? 'glance' : rootOf(route))
+    const up = rootOf(route) === 'settings' ? to : rootOf(route)
+    if (canGoBackTo(up)) window.history.back()
+    else { scrolls.current[up] ??= 0; open(up) }
+  }
 
   // Someone typing or pasting a #address into an open app, or a quick
   // action / scene hotspot sending them somewhere (utils/intents.js)
@@ -94,8 +113,10 @@ export default function App() {
 
   return (
     <>
-      {route !== 'glance' && <TopBar route={route} />}
-      <SectionBar route={route} onOpen={open} counts={{ inbox: waiting }} />
+      {route !== 'glance' && (compact
+        ? <PhoneHeader route={route} onOpen={open} onBack={back} />
+        : <TopBar route={route} />)}
+      {(!compact || ROUTES[route].place === 'settings') && <SectionBar route={route} onOpen={open} counts={{ inbox: waiting }} />}
       <main className="main-content">
         {Object.keys(PAGES).map(key => {
           if (!views[key]) return null

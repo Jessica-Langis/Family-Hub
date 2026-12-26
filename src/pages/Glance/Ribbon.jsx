@@ -30,7 +30,7 @@ export function Briefing({ b, onOpen, onDay }) {
 
 // Tonight's dinner (tomorrow's, after 7:30); when nothing is planned, a way
 // to pick it. `known` keeps the prompt away until the plan has loaded.
-export function DinnerLine({ ctx, known }) {
+export function DinnerLine({ ctx, known, change = false }) {
   const { dinner, tc } = ctx
   const evening = tc.hour >= 19.5
   const d = evening ? dinner.tomorrow : dinner.tonight
@@ -45,11 +45,51 @@ export function DinnerLine({ ctx, known }) {
       </button>
     )
   }
-  return (
+  const chip = (
     <button type="button" className="gl-chip gl-dinner-chip" onClick={() => goTo('recipes', d.mealId ? `open:${d.mealId}` : 'week')}>
       <Icon name="utensils" size="1.1em" />
       <span><small>{label}</small><b>{d.eatingOut ? `Eating out · ${d.name}` : d.name}</b></span>
     </button>
+  )
+  if (!change) return chip
+  // On a phone, changing it is one tap from here
+  return (
+    <>
+      {chip}
+      <button type="button" className="gl-dinner-change" aria-label={`Change ${label.toLowerCase()}`} onClick={() => goTo('recipes', `pick-dinner:${evening ? ctx.tomorrowStr : ctx.todayStr}`)}>Change</button>
+    </>
+  )
+}
+
+// ── What's coming, on a phone ──
+// The next few things after the headline; routine entries aren't news. The
+// whole week is the Week screen.
+const UPCOMING_ROWS = 3
+export function Upcoming({ events, now, todayStr, headline, onOpen }) {
+  const list = events
+    .filter(e => !e.routine && e.date >= todayStr && !(e.date === todayStr && isOver(e, now)))
+    .filter(e => !(headline && e.key === headline.key && e.date === headline.date))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, UPCOMING_ROWS)
+  const when = date => {
+    if (date === todayStr) return 'Today'
+    const d = new Date(`${date}T00:00:00`)
+    return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })
+  }
+  return (
+    <section className="gl-up" aria-label="Coming up">
+      <div className="gl-up-head">
+        <h2 className="gl-sec">Coming up</h2>
+        <button type="button" className="gl-up-all" onClick={() => goTo('recipes', 'week')}>See the week</button>
+      </div>
+      {!list.length && <p className="gl-up-none">Nothing else on the calendar yet</p>}
+      {list.map((e, i) => (
+        <button key={`${e.date}-${e.key}-${i}`} type="button" className="gl-up-row" onClick={() => onOpen(e)}>
+          <span className="gl-up-when"><b>{when(e.date)}</b>{e.time && <span>{shortTime(e.time)}</span>}</span>
+          <span className="gl-up-title"><Who name={whose(e)} />{e.title}</span>
+        </button>
+      ))}
+    </section>
   )
 }
 
